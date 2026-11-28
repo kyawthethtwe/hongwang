@@ -1,6 +1,6 @@
 'use client';
 
-import { ERROR_CODES, todayInBangkok, type BookingDto, type PaymentMethod } from '@hongwang/shared';
+import { ERROR_CODES, todayInBangkok, type BookingDto, type CheckoutPaymentMethod } from '@hongwang/shared';
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -18,10 +18,10 @@ import { PayButton, SimulatedPayForm, StripePayForm } from './payment-forms';
 import { ProgressSteps, type StepState } from './progress-steps';
 import { useNow } from './use-now';
 
-const METHODS: { id: PaymentMethod; title: string; sub: string }[] = [
+/** No "Mobile banking" (design A3): Thai banking apps pay through PromptPay. */
+const METHODS: { id: CheckoutPaymentMethod; title: string; sub: string }[] = [
   { id: 'card', title: 'Credit or debit card', sub: 'Visa, Mastercard, JCB' },
   { id: 'promptpay', title: 'PromptPay QR', sub: 'Scan with any Thai banking app' },
-  { id: 'mobile_banking', title: 'Mobile banking', sub: 'Approve in your bank app' },
 ];
 
 /** After this long without a webhook, say so (the page keeps polling). */
@@ -198,7 +198,7 @@ function PaySection({
   onSubmitted: () => void;
   onHoldExpired: () => void;
 }) {
-  const [method, setMethod] = useState<PaymentMethod>('card');
+  const [method, setMethod] = useState<CheckoutPaymentMethod>('card');
   const intent = usePaymentIntent(booking.id, method, !expired);
   const code = intent.error instanceof ApiError ? intent.error.code : null;
 

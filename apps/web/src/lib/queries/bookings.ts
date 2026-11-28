@@ -7,7 +7,7 @@ import {
   type CreateBookingInput,
   type MyBookingsQuery,
   type PaymentIntentDto,
-  type PaymentMethod,
+  type CheckoutPaymentMethod,
   type QuoteDto,
   type QuoteInput,
   type RefundQuote,
@@ -26,7 +26,7 @@ export const bookingKeys = {
   mine: (tab: TripsTab) => ['bookings', 'mine', tab] as const,
   detail: (id: string) => ['bookings', 'detail', id] as const,
   cancellationQuote: (id: string) => ['bookings', 'detail', id, 'cancellation-quote'] as const,
-  paymentIntent: (id: string, method: PaymentMethod) => ['bookings', 'detail', id, 'payment-intent', method] as const,
+  paymentIntent: (id: string, method: CheckoutPaymentMethod) => ['bookings', 'detail', id, 'payment-intent', method] as const,
   quote: (q: QuoteInput) => ['bookings', 'quote', q.listingId, q.checkIn, q.checkOut, q.guests] as const,
 };
 
@@ -99,7 +99,7 @@ export function useCancelBooking(id: string) {
 }
 
 /** Creates (or reuses) the PaymentIntent for a booking on hold. One per method choice. */
-export function usePaymentIntent(bookingId: string, method: PaymentMethod, enabled: boolean) {
+export function usePaymentIntent(bookingId: string, method: CheckoutPaymentMethod, enabled: boolean) {
   return useQuery({
     queryKey: bookingKeys.paymentIntent(bookingId, method),
     queryFn: () => apiFetch<PaymentIntentDto>('/payments/intent', { method: 'POST', body: { bookingId, method } }),

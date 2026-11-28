@@ -2,6 +2,7 @@ import { QUEUES } from '@hongwang/shared';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Global, Injectable, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { createMockDb } from '../../../test/helpers/mock-db';
 import { AuthzModule } from '../../authz/ability';
 import { ENV } from '../../config/env';
@@ -40,7 +41,8 @@ class FakeHostModule {}
 describe('bookings + payments module wiring', () => {
   it('resolves the HTTP modules and exports BookingReadService to importers', async () => {
     const ref = await Test.createTestingModule({
-      imports: [FakeInfraModule, AuthzModule, BookingsModule, PaymentsModule, FakeHostModule],
+      // Global in AppModule; the per-user booking limit uses its storage.
+      imports: [FakeInfraModule, ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule, FakeHostModule],
     }).compile();
     expect(ref.get(BookingsService)).toBeInstanceOf(BookingsService);
     expect(ref.get(PaymentsService)).toBeInstanceOf(PaymentsService);

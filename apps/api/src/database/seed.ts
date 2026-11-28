@@ -3,8 +3,10 @@
  * Development seed, based on the people and rooms in the design. Usage: pnpm db:seed
  * Every seeded account signs in with the password in SEED_PASSWORD (dev only).
  * Dates are relative to today so the dashboards always have something to show.
+ * Published listings get five sample photos (seed-photos.ts) in the configured storage.
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { hash } from '@node-rs/argon2';
 import {
   addDays,
@@ -16,8 +18,12 @@ import {
   type BookingStatus,
 } from '@hongwang/shared';
 import { sql } from 'drizzle-orm';
+import { loadEnv } from '../config/env';
+import { StorageService } from '../infra/storage/storage.service';
+import { photoPrefix } from '../modules/listings/photo-keys';
 import { createDatabase } from './database.module';
 import * as s from './schema';
+import { photosForListing } from './seed-photos';
 
 export const SEED_PASSWORD = 'hongwang-dev-2026';
 
@@ -93,8 +99,13 @@ async function main() {
   const url = process.argv[2] ?? process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
   const { pool, db } = createDatabase(url, 2);
+  const storage = new StorageService(loadEnv());
 
   try {
+    // Delete this database's old photo files (other databases may share the uploads folder).
+    const oldPhotos = await db.select({ key: s.listingPhotos.storageKey }).from(s.listingPhotos);
+    await Promise.all(oldPhotos.map((p) => storage.delete(p.key).catch(() => undefined)));
+
     await db.execute(sql`
       TRUNCATE booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
         listing_blocks, listing_photos, listings, notification_preferences, email_log, verification_tokens,
@@ -171,6 +182,26 @@ async function main() {
         .returning({ id: s.listings.id });
       listingIds[l.key] = row!.id;
       listingRows[l.key] = l;
+    }
+
+    let photoCount = 0;
+    for (const [i, l] of LISTINGS.entries()) {
+      if ((l.status ?? 'published') !== 'published') continue; // drafts get none
+      const listingId = listingIds[l.key]!;
+      for (const [position, photo] of photosForListing(l, i).entries()) {
+        const key = storage.newKey(photoPrefix(listingId), 'image/jpeg');
+        await storage.put(key, readFileSync(path.join(__dirname, 'seed-photos', photo.file)), 'image/jpeg');
+        await db.insert(s.listingPhotos).values({
+          listingId,
+          storageKey: key,
+          url: storage.publicUrl(key),
+          caption: photo.caption,
+          position,
+          width: photo.width,
+          height: photo.height,
+        });
+        photoCount++;
+      }
     }
 
     // A special price and a few blocked nights on the studio calendar.
@@ -255,7 +286,7 @@ async function main() {
       { userId: userIds.daniel!, listingId: listingIds.loft! },
     ]);
 
-    console.log(`Seeded ${Object.keys(USERS).length} users, ${LISTINGS.length} listings, ${BOOKINGS.length} bookings.`);
+    console.log(`Seeded ${Object.keys(USERS).length} users, ${LISTINGS.length} listings, ${photoCount} photos, ${BOOKINGS.length} bookings.`);
     console.log(`Sign in as daniel@hongwang.local (guest), ploy@hongwang.local (host) or fern@hongwang.local (admin).`);
     console.log(`Password for every seeded account: ${SEED_PASSWORD}`);
   } finally {

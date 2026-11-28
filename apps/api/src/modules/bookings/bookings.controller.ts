@@ -3,6 +3,7 @@ import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/com
 import { CurrentUser, OptionalAuth, type AuthUser } from '../../common/auth';
 import { badRequest } from '../../common/errors';
 import { IdempotencyKey } from '../../common/idempotency';
+import { UserRateLimit } from '../../common/user-rate-limit';
 import { BookingsService } from './bookings.service';
 import {
   BookingIdParams,
@@ -24,6 +25,13 @@ export class BookingsController {
     return this.bookings.quote(user, body);
   }
 
+  /** Per account, since condos and offices share IPs. Retries count too. */
+  @UserRateLimit({
+    name: 'booking-create',
+    limit: 10,
+    ttlMs: 10 * 60_000,
+    message: 'You’ve started a lot of bookings in the last few minutes. Please wait a few minutes and try again.',
+  })
   @Post()
   create(
     @CurrentUser() user: AuthUser,

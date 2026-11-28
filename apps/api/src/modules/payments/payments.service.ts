@@ -2,6 +2,7 @@ import {
   ERROR_CODES,
   formatTHB,
   type BookingDto,
+  type CheckoutPaymentMethod,
   type PaymentIntentDto,
   type PaymentMethod,
   type Satang,
@@ -41,8 +42,8 @@ const REUSABLE_INTENT = new Set<Stripe.PaymentIntent.Status>([
   'requires_action',
 ]);
 
-/** PromptPay is its own Stripe method; mobile banking is treated like card for now. */
-export const paymentMethodTypes = (method: PaymentMethod): string[] => (method === 'promptpay' ? ['promptpay'] : ['card']);
+/** The Stripe payment_method_types for a checkout method. */
+export const paymentMethodTypes = (method: CheckoutPaymentMethod): string[] => (method === 'promptpay' ? ['promptpay'] : ['card']);
 
 export const holdExpired = () =>
   new AppException(410, ERROR_CODES.holdExpired, 'This hold has expired. The dates are back on sale and you haven’t been charged.');
@@ -74,7 +75,7 @@ export class PaymentsService {
    * (reusableIntent), and two first calls at once send Stripe the same idempotency key (same intent
    * count), so Stripe hands both the same intent and the upsert on stripe_payment_intent_id keeps one row.
    */
-  async createIntent(user: AuthUser, input: { bookingId: string; method?: PaymentMethod }, now = new Date()): Promise<PaymentIntentDto> {
+  async createIntent(user: AuthUser, input: { bookingId: string; method?: CheckoutPaymentMethod }, now = new Date()): Promise<PaymentIntentDto> {
     const b = await this.payableBooking(user, input.bookingId, now);
     const method = input.method ?? 'card';
     const base = { amount: b.total, currency: 'THB' as const, holdExpiresAt: b.holdExpiresAt!.toISOString() };
@@ -344,7 +345,7 @@ export class PaymentsService {
       .limit(1);
   }
 
-  private async upsertSimulated(b: BookingRow, method: PaymentMethod) {
+  private async upsertSimulated(b: BookingRow, method: CheckoutPaymentMethod) {
     const [pending] = await this.pendingSimulated(this.db, b.id);
     if (pending) {
       await this.db.update(payments).set({ method, updatedAt: new Date() }).where(eq(payments.id, pending.id));

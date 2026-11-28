@@ -90,6 +90,15 @@ export class StorageService {
     );
   }
 
+  /** Server-side write (the seed's photos). */
+  async put(key: string, body: Buffer, contentType: string): Promise<void> {
+    if (this.s3) {
+      await this.s3.send(new PutObjectCommand({ Bucket: this.env.S3_BUCKET, Key: key, Body: body, ContentType: contentType }));
+      return;
+    }
+    await this.writeLocal(key, body);
+  }
+
   async delete(key: string): Promise<void> {
     if (this.s3) {
       await this.s3.send(new DeleteObjectCommand({ Bucket: this.env.S3_BUCKET, Key: key }));
