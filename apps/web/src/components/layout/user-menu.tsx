@@ -54,11 +54,13 @@ export function UserMenu({ mode }: { mode: 'guest' | 'host' }) {
           <>
             <DropdownMenuItem asChild><Link href="/trips">Trips</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link href="/saved">Saved</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link href="/inbox">Inbox</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link href="/host">Switch to hosting</Link></DropdownMenuItem>
           </>
         ) : (
           <>
             <DropdownMenuItem asChild><Link href="/host/listings">Listings</Link></DropdownMenuItem>
+            <DropdownMenuItem asChild><Link href="/inbox">Inbox</Link></DropdownMenuItem>
             <DropdownMenuItem asChild><Link href="/">Switch to travelling</Link></DropdownMenuItem>
           </>
         )}

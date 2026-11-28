@@ -57,6 +57,13 @@
       "when": 1795784609003,
       "tag": "0007_clear_deleted_user_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795889828271,
+      "tag": "0008_messages",
+      "breakpoints": true
     }
   ]
 }

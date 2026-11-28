@@ -6,7 +6,7 @@ import { leftUntil, useNow } from './use-now';
 
 type Tone = 'neutral' | 'brand' | 'warn' | 'danger' | 'info';
 
-const BOOKING_TONE: Record<BookingDto['status'], Tone> = {
+export const BOOKING_TONE: Record<BookingDto['status'], Tone> = {
   requested: 'warn',
   payment_hold: 'warn',
   confirmed: 'brand',

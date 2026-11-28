@@ -14,6 +14,7 @@ export type EmailSamples = { readonly [T in EmailTemplate]: readonly [EmailSampl
 
 const BOOKING_ID = '3f6c2a9e-1b7d-4e2a-9c51-7a0d2e8b4f10';
 const LISTING_ID = '9a1d4c7e-52b0-4f3a-8e6d-1c2b3a4d5e6f';
+const THREAD_ID = '5d2e8f1a-3c4b-4d6e-9f70-8a1b2c3d4e5f';
 
 export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples {
   const o = webOrigin.replace(/\/+$/, '');
@@ -84,6 +85,16 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
     ],
     'booking-payment-refunded-late': [{ variant: 'default', data: { ...guest, refund: '฿4,290', listingUrl } }],
     'listing-published-host': [{ variant: 'default', data: { firstName: 'Ploy', listingTitle: 'Sunny studio near BTS Ari', listingUrl } }],
+    'new-message': [
+      {
+        variant: 'default',
+        data: { firstName: 'Ploy', senderName: 'Daniel', listingTitle: 'Sunny studio near BTS Ari', preview: 'Hi Ploy, is the desk big enough for two monitors?', unreadCount: 1, threadUrl: `${o}/inbox/${THREAD_ID}` },
+      },
+      {
+        variant: 'several-masked',
+        data: { firstName: 'Ploy', senderName: 'Daniel', listingTitle: 'Sunny studio near BTS Ari', preview: 'You can reach me on [hidden]', unreadCount: 3, threadUrl: `${o}/inbox/${THREAD_ID}` },
+      },
+    ],
   };
 }
 
@@ -103,4 +114,5 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'booking-cancelled-host': 'reservationUrl',
   'booking-payment-refunded-late': 'listingUrl',
   'listing-published-host': 'listingUrl',
+  'new-message': 'threadUrl',
 };

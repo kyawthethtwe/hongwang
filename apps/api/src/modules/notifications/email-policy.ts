@@ -21,4 +21,5 @@ export const EMAIL_TEMPLATE_EVENT: { readonly [T in EmailTemplate]: Notification
   'booking-cancelled-host': 'booking_updates',
   'booking-payment-refunded-late': 'booking_updates',
   'listing-published-host': null,
+  'new-message': 'messages',
 };

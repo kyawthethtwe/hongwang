@@ -13,8 +13,8 @@ What to build next, in order, with the definition of done for every module:
 - `packages/shared`: the API contract. Zod 4 request schemas, response DTO interfaces, enums,
   pricing, cancellation, booking state machine, queue payloads. Built with tsup; run
   `pnpm --filter @hongwang/shared build` after changing it. The root entry ends up in every web
-  page, so heavy helpers get their own entry: `@hongwang/shared/phone` (libphonenumber-js) is the
-  example (tsup `entry`, `exports` and `typesVersions` in its package.json).
+  page, so heavy helpers get their own entry: `@hongwang/shared/phone` and `@hongwang/shared/mask`
+  (libphonenumber-js) are the examples (tsup `entry`, `exports` and `typesVersions` in its package.json).
 - `apps/api`: NestJS 11 (pinned to 11: nestjs-zod needs it), Drizzle ORM + node-postgres,
   PostgreSQL with PostGIS + btree_gist, BullMQ 5 on Redis, CASL, Stripe, nestjs-zod, nestjs-pino.
 - `apps/web`: Next.js 16 App Router (Turbopack; `src/proxy.ts` replaces middleware; `params` and

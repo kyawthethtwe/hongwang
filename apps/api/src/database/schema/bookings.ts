@@ -79,6 +79,8 @@ export const bookings = pgTable(
     index('bookings_guest_idx').on(t.guestId, t.checkIn),
     index('bookings_host_idx').on(t.hostId, t.status),
     index('bookings_listing_idx').on(t.listingId),
+    // Inbox: a thread's booking and contact unlock.
+    index('bookings_listing_guest_idx').on(t.listingId, t.guestId, t.createdAt),
     index('bookings_hold_expiry_idx').on(t.holdExpiresAt).where(sql`${t.status} = 'payment_hold'`),
     index('bookings_request_expiry_idx').on(t.requestExpiresAt).where(sql`${t.status} = 'requested'`),
     uniqueIndex('bookings_guest_idempotency_key_unique')

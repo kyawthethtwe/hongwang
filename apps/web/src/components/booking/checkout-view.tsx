@@ -4,6 +4,7 @@ import { ERROR_CODES, todayInBangkok, type BookingDto, type CheckoutPaymentMetho
 import { ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { MessageButton } from '@/components/inbox/message-button';
 import { Button } from '@/components/ui/button';
 import { Banner, Skeleton } from '@/components/ui/feedback';
 import { RadioCard } from '@/components/ui/field';
@@ -294,10 +295,7 @@ function Unlocked({ booking: b }: { booking: BookingDto }) {
         <Button asChild size="lg">
           <Link href={`/trips/${b.id}`}>View your trip</Link>
         </Button>
-        {/* Messaging is phase 2: the trip page has the host's phone for now. */}
-        <Button asChild size="lg" variant="outline-dark">
-          <Link href={`/trips/${b.id}`}>Message {host}</Link>
-        </Button>
+        <MessageButton target={{ bookingId: b.id }} name={host} size="lg" variant="outline-dark" />
       </div>
     </section>
   );
