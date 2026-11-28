@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
     return [{ source: '/((?!api/).*)', headers }];
   },
   images: {
+    // Next 16 won't optimize images from private IPs; dev serves uploads from localhost:4000.
+    dangerouslyAllowLocalIP: process.env.NODE_ENV === 'development',
     remotePatterns: [
       { protocol: 'http', hostname: 'localhost', port: '4000', pathname: '/uploads/**' },
       { protocol: 'http', hostname: 'localhost', port: '9000' },

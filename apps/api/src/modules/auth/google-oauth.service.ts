@@ -1,14 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { ENV, type Env } from '../../config/env';
-import type { GoogleProfile } from './google';
+import { pkceChallenge, type GoogleProfile } from './google';
 
 const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 
 /**
- * Google OAuth 2.0 (authorization code flow) with plain fetch. Active only when GOOGLE_CLIENT_ID
- * and GOOGLE_CLIENT_SECRET are set. The redirect URI goes through the web origin
+ * Google OAuth 2.0 (authorization code flow with PKCE) with plain fetch. Active only when
+ * GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set. The redirect URI goes through the web origin
  * (WEB_ORIGIN/api/auth/google/callback, proxied to this API) so the session cookies are first-party.
  * Register that exact URI in the Google Cloud console.
  */
@@ -24,20 +24,23 @@ export class GoogleOAuthService {
     return `${this.env.WEB_ORIGIN.replace(/\/$/, '')}/api/auth/google/callback`;
   }
 
-  authorizeUrl(state: string): string {
+  /** Google gets the S256 challenge, never the `verifier` itself. */
+  authorizeUrl(state: string, verifier: string): string {
     const qs = new URLSearchParams({
       client_id: this.env.GOOGLE_CLIENT_ID ?? '',
       redirect_uri: this.redirectUri,
       response_type: 'code',
       scope: 'openid email profile',
       state,
+      code_challenge: pkceChallenge(verifier),
+      code_challenge_method: 'S256',
       prompt: 'select_account',
     });
     return `${AUTHORIZE_URL}?${qs.toString()}`;
   }
 
-  /** Exchanges the code and reads the profile. Throws on any provider error. */
-  async fetchProfile(code: string): Promise<GoogleProfile> {
+  /** Exchanges the code and verifier, then reads the profile. Throws on any provider error. */
+  async fetchProfile(code: string, verifier: string): Promise<GoogleProfile> {
     const tokenRes = await fetch(TOKEN_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
@@ -47,6 +50,7 @@ export class GoogleOAuthService {
         client_secret: this.env.GOOGLE_CLIENT_SECRET ?? '',
         redirect_uri: this.redirectUri,
         grant_type: 'authorization_code',
+        code_verifier: verifier,
       }),
       signal: AbortSignal.timeout(10_000),
     });

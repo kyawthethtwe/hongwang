@@ -160,9 +160,10 @@ export class AuthController {
   googleStart(@Query() query: GoogleStartQueryDto, @CurrentUser() user: AuthUser | undefined, @Res() res: Response): void {
     if (!this.google.enabled) throw notFound();
     const state = randomToken(24);
+    const verifier = randomToken(32); // PKCE code_verifier
     const connect = !!query.connect && !!user;
-    setOauthStateCookie(res, this.env, formatOauthState({ state, connect, next: safeNextPath(query.next) }));
-    res.redirect(302, this.google.authorizeUrl(state));
+    setOauthStateCookie(res, this.env, formatOauthState({ state, verifier, connect, next: safeNextPath(query.next) }));
+    res.redirect(302, this.google.authorizeUrl(state, verifier));
   }
 
   @OptionalAuth()
@@ -193,7 +194,7 @@ export class AuthController {
 
     let outcome;
     try {
-      const profile = await this.google.fetchProfile(query.code);
+      const profile = await this.google.fetchProfile(query.code, stored.verifier);
       outcome = await this.auth.googleSignIn(profile, meta, stored.connect ? user : undefined);
       if (!outcome.ok) return fail(outcome.error);
     } catch (err) {

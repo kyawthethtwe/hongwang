@@ -31,6 +31,7 @@ export function hoursLeft(untilIso: string, now: number): string | null {
   return mins >= 60 ? `${Math.floor(mins / 60)} h` : `${mins} min`;
 }
 
+/** Includes `mobile_banking`, which checkout no longer offers. */
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   card: 'Card',
   promptpay: 'PromptPay',

@@ -2,6 +2,7 @@ import { QUEUES } from '@hongwang/shared';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Global, Module, type DynamicModule } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import type { Pool } from 'pg';
 import { AuthzModule } from '../../src/authz/ability';
 import { ENV, envSchema, type Env } from '../../src/config/env';
@@ -62,7 +63,7 @@ export async function createBookingTestApp(
   const notifications = { sendEmail: jest.fn(async () => undefined) };
 
   const moduleRef = await Test.createTestingModule({
-    imports: [TestInfraModule.register({ env, db, queue, notifications }), AuthzModule, BookingsModule, PaymentsModule],
+    imports: [TestInfraModule.register({ env, db, queue, notifications }), ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule],
   }).compile();
   await moduleRef.init();
 

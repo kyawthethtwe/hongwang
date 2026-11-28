@@ -2,7 +2,7 @@ import { CreditCard } from 'lucide-react';
 import Link from 'next/link';
 import { Note, SectionHeading } from './section';
 
-/** MVP: no saved cards. Cards, PromptPay and mobile banking are chosen at checkout. */
+/** MVP: no saved cards. Card or PromptPay is chosen at checkout. */
 export function PaymentsSection() {
   return (
     <div className="flex flex-col gap-5">
@@ -12,7 +12,7 @@ export function PaymentsSection() {
         <div>
           <p className="m-0 font-semibold">You choose how to pay at checkout</p>
           <p className="m-0 text-sm text-muted">
-            Pay by card, PromptPay QR or mobile banking when you book. Nothing is saved to your account.
+            Pay by card or PromptPay QR (from any Thai banking app) when you book. Nothing is saved to your account.
           </p>
         </div>
       </div>

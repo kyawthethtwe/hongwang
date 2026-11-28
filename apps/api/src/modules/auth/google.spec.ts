@@ -1,24 +1,41 @@
-import { formatOauthState, googleNames, parseOauthState, resolveGoogleLink } from './google';
+import { formatOauthState, googleNames, parseOauthState, pkceChallenge, resolveGoogleLink } from './google';
 import { safeNextPath } from './request-meta';
 
 describe('Google state cookie', () => {
   const state = 'abcdefghijklmnopqrstuvwx';
+  const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
 
-  it('round-trips state, mode and next', () => {
-    const v = formatOauthState({ state, connect: true, next: '/account?section=security' });
-    expect(parseOauthState(v)).toEqual({ state, connect: true, next: '/account?section=security' });
-    expect(parseOauthState(formatOauthState({ state, connect: false, next: '/' }))).toEqual({ state, connect: false, next: '/' });
+  it('round-trips state, verifier, mode and next', () => {
+    const v = formatOauthState({ state, verifier, connect: true, next: '/account?section=security' });
+    expect(parseOauthState(v)).toEqual({ state, verifier, connect: true, next: '/account?section=security' });
+    expect(parseOauthState(formatOauthState({ state, verifier, connect: false, next: '/' }))).toEqual({ state, verifier, connect: false, next: '/' });
   });
 
   it('never yields an off-site next', () => {
-    const v = `${state}.s.${Buffer.from('//evil.example').toString('base64url')}`;
+    const v = `${state}.s.${verifier}.${Buffer.from('//evil.example').toString('base64url')}`;
     expect(parseOauthState(v)?.next).toBe('/');
   });
 
-  it.each([undefined, '', 'short.s.Lw', `${'a'.repeat(20)}.x.Lw`, `${'a'.repeat(20)}.s`, `${'a'.repeat(20)}.s.Lw.extra`])(
-    'rejects %p',
-    (v) => expect(parseOauthState(v)).toBeNull(),
-  );
+  const a20 = 'a'.repeat(20);
+  it.each([
+    undefined,
+    '',
+    `short.s.${verifier}.Lw`,
+    `${a20}.x.${verifier}.Lw`,
+    `${a20}.s.${verifier}`,
+    `${a20}.s.${verifier}.Lw.extra`,
+    // No verifier (pre-PKCE cookies), or one outside 43–128 characters.
+    `${a20}.s.Lw`,
+    `${a20}.s.${'v'.repeat(42)}.Lw`,
+    `${a20}.s.${'v'.repeat(129)}.Lw`,
+    `${a20}.s.${'v'.repeat(42)}~.Lw`,
+  ])('rejects %p', (v) => expect(parseOauthState(v)).toBeNull());
+});
+
+describe('pkceChallenge', () => {
+  it('matches the S256 example in RFC 7636, appendix B', () => {
+    expect(pkceChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')).toBe('E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+  });
 });
 
 describe('safeNextPath', () => {

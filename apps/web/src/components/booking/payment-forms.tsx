@@ -1,12 +1,12 @@
 'use client';
 
-import type { BookingDto, PaymentMethod } from '@hongwang/shared';
+import type { BookingDto, CheckoutPaymentMethod } from '@hongwang/shared';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe, type Appearance, type Stripe as StripeJs } from '@stripe/stripe-js';
 import { QrCode } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select } from '@/components/ui/field';
+import { Field, Input } from '@/components/ui/field';
 import { errorMessage } from '@/lib/api/client';
 import { formatTHB } from '@/lib/format';
 import { useSimulatePayment } from '@/lib/queries/bookings';
@@ -53,7 +53,7 @@ export function PayButton({ amount, disabled, loading, onClick }: { amount: numb
 
 interface PayFormProps {
   booking: BookingDto;
-  method: PaymentMethod;
+  method: CheckoutPaymentMethod;
   /** Cancellation policy block, shown between the payment fields and the button (design A3). */
   policy: React.ReactNode;
   disabled?: boolean;
@@ -125,8 +125,6 @@ function StripePayInner({ booking, policy, disabled, onSubmitted }: PayFormProps
 
 // ---------------------------------------------------------------- simulated (no Stripe keys, dev only)
 
-const BANKS = ['Kasikorn Bank', 'Siam Commercial Bank', 'Bangkok Bank', 'Krungthai Bank', 'Krungsri'];
-
 /**
  * The design's test fields (A3), used when the API runs without Stripe keys. Nothing typed here
  * leaves the browser: "Pay" calls POST /payments/:id/simulate, which confirms through the same
@@ -134,8 +132,6 @@ const BANKS = ['Kasikorn Bank', 'Siam Commercial Bank', 'Bangkok Bank', 'Krungth
  */
 export function SimulatedPayForm({ booking, method, policy, disabled, onPaid }: PayFormProps & { onPaid: (dto: BookingDto) => void }) {
   const simulate = useSimulatePayment(booking.id);
-  const id = useId();
-  const [bank, setBank] = useState('');
 
   return (
     <>
@@ -166,19 +162,6 @@ export function SimulatedPayForm({ booking, method, policy, disabled, onPaid }: 
           </p>
         </div>
       )}
-      {method === 'mobile_banking' && (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-bank`} className="text-sm font-semibold">
-            Your bank
-          </label>
-          <Select id={`${id}-bank`} value={bank} onChange={(e) => setBank(e.target.value)}>
-            <option value="">Choose a bank</option>
-            {BANKS.map((b) => (
-              <option key={b}>{b}</option>
-            ))}
-          </Select>
-        </div>
-      )}
       {simulate.isError && (
         <p role="alert" className="m-0 rounded-field bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-danger-ink">
           {errorMessage(simulate.error)}
@@ -187,7 +170,7 @@ export function SimulatedPayForm({ booking, method, policy, disabled, onPaid }: 
       {policy}
       <PayButton
         amount={booking.pricing.total}
-        disabled={disabled || (method === 'mobile_banking' && !bank)}
+        disabled={disabled}
         loading={simulate.isPending}
         onClick={() => simulate.mutate(undefined, { onSuccess: onPaid })}
       />

@@ -1,4 +1,5 @@
 import type { GoogleAuthError } from '@hongwang/shared';
+import { createHash } from 'node:crypto';
 import { safeNextPath } from './request-meta';
 
 /** Pure parts of Google sign-in: the state cookie and how a Google profile maps to an account. */
@@ -15,20 +16,37 @@ export interface GoogleProfile {
 
 export interface OauthState {
   state: string;
+  /** PKCE code_verifier: 43–128 base64url characters. */
+  verifier: string;
   next: string;
   /** Link Google to the signed-in account instead of signing in. */
   connect: boolean;
 }
 
-/** Cookie value `<state>.<c|s>.<base64url(next)>`. */
+const VERIFIER_RE = /^[A-Za-z0-9_-]{43,128}$/;
+
+/** PKCE S256 code_challenge: base64url(sha256(verifier)). */
+export function pkceChallenge(verifier: string): string {
+  return createHash('sha256').update(verifier).digest('base64url');
+}
+
+/** Cookie value `<state>.<c|s>.<verifier>.<base64url(next)>`. */
 export function formatOauthState(s: OauthState): string {
-  return `${s.state}.${s.connect ? 'c' : 's'}.${Buffer.from(s.next).toString('base64url')}`;
+  return `${s.state}.${s.connect ? 'c' : 's'}.${s.verifier}.${Buffer.from(s.next).toString('base64url')}`;
 }
 
 export function parseOauthState(value: unknown): OauthState | null {
   if (typeof value !== 'string' || value.length > 1024) return null;
-  const [state, mode, next, ...rest] = value.split('.');
-  if (rest.length || !state || !/^[A-Za-z0-9_-]{16,}$/.test(state) || (mode !== 'c' && mode !== 's') || next === undefined) {
+  const [state, mode, verifier, next, ...rest] = value.split('.');
+  if (
+    rest.length ||
+    !state ||
+    !/^[A-Za-z0-9_-]{16,}$/.test(state) ||
+    (mode !== 'c' && mode !== 's') ||
+    !verifier ||
+    !VERIFIER_RE.test(verifier) ||
+    next === undefined
+  ) {
     return null;
   }
   let decoded: string;
@@ -37,7 +55,7 @@ export function parseOauthState(value: unknown): OauthState | null {
   } catch {
     return null;
   }
-  return { state, connect: mode === 'c', next: safeNextPath(decoded) };
+  return { state, verifier, connect: mode === 'c', next: safeNextPath(decoded) };
 }
 
 type Candidate = { id: string } | null;

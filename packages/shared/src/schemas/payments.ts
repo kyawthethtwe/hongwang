@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PAYMENT_METHODS } from '../enums';
+import { CHECKOUT_PAYMENT_METHODS } from '../enums';
 import type { Satang } from '../money';
 
 /**
@@ -16,6 +16,7 @@ import type { Satang } from '../money';
  *         403 FORBIDDEN (not the guest).
  * Stripe: one PaymentIntent per booking (amount = booking total in satang, currency thb),
  * payment_method_types ['promptpay'] for PromptPay, ['card'] otherwise; metadata.bookingId.
+ * `method`: 'card' or 'promptpay' (anything else is 400).
  */
 
 export const bookingIdParamSchema = z.object({ bookingId: z.uuid() });
@@ -23,7 +24,7 @@ export type BookingIdParam = z.infer<typeof bookingIdParamSchema>;
 
 export const createPaymentIntentInputSchema = z.object({
   bookingId: z.uuid(),
-  method: z.enum(PAYMENT_METHODS).default('card'),
+  method: z.enum(CHECKOUT_PAYMENT_METHODS).default('card'),
 });
 export type CreatePaymentIntentInput = z.input<typeof createPaymentIntentInputSchema>;
 

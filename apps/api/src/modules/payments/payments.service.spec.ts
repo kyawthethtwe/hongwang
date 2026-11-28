@@ -1,4 +1,4 @@
-import { ERROR_CODES, quoteStay } from '@hongwang/shared';
+import { createPaymentIntentInputSchema, ERROR_CODES, quoteStay } from '@hongwang/shared';
 import { createMockDb } from '../../../test/helpers/mock-db';
 import { AbilityFactory } from '../../authz/ability';
 import type { AuthUser } from '../../common/auth';
@@ -59,6 +59,13 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
 }
 
 describe('PaymentsService.createIntent', () => {
+  it('offers card and PromptPay only (Stripe has no Thai mobile-banking method)', () => {
+    const parse = (method: string) => createPaymentIntentInputSchema.safeParse({ bookingId: '0b8a8f0e-5c2e-4c51-9d55-2f0a4a7b6c11', method });
+    expect(parse('card').success).toBe(true);
+    expect(parse('promptpay').success).toBe(true);
+    expect(parse('mobile_banking').success).toBe(false);
+  });
+
   it('simulated mode when Stripe is not configured', async () => {
     const { m, service } = setup([[booking()], [], []]);
     const dto = await service.createIntent(GUEST, { bookingId: 'b1', method: 'promptpay' }, NOW);
@@ -90,7 +97,7 @@ describe('PaymentsService.createIntent', () => {
     expect(m.ops('insert')[0]!.values).toMatchObject({ provider: 'stripe', stripePaymentIntentId: 'pi_1', method: 'promptpay' });
   });
 
-  it('reuses the open PaymentIntent and switches its method (mobile banking pays by card)', async () => {
+  it('reuses the open PaymentIntent and switches its method', async () => {
     const stripe = fakeStripe();
     stripe.paymentIntents.retrieve.mockResolvedValue({
       id: 'pi_1',
@@ -99,7 +106,7 @@ describe('PaymentsService.createIntent', () => {
       payment_method_types: ['promptpay'],
     });
     const { service } = setup([[booking()], [{ pi: 'pi_1' }], []], { stripe });
-    await service.createIntent(GUEST, { bookingId: 'b1', method: 'mobile_banking' }, NOW);
+    await service.createIntent(GUEST, { bookingId: 'b1', method: 'card' }, NOW);
     expect(stripe.paymentIntents.update).toHaveBeenCalledWith('pi_1', { payment_method_types: ['card'] });
     expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
   });
