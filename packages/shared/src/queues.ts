@@ -8,6 +8,8 @@ export const QUEUES = {
   email: 'email',
   /** Delayed state-machine timeouts. Producer: BookingsService. Consumer: bookings worker. */
   bookingTimeouts: 'booking-timeouts',
+  /** "New message" emails. Producer: MessagesService. Consumer: messages worker. */
+  messageNotifications: 'message-notifications',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -26,6 +28,12 @@ export interface BookingTimeoutJob {
   bookingId: string;
 }
 
+/** Email `recipientId` about unread messages in `threadId`. */
+export interface MessageNotificationJob {
+  threadId: string;
+  recipientId: string;
+}
+
 /** Every email the platform sends. Templates live in apps/api/src/modules/notifications/templates. */
 export const EMAIL_TEMPLATES = [
   'verify-email',
@@ -42,6 +50,7 @@ export const EMAIL_TEMPLATES = [
   'booking-cancelled-host',
   'booking-payment-refunded-late',
   'listing-published-host',
+  'new-message',
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
@@ -124,6 +133,16 @@ export interface EmailTemplateData {
     listingUrl: string;
   };
   'listing-published-host': { firstName: string; listingTitle: string; listingUrl: string };
+  /** `preview` is the latest unread message as the recipient sees it (masked). */
+  'new-message': {
+    firstName: string;
+    senderName: string;
+    listingTitle: string;
+    preview: string;
+    /** Unread messages in the thread, at least 1 */
+    unreadCount: number;
+    threadUrl: string;
+  };
 }
 
 export interface EmailJob<T extends EmailTemplate = EmailTemplate> {

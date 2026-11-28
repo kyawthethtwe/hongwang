@@ -17,6 +17,7 @@ import {
   type Amenity,
   type BookingStatus,
 } from '@hongwang/shared';
+import { maskContacts } from '@hongwang/shared/mask';
 import { sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env';
 import { StorageService } from '../infra/storage/storage.service';
@@ -107,7 +108,7 @@ async function main() {
     await Promise.all(oldPhotos.map((p) => storage.delete(p.key).catch(() => undefined)));
 
     await db.execute(sql`
-      TRUNCATE booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
+      TRUNCATE messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
         listing_blocks, listing_photos, listings, notification_preferences, email_log, verification_tokens,
         sessions, users RESTART IDENTITY CASCADE`);
 
@@ -281,12 +282,61 @@ async function main() {
       }
     }
 
+    // Inbox (B3): Daniel's hold keeps his number hidden; Nok's confirmed stay shows her LINE ID.
+    type ThreadSeed = { listing: string; guest: string; msgs: [from: 'guest' | 'host', text: string, minutesAgo: number][]; guestRead?: boolean; hostRead?: boolean };
+    const THREADS: ThreadSeed[] = [
+      { listing: 'studio', guest: 'daniel', guestRead: false, hostRead: true, msgs: [
+        ['guest', 'Hi Ploy, is the desk big enough for two monitors? You can reach me on 081 234 5678', 26 * 60],
+        ['host', 'Hi Daniel! Yes, it is 140 cm wide. Two monitors fit fine.', 25 * 60],
+        ['host', 'Your keycard code comes on the morning of check-in.', 40],
+      ] },
+      { listing: 'balcony', guest: 'mia', guestRead: true, hostRead: false, msgs: [['guest', 'Could I check in around 16:00? My flight lands at 14:20.', 90]] },
+      { listing: 'balcony', guest: 'nok', guestRead: true, hostRead: true, msgs: [
+        ['guest', 'Hi Ploy, my LINE is nok.bkk if that is easier for the check-in details.', 3 * 24 * 60],
+        ['host', 'Thanks Nok, I added you. See you soon!', 3 * 24 * 60 - 30],
+      ] },
+      { listing: 'riverside', guest: 'daniel', guestRead: true, hostRead: true, msgs: [
+        ['guest', 'Thank you for a lovely stay, the river at night was beautiful.', 16 * 24 * 60],
+        ['host', 'Thank you Daniel, come back any time!', 16 * 24 * 60 - 120],
+      ] },
+    ];
+    let messageCount = 0;
+    for (const t of THREADS) {
+      const l = listingRows[t.listing]!;
+      const at = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * 60_000);
+      const last = at(Math.min(...t.msgs.map((m) => m[2])));
+      const [thread] = await db
+        .insert(s.messageThreads)
+        .values({
+          listingId: listingIds[t.listing]!,
+          guestId: userIds[t.guest]!,
+          hostId: userIds[l.host]!,
+          lastMessageAt: last,
+          guestLastReadAt: t.guestRead ? last : null,
+          hostLastReadAt: t.hostRead ? last : null,
+          createdAt: at(Math.max(...t.msgs.map((m) => m[2]))),
+        })
+        .returning({ id: s.messageThreads.id });
+      for (const [from, text, minutesAgo] of t.msgs) {
+        const masked = maskContacts(text);
+        await db.insert(s.messages).values({
+          threadId: thread!.id,
+          senderId: userIds[from === 'guest' ? t.guest : l.host]!,
+          body: text,
+          bodyMasked: masked.text,
+          hasMaskedContact: masked.masked,
+          createdAt: at(minutesAgo),
+        });
+        messageCount++;
+      }
+    }
+
     await db.insert(s.savedListings).values([
       { userId: userIds.daniel!, listingId: listingIds.teak! },
       { userId: userIds.daniel!, listingId: listingIds.loft! },
     ]);
 
-    console.log(`Seeded ${Object.keys(USERS).length} users, ${LISTINGS.length} listings, ${photoCount} photos, ${BOOKINGS.length} bookings.`);
+    console.log(`Seeded ${Object.keys(USERS).length} users, ${LISTINGS.length} listings, ${photoCount} photos, ${BOOKINGS.length} bookings, ${messageCount} messages.`);
     console.log(`Sign in as daniel@hongwang.local (guest), ploy@hongwang.local (host) or fern@hongwang.local (admin).`);
     console.log(`Password for every seeded account: ${SEED_PASSWORD}`);
   } finally {

@@ -6,6 +6,7 @@ import {
   type ListingDetailDto,
 } from '@hongwang/shared';
 import { Check, Star } from 'lucide-react';
+import { MessageButton } from '@/components/inbox/message-button';
 import { Avatar } from '@/components/ui/surfaces';
 import { pluralize } from '@/lib/format';
 
@@ -32,7 +33,7 @@ export function HostSummary({ listing }: { listing: ListingDetailDto }) {
   const since = new Date(host.hostingSince).getUTCFullYear();
   const meta = [host.identityVerified ? 'ID verified' : null, `Hosting since ${since}`].filter(Boolean).join(' · ');
   return (
-    <section aria-label="Host" className="flex items-center gap-4 border-b border-line pb-7">
+    <section aria-label="Host" className="flex flex-wrap items-center gap-4 border-b border-line pb-7">
       <Avatar name={host.displayName} initials={host.initials} src={host.avatarUrl} size={56} />
       <div>
         <h2 className="m-0 text-xl leading-[1.3] font-semibold">
@@ -40,6 +41,7 @@ export function HostSummary({ listing }: { listing: ListingDetailDto }) {
         </h2>
         <p className="m-0 mt-0.5 text-muted">{meta}</p>
       </div>
+      <MessageButton target={{ listingId: listing.id }} name={host.firstName} hideFor={host.id} className="sm:ml-auto" />
     </section>
   );
 }

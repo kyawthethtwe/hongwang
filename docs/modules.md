@@ -10,7 +10,7 @@ the shared contract in `packages/shared/src/schemas/<module>.ts`.
 | **Bookings & Payments** | `bookings/`, `payments/` | `(checkout)/checkout/[bookingId]`, `(guest)/trips`, `(guest)/trips/[bookingId]`, `components/booking/*` | A3, B1, B2 (+ A2 reserve card) | MVP: built, unit-tested; not yet run against a database |
 | **Host Dashboard** | `host/` | `host/(main)/*`, `host/(focused)/*` | C1–C6 | MVP: built, unit-tested; not yet run against a database |
 | **Notifications & Workers** | `notifications/`, worker wiring | `components/account/notification-preferences.tsx` | B6 (notifications table) | MVP: built, unit-tested; not yet run against a database |
-| Inbox / chat with contact masking | `messages/` | `(guest)/inbox/[threadId]` | B3 | Phase 2 |
+| **Messages** (inbox with contact masking) | `messages/` | `(inbox)/inbox`, `(inbox)/inbox/[threadId]`, `components/inbox/*`, `lib/live/inbox-live.tsx` | B3 | M1: built 2026-11-29; real time over SSE; unit and DB tests; checked in the browser |
 | Double-blind reviews | `reviews/` | `(guest)/trips/[bookingId]/review` | B4 | Phase 2 |
 | Earnings and payouts (Connect) | `payouts/` | `host/(main)/earnings` | C7 | Phase 2 |
 | Admin console (KYC, moderation, disputes, users, audit) | `admin/` | `admin/*` | D1 | Phase 2 |
@@ -26,3 +26,9 @@ the shared contract in `packages/shared/src/schemas/<module>.ts`.
   notifications) is rendered on the account page (auth).
 - `useSession()` (`apps/web/src/lib/auth/session.ts`) is used by every header.
 - Queue names and job payloads: `packages/shared/src/queues.ts`.
+- `<MessageButton target name />` (`apps/web/src/components/inbox/message-button.tsx`, messages) is
+  rendered on the listing page (listings), trip detail and checkout (bookings), and the host's
+  reservation and request cards (host).
+- `useUnreadCount()` (`apps/web/src/lib/queries/messages.ts`) feeds the Inbox badge in both headers;
+  `<InboxLiveProvider>` (`apps/web/src/lib/live/inbox-live.tsx`) is mounted once in `app/providers.tsx`.
+- `maskContacts(text)` (`@hongwang/shared/mask`) is meant for M3's listing moderation too.

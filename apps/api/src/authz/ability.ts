@@ -32,7 +32,7 @@ export type Action =
   | 'review'
   | 'moderate';
 
-export type SubjectName = 'Listing' | 'Booking' | 'User' | 'Payout';
+export type SubjectName = 'Listing' | 'Booking' | 'User' | 'Payout' | 'Thread';
 
 /** Fields CASL conditions look at, per subject. Rows passed to `sub()` must include them. */
 type SubjectFields = {
@@ -40,6 +40,7 @@ type SubjectFields = {
   Booking: { guestId: string; hostId: string; status: string };
   User: { id: string };
   Payout: { hostId: string };
+  Thread: { guestId: string; hostId: string };
 };
 type Tagged = { [K in SubjectName]: ForcedSubject<K> & SubjectFields[K] }[SubjectName];
 
@@ -71,8 +72,14 @@ export function defineAbilityFor(user: AuthUser | undefined): AppAbility {
     can(['read', 'update', 'delete'], 'User', { id: user.id });
     can('read', 'Payout', { hostId: user.id });
 
+    // Inbox threads: guest and host only.
+    can(['read', 'update'], 'Thread', { guestId: user.id });
+    can(['read', 'update'], 'Thread', { hostId: user.id });
+
     if (user.role === 'admin') {
       can('manage', 'all');
+      // Not other people's threads (admins get those with disputes, M3/M4).
+      cannot(['read', 'update'], 'Thread', { guestId: { $ne: user.id }, hostId: { $ne: user.id } });
     }
   }
 

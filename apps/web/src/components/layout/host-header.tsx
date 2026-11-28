@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useSession } from '@/lib/auth/session';
 import { useHostDashboard } from '@/lib/queries/host';
+import { useUnreadCount } from '@/lib/queries/messages';
 import { Logo } from './logo';
 import { NavLink } from './nav-link';
 import { UserMenu } from './user-menu';
@@ -15,6 +16,7 @@ export function HostHeader({ pendingCount }: { pendingCount?: number }) {
   const { user } = useSession();
   const dashboard = useHostDashboard({ enabled: !!user && pendingCount === undefined });
   const waiting = pendingCount ?? dashboard.data?.pendingRequests.length;
+  const unread = useUnreadCount(!!user).data?.threads;
   return (
     <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3 sm:px-10">
       <div className="flex flex-wrap items-center gap-7">
@@ -24,6 +26,9 @@ export function HostHeader({ pendingCount }: { pendingCount?: number }) {
           <NavLink href="/host/calendar">Calendar</NavLink>
           <NavLink href="/host/listings">Listings</NavLink>
           <NavLink href="/host/earnings">Earnings</NavLink>
+          <NavLink href="/inbox" badge={unread} badgeLabel="unread">
+            Inbox
+          </NavLink>
         </nav>
       </div>
       <div className="flex items-center gap-2.5">

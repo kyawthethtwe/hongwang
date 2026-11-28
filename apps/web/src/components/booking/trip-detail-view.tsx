@@ -5,6 +5,7 @@ import { Check, ChevronLeft, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { ListingImage, tintFor } from '@/components/listings/listing-image';
+import { MessageButton } from '@/components/inbox/message-button';
 import { Button } from '@/components/ui/button';
 import { Banner, Skeleton } from '@/components/ui/feedback';
 import { Avatar, Card } from '@/components/ui/surfaces';
@@ -96,14 +97,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
                     : 'Contact details unlock when you pay'}
               </p>
             </div>
-            <div className="flex flex-col items-end gap-1">
-              <Button disabled aria-describedby="message-soon">
-                Message {host}
-              </Button>
-              <span id="message-soon" className="text-xs text-muted">
-                Messaging is {comingSoon.toLowerCase()}
-              </span>
-            </div>
+            <MessageButton target={{ bookingId: b.id }} name={host} variant="primary" />
           </section>
 
           <section aria-labelledby="manage-title" className="flex flex-col gap-3">

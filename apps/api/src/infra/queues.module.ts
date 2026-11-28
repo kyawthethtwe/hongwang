@@ -37,7 +37,7 @@ export function redisConnection(url: string) {
         },
       }),
     }),
-    BullModule.registerQueue({ name: QUEUES.email }, { name: QUEUES.bookingTimeouts }),
+    BullModule.registerQueue({ name: QUEUES.email }, { name: QUEUES.bookingTimeouts }, { name: QUEUES.messageNotifications }),
   ],
   exports: [BullModule],
 })

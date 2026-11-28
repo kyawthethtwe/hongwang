@@ -6,7 +6,7 @@ import { BadgeCheck, ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
 import { formatDay, formatStay, formatStayShort, formatTHB, pluralize } from '@/lib/format';
 import { useHostReservation } from '@/lib/queries/host';
-import { Button } from '@/components/ui/button';
+import { MessageButton } from '@/components/inbox/message-button';
 import { Banner } from '@/components/ui/feedback';
 import { Avatar, PageTitle } from '@/components/ui/surfaces';
 import { CancelReservationDialog } from './cancel-reservation-dialog';
@@ -207,10 +207,7 @@ export function ReservationView({ id }: { id: string }) {
                   {b.guest.about && <p className="m-0 mt-1.5 text-ink-2">“{b.guest.about}”</p>}
                 </div>
                 <div className="flex flex-col gap-2">
-                  <Button disabled title="Messaging is coming soon">
-                    Message {b.guest.firstName}
-                  </Button>
-                  <span className="text-[13px] text-muted">Messaging is coming soon</span>
+                  <MessageButton target={{ bookingId: b.id }} name={b.guest.firstName} variant="dark" />
                   {b.unlocked?.guestPhone && (
                     <span className="text-sm text-ink-2">
                       Phone <a href={`tel:${b.unlocked.guestPhone}`}>{b.unlocked.guestPhone}</a>

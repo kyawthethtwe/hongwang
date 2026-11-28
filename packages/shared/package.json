@@ -16,12 +16,20 @@
       "types": "./dist/phone.d.ts",
       "import": "./dist/phone.js",
       "require": "./dist/phone.cjs"
+    },
+    "./mask": {
+      "types": "./dist/mask.d.ts",
+      "import": "./dist/mask.js",
+      "require": "./dist/mask.cjs"
     }
   },
   "typesVersions": {
     "*": {
       "phone": [
         "./dist/phone.d.ts"
+      ],
+      "mask": [
+        "./dist/mask.d.ts"
       ]
     }
   },
@@ -38,6 +46,7 @@
   },
   "dependencies": {
     "libphonenumber-js": "^1.13.17",
+    "linkify-it": "^6.1.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
