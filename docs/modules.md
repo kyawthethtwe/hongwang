@@ -11,7 +11,7 @@ the shared contract in `packages/shared/src/schemas/<module>.ts`.
 | **Host Dashboard** | `host/` | `host/(main)/*`, `host/(focused)/*` | C1–C6 | MVP: built, unit-tested; not yet run against a database |
 | **Notifications & Workers** | `notifications/`, worker wiring | `components/account/notification-preferences.tsx` | B6 (notifications table) | MVP: built, unit-tested; not yet run against a database |
 | **Messages** (inbox with contact masking) | `messages/` | `(inbox)/inbox`, `(inbox)/inbox/[threadId]`, `components/inbox/*`, `lib/live/inbox-live.tsx` | B3 | M1: built 2026-11-29; real time over SSE; unit and DB tests; checked in the browser |
-| Double-blind reviews | `reviews/` | `(guest)/trips/[bookingId]/review` | B4 | Phase 2 |
+| **Reviews** (double-blind) | `reviews/` | `(guest)/trips/[bookingId]/review`, `host/(main)/reservations/[id]/review`, `components/reviews/*` | B4 (+ A2 reviews) | M2: built 2026-12-06; unit and DB tests; checked in the browser |
 | Earnings and payouts (Connect) | `payouts/` | `host/(main)/earnings` | C7 | Phase 2 |
 | Admin console (KYC, moderation, disputes, users, audit) | `admin/` | `admin/*` | D1 | Phase 2 |
 | Monthly stays | `bookings/` + `billing/` | — | — | Differentiator |
@@ -32,3 +32,6 @@ the shared contract in `packages/shared/src/schemas/<module>.ts`.
 - `useUnreadCount()` (`apps/web/src/lib/queries/messages.ts`) feeds the Inbox badge in both headers;
   `<InboxLiveProvider>` (`apps/web/src/lib/live/inbox-live.tsx`) is mounted once in `app/providers.tsx`.
 - `maskContacts(text)` (`@hongwang/shared/mask`) is meant for M3's listing moderation too.
+- `bookingReviewSummary` (`apps/api/src/modules/reviews/reviews-core.ts`, reviews) fills `BookingDto.review` in
+  `BookingReadService` (bookings); `BookingLifecycleService.completeStay` (bookings) enqueues the review
+  window jobs on `QUEUES.reviews`.

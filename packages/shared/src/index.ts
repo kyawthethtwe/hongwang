@@ -17,4 +17,6 @@ export * from './schemas/payments';
 export * from './schemas/host';
 export * from './schemas/notifications';
 export * from './schemas/messages';
+export * from './reviews';
+export * from './schemas/reviews';
 // Contact masking is the separate entry '@hongwang/shared/mask', like phone.

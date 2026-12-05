@@ -7,6 +7,7 @@ import {
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
   PROPERTY_TYPES,
+  REVIEW_ROLES,
   ROOM_TYPES,
   USER_ROLES,
 } from '@hongwang/shared';
@@ -25,3 +26,4 @@ export const paymentStatusEnum = pgEnum('payment_status', PAYMENT_STATUSES);
 export const paymentMethodEnum = pgEnum('payment_method', PAYMENT_METHODS);
 /** 'skipped': the user's preferences turned the email off (email_log.error says why). */
 export const emailStatusEnum = pgEnum('email_status', ['queued', 'sent', 'failed', 'skipped']);
+export const reviewRoleEnum = pgEnum('review_role', REVIEW_ROLES);

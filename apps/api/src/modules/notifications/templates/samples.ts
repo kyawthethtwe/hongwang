@@ -95,6 +95,11 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
         data: { firstName: 'Ploy', senderName: 'Daniel', listingTitle: 'Sunny studio near BTS Ari', preview: 'You can reach me on [hidden]', unreadCount: 3, threadUrl: `${o}/inbox/${THREAD_ID}` },
       },
     ],
+    'review-reminder': [
+      { variant: 'guest-opened', data: { firstName: 'Daniel', otherName: 'Ploy', listingTitle: stay.listingTitle, role: 'guest', kind: 'opened', lastDay: 'Tue, Dec 29', reviewUrl: `${tripUrl}/review` } },
+      { variant: 'host-closing', data: { firstName: 'Ploy', otherName: 'Daniel', listingTitle: stay.listingTitle, role: 'host', kind: 'closing', lastDay: 'Tue, Dec 29', reviewUrl: `${reservationUrl}/review` } },
+    ],
+    'review-published': [{ variant: 'default', data: { firstName: 'Daniel', otherName: 'Ploy', listingTitle: stay.listingTitle, reviewUrl: `${tripUrl}/review` } }],
   };
 }
 
@@ -115,4 +120,6 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'booking-payment-refunded-late': 'listingUrl',
   'listing-published-host': 'listingUrl',
   'new-message': 'threadUrl',
+  'review-reminder': 'reviewUrl',
+  'review-published': 'reviewUrl',
 };

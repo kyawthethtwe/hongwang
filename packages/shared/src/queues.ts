@@ -10,6 +10,8 @@ export const QUEUES = {
   bookingTimeouts: 'booking-timeouts',
   /** "New message" emails. Producer: MessagesService. Consumer: messages worker. */
   messageNotifications: 'message-notifications',
+  /** Review window jobs. Producer: bookings worker. Consumer: reviews worker. */
+  reviews: 'reviews',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -25,6 +27,21 @@ export const BOOKING_TIMEOUT_JOBS = {
 } as const;
 
 export interface BookingTimeoutJob {
+  bookingId: string;
+}
+
+export const REVIEW_JOBS = {
+  /** When the stay completes: ask both sides for a review. */
+  opened: 'review-opened',
+  /** 3 days before the window closes: remind whoever hasn't submitted. */
+  reminder: 'review-reminder',
+  /** At the window's close: publish what was submitted. */
+  close: 'review-close',
+  /** Repeatable safety net for missed closes. */
+  sweep: 'review-sweep',
+} as const;
+
+export interface ReviewJob {
   bookingId: string;
 }
 
@@ -51,6 +68,8 @@ export const EMAIL_TEMPLATES = [
   'booking-payment-refunded-late',
   'listing-published-host',
   'new-message',
+  'review-reminder',
+  'review-published',
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
@@ -143,6 +162,20 @@ export interface EmailTemplateData {
     unreadCount: number;
     threadUrl: string;
   };
+  'review-reminder': {
+    firstName: string;
+    otherName: string;
+    listingTitle: string;
+    /** 'guest' reviews the stay, 'host' reviews the guest */
+    role: 'guest' | 'host';
+    /** 'opened' when the stay ends, 'closing' 3 days before the last day */
+    kind: 'opened' | 'closing';
+    /** Last day to review, e.g. 'Tue, Dec 15' */
+    lastDay: string;
+    reviewUrl: string;
+  };
+  /** Both reviews (or one, at the window's close) are now visible. */
+  'review-published': { firstName: string; otherName: string; listingTitle: string; reviewUrl: string };
 }
 
 export interface EmailJob<T extends EmailTemplate = EmailTemplate> {

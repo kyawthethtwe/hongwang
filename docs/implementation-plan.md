@@ -285,7 +285,7 @@ confirmed"). This unblocks every "Message host/guest" button.
 - [x] **Seed**: four conversations, including a masked number on an unconfirmed booking and a LINE ID shown on a confirmed one.
 - [x] **Tests**: 9 DB tests (`test/messages.e2e-spec.ts`: one thread per listing, participants only, masking until confirmation, unread and read, paging, events and email jobs, the email worker's rules), unit tests for the event bus, the stream and the mappers, and web tests for the inbox helpers. Checked in the browser at 1440 px, 800 px and phone width.
 - [ ] Not done: server-side message search, typing indicators, attachments, the design's "Hongwang support" thread (needs the admin console), admins reading threads in disputes (M3/M4), and LINE or push notifications (M6).
-- Note: the two paying Playwright golden paths expect simulated payments. With Stripe test keys in `apps/api/.env` the checkout shows Stripe Elements, and they fail at "Payment received" (seen 2026-11-29; the host calendar path passes). Run them with `STRIPE_SECRET_KEY` unset, or teach them to fill the 4242 card in Stripe's iframe.
+- Note: the two paying Playwright golden paths expected simulated payments, so with Stripe test keys in `apps/api/.env` they failed at "Payment received" (seen 2026-11-29). Fixed on `feat/m2-reviews`: `payAtCheckout` (`apps/web/e2e/helpers.ts`) fills Stripe's 4242 card when the Stripe form shows. In Stripe mode the booking only confirms through the webhook, so `stripe listen` must be running with the secret in `.env`. Checked only up to Stripe accepting the card: the listener started for the test had a different signing secret than `.env`, so the API refused its webhooks (400).
 
 ---
 
@@ -309,6 +309,30 @@ review until both have submitted or the window closes (design B4).
 **Web**: `/trips/[bookingId]/review` (B4) for guests; the host equivalent from the reservation page; real reviews on the listing page (A2) replacing the summary-only section; "Write a review" actions in Trips.
 
 **Done when:** both sides can review, nothing leaks early, ratings on cards update, and the window job publishes on time.
+
+**Status (2026-12-06, branch `feat/m2-reviews`): built.** All four "done when" points were checked: in DB tests, and in the browser for both sides.
+- [x] **Rules** in `@hongwang/shared` (`reviews.ts`). The window runs 14 days after check-out and closes at midnight Bangkok time; the reminder goes out 3 days before. Guests rate the stay overall plus cleanliness, accuracy, location, communication and value (design B4, which has no "check-in" row). Hosts rate the guest overall plus cleanliness, communication and respect for house rules.
+- [x] **Data** (migration 0009). `reviews` stores the rating, a category jsonb, public text, private note, `submitted_at`, `published_at` and `hidden_*`. It's unique per booking and side, with a check that only a submitted review is published.
+- [x] **API** (`src/modules/reviews/`, contract `schemas/reviews.ts`).
+  - Get, save a draft, and submit. Drafts can be saved until submitted; a submitted review is edited by submitting again (design B4's "Edit review"), until it's published.
+  - Submitting locks the booking row, so two sides submitting at once still publish both, once.
+  - Publishing recomputes the listing's rating and count in the same transaction.
+  - `GET /listings/:id/reviews` returns cursor pages plus category averages, and never private notes.
+  - Admins hide a review with `POST /reviews/:id/hide` (CASL `moderate` `Review`), which recomputes the rating. The audit log comes with M3.
+- [x] **Booking response**: `review` (last day, open, my status, whether the other side has submitted) for completed stays. Host viewers also get `guestRating`, the average from published host reviews and the number of distinct hosts ("★ 5.0 from 3 hosts").
+- [x] **Jobs and email.** Completing a stay schedules `review-opened` (ask both sides), `review-reminder` (3 days before the close, to whoever hasn't submitted) and `review-close` (publish what was submitted). A 10-minute sweep publishes any close that was missed. The `review-reminder` email follows the `reminders` preference; `review-published` goes to both sides. Checked: both publications emailed both people (Mailpit).
+- [x] **Web.**
+  - `/trips/[bookingId]/review` (guest, B4) and `/host/reservations/[id]/review` (host), sharing one view: star rows with `aria-pressed`, public and private text, Submit / Save for later, the "Thanks, your review is saved" card with Edit review, and both reviews with their private notes once published.
+  - On the listing page, real review cards (A2) with category averages and "Show all N reviews"; this replaces "Written reviews are coming soon".
+  - "Write a review" / "Finish your review" / "Edit review" on trip cards, the trip page and the host reservation.
+  - The guest's rating on host request cards and reservations.
+  - Star colours are the new `star` / `star-line` tokens.
+- [x] **Seed**: past stays with published reviews for every listing, so ratings come from real reviews, plus two open windows (Daniel's riverside stay; Hana, who has already reviewed Ploy's Thong Lo flat). Seed booking refs are now unique past 32 bookings.
+- [x] **Tests**:
+  - 7 DB tests (`test/reviews.e2e-spec.ts`): opening rules, double-blind publish, drafts and edits, the close and the sweep, concurrent submits, listing pages and hiding, and the booking summary.
+  - Unit tests for scheduling on completion, the shared window rules and the web review wording.
+  - Checked in the browser, for both sides: validation, submit, edit, the other side submitting (both go live), the listing page updating to "4.75 · 4 reviews", and the reminder email preview.
+- [ ] Not done: host reviews of guests aren't shown to other hosts beyond the star rating; review replies; and the admin audit log for hiding (M3).
 
 ---
 
@@ -463,5 +487,5 @@ Pick these up any time after M1; each is independent.
   about $60–100 a month and stronger for a portfolio. Either way: Singapore for staging, check
   Bangkok's (`ap-southeast-7`) service list before production, and no NAT gateway.
 - Real-time transport for chat: decided 2026-11-29, server-sent events with Redis pub/sub (M1 status above). Polling remains only as the fallback while disconnected.
-- Review window length (14 days assumed) and the deadline copy in B4 — during M2.
+- Review window length: decided 2026-12-06, 14 days after check-out, closing at midnight Bangkok time (M2 status above).
 - Monthly stays: deposit rules, notice period, utility rates, invoice timing — before M5, with designs.

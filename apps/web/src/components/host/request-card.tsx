@@ -4,6 +4,7 @@ import { rangesOverlap, type BookingDto } from '@hongwang/shared';
 import { AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
 import { MessageButton } from '@/components/inbox/message-button';
+import { GuestRating } from '@/components/reviews/review-action';
 import { formatStay, formatTHB, fromNow, pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { RequestActions, type RequestOutcome } from './request-actions';
@@ -51,6 +52,7 @@ export function RequestCard({
           <span className="text-[13px] text-muted">
             Requested {fromNow(booking.createdAt)} · {booking.listing.title}
           </span>
+          <GuestRating rating={booking.guestRating} />
         </div>
         <p className="m-0 font-medium">
           {formatStay(booking.checkIn, booking.checkOut)} · {pluralize(booking.nights, 'night')} ·{' '}

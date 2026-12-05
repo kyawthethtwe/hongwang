@@ -1,11 +1,12 @@
 import { freeCancellationUntil, type BookingDto } from '@hongwang/shared';
 import { Injectable } from '@nestjs/common';
-import { eq, type BuildQueryResult, type ExtractTablesWithRelations, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, sql, type BuildQueryResult, type ExtractTablesWithRelations, type SQL } from 'drizzle-orm';
 import type { AuthUser } from '../../common/auth';
 import { iso, toLatLng, toPublicUser } from '../../common/mappers';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
 import * as schema from '../../database/schema';
-import { bookings } from '../../database/schema';
+import { bookings, reviews } from '../../database/schema';
+import { bookingReviewSummary } from '../reviews/reviews-core';
 
 const UNLOCKED_STATUSES = new Set(['confirmed', 'completed']);
 
@@ -37,9 +38,25 @@ export class BookingReadService {
         guest: true,
         host: true,
         payments: { orderBy: (p, { desc }) => [desc(p.createdAt)], limit: 1 },
+        reviews: true,
       },
     });
-    return rows.map((r) => this.toDto(r, viewer));
+    const ratings = await this.guestRatings(db, rows.filter((r) => r.hostId === viewer.id).map((r) => r.guestId));
+    const now = new Date();
+    return rows.map((r) => this.toDto(r, viewer, ratings, now));
+  }
+
+  /** Published host reviews of these guests, for host viewers; `count` is distinct hosts. */
+  private async guestRatings(db: DbOrTx, guestIds: string[]) {
+    const out = new Map<string, { average: number; count: number }>();
+    if (!guestIds.length) return out;
+    const rows = await db
+      .select({ id: reviews.subjectId, average: sql<number>`round(avg(${reviews.rating}), 2)::float8`, count: sql<number>`count(distinct ${reviews.authorId})::int` })
+      .from(reviews)
+      .where(and(inArray(reviews.subjectId, [...new Set(guestIds)]), eq(reviews.authorRole, 'host'), isNotNull(reviews.publishedAt), isNull(reviews.hiddenAt)))
+      .groupBy(reviews.subjectId);
+    for (const r of rows) out.set(r.id, { average: Number(r.average), count: r.count });
+    return out;
   }
 
   async findDto(id: string, viewer: AuthUser, tx?: DbOrTx): Promise<BookingDto | null> {
@@ -47,7 +64,7 @@ export class BookingReadService {
     return dto ?? null;
   }
 
-  private toDto(r: BookingRowWithRelations, viewer: AuthUser): BookingDto {
+  private toDto(r: BookingRowWithRelations, viewer: AuthUser, ratings: Map<string, { average: number; count: number }>, now: Date): BookingDto {
     const viewerRole = viewer.id === r.guestId ? 'guest' : viewer.id === r.hostId ? 'host' : 'admin';
     const l = r.listing;
     const unlocked = UNLOCKED_STATUSES.has(r.status)
@@ -110,6 +127,8 @@ export class BookingReadService {
       payment: pay
         ? { status: pay.status, method: pay.method, last4: pay.last4, paidAt: iso(pay.paidAt) }
         : null,
+      review: bookingReviewSummary(r, viewerRole === 'admin' ? null : viewerRole, r.reviews, now),
+      guestRating: viewerRole === 'host' ? (ratings.get(r.guestId) ?? null) : null,
     };
   }
 }
@@ -118,5 +137,5 @@ type Schema = ExtractTablesWithRelations<typeof schema>;
 type BookingRowWithRelations = BuildQueryResult<
   Schema,
   Schema['bookings'],
-  { with: { listing: { with: { photos: true } }; guest: true; host: true; payments: true } }
+  { with: { listing: { with: { photos: true } }; guest: true; host: true; payments: true; reviews: true } }
 >;

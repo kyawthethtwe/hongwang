@@ -6,8 +6,9 @@ function setup(results: unknown[]) {
   const m = createMockDb(results);
   const emails = { expired: jest.fn() };
   const refunds = { cancelPending: jest.fn() };
-  const service = new BookingLifecycleService(m.db, emails as never, refunds as never);
-  return { m, service, emails, refunds };
+  const reviewQueue = { add: jest.fn() };
+  const service = new BookingLifecycleService(m.db, emails as never, refunds as never, reviewQueue as never);
+  return { m, service, emails, refunds, reviewQueue };
 }
 
 const NOW = new Date('2026-12-01T03:00:00Z');
@@ -36,9 +37,16 @@ describe('BookingLifecycleService', () => {
   });
 
   it('completes stays after check-out', async () => {
-    const { m, service } = setup([[{ id: 's1' }], []]);
+    const { m, service, reviewQueue } = setup([[{ id: 's1', checkOut: '2026-11-30' }], []]);
     await expect(service.completeStay('s1', NOW)).resolves.toBe(true);
     expect(m.ops('update')[0]!.set).toMatchObject({ status: 'completed', completedAt: NOW });
+    // The review window opens: ask now, remind 3 days before Dec 14's close, publish at the close.
+    const closesAt = new Date('2026-12-14T17:00:00Z').getTime();
+    expect(reviewQueue.add.mock.calls.map((c: unknown[]) => [c[0], (c[2] as { delay: number }).delay])).toEqual([
+      ['review-opened', 0],
+      ['review-reminder', closesAt - 3 * 86_400_000 - NOW.getTime()],
+      ['review-close', closesAt - NOW.getTime()],
+    ]);
   });
 
   it('sweep runs every overdue booking through the same idempotent steps', async () => {

@@ -23,6 +23,7 @@ const infra = [
   { provide: DB, useValue: createMockDb().db },
   { provide: getQueueToken(QUEUES.bookingTimeouts), useValue: queue },
   { provide: getQueueToken(QUEUES.email), useValue: queue },
+  { provide: getQueueToken(QUEUES.reviews), useValue: queue },
   { provide: NotificationsService, useValue: { sendEmail: jest.fn() } },
 ];
 

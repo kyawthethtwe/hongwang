@@ -37,6 +37,9 @@
   --color-warn-line: #efcf92;
   --color-warn-ink: #6b4500;
   --color-warn-icon: #8a5a00;
+  /* Review stars (design B4) */
+  --color-star: #e0a100;
+  --color-star-line: #b07e00;
   --color-danger-bg: #fbe9e7;
   --color-danger-line: #ebb8b1;
   --color-danger-ink: #5c1a12;

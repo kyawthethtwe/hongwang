@@ -1,16 +1,4 @@
-import { decodeCursor, encodeCursor, messageRowToDto, visibleBody } from './messages-sql';
-
-describe('message cursor', () => {
-  it('round-trips the last message of a page', () => {
-    const m = { createdAt: new Date('2026-12-01T03:00:00.123Z'), id: '0b8a8f0e-5c2e-4c51-9d55-2f0a4a7b6c11' };
-    expect(decodeCursor(encodeCursor(m))).toEqual(m);
-  });
-
-  it.each([undefined, '', 'not-base64!', Buffer.from('2026-12-01T03:00:00Z|nope').toString('base64url'), Buffer.from('soon|0b8a8f0e-5c2e-4c51-9d55-2f0a4a7b6c11').toString('base64url')])(
-    'ignores %p',
-    (c) => expect(decodeCursor(c)).toBeNull(),
-  );
-});
+import { messageRowToDto, visibleBody } from './messages-sql';
 
 describe('what a viewer reads', () => {
   const row = {

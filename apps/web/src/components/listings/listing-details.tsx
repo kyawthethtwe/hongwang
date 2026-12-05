@@ -5,7 +5,7 @@ import {
   ROOM_TYPE_LABELS,
   type ListingDetailDto,
 } from '@hongwang/shared';
-import { Check, Star } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { MessageButton } from '@/components/inbox/message-button';
 import { Avatar } from '@/components/ui/surfaces';
 import { pluralize } from '@/lib/format';
@@ -127,23 +127,6 @@ export function BeforeYouBook({ listing }: { listing: ListingDetailDto }) {
           </dd>
         </div>
       </dl>
-    </section>
-  );
-}
-
-export function ReviewsSummary({ listing }: { listing: ListingDetailDto }) {
-  const has = listing.reviewCount > 0 && listing.rating !== null;
-  return (
-    <section id="reviews" aria-labelledby="reviews-title" className={section}>
-      <h2 id="reviews-title" className={`${h2} mb-2 flex items-center gap-2`}>
-        <Star aria-hidden className="size-[18px] fill-ink text-ink" />
-        {has ? `${listing.rating!.toFixed(2)} · ${pluralize(listing.reviewCount, 'review')}` : 'No reviews yet'}
-      </h2>
-      <p className="m-0 max-w-[64ch] text-ink-2">
-        {has
-          ? 'Ratings come from guests who completed a stay. Written reviews are coming soon.'
-          : 'Be one of the first guests to stay here. Guests rate their stay after check-out.'}
-      </p>
     </section>
   );
 }

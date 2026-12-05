@@ -18,14 +18,13 @@ import type { Queue } from 'bullmq';
 import { and, desc, eq, isNull, lt, or, sql } from 'drizzle-orm';
 import { AbilityFactory, assertCan, sub } from '../../authz/ability';
 import type { AuthUser } from '../../common/auth';
+import { decodeTimeCursor, encodeTimeCursor } from '../../common/cursor';
 import { AppException, conflict, notFound } from '../../common/errors';
 import { InjectDb, type Database } from '../../database/database.module';
 import { bookings, listings, messages, messageThreads, users } from '../../database/schema';
 import { MessageEventsService } from './message-events.service';
 import {
   contactUnlocked,
-  decodeCursor,
-  encodeCursor,
   messageRowToDto,
   threadRowToDto,
   threadsQuery,
@@ -101,7 +100,7 @@ export class MessagesService {
   async messages(user: AuthUser, threadId: string, q: MessagesQuery): Promise<Page<MessageDto>> {
     const thread = await this.loadThread(user, threadId, 'read');
     const limit = Number(q.limit ?? 50);
-    const cursor = decodeCursor(q.cursor);
+    const cursor = decodeTimeCursor(q.cursor);
     const rows = await this.db
       .select()
       .from(messages)
@@ -109,7 +108,7 @@ export class MessagesService {
         and(
           eq(messages.threadId, threadId),
           cursor
-            ? or(lt(messages.createdAt, cursor.createdAt), and(eq(messages.createdAt, cursor.createdAt), lt(messages.id, cursor.id)))
+            ? or(lt(messages.createdAt, cursor.at), and(eq(messages.createdAt, cursor.at), lt(messages.id, cursor.id)))
             : undefined,
         ),
       )
@@ -119,7 +118,7 @@ export class MessagesService {
     const page = rows.slice(0, limit);
     return {
       items: page.map((m) => messageRowToDto(m, user.id, unlocked)),
-      nextCursor: rows.length > limit ? encodeCursor(page[page.length - 1]!) : null,
+      nextCursor: rows.length > limit ? encodeTimeCursor(page.at(-1)!.createdAt, page.at(-1)!.id) : null,
     };
   }
 

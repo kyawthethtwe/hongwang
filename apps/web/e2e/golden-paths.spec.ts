@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { cancelAsGuest, findListing, freeStay, INSTANT_LISTING, myBooking, REQUEST_LISTING, SESSION } from './helpers';
+import { cancelAsGuest, findListing, freeStay, INSTANT_LISTING, myBooking, payAtCheckout, REQUEST_LISTING, SESSION } from './helpers';
 
 /**
- * The golden paths (implementation plan, M0 5.4) with simulated payments (the API runs without
- * Stripe keys). Sessions come from auth.setup.ts. Each path undoes what it created, even when it fails.
+ * The golden paths (implementation plan, M0 5.4). Payments are simulated without Stripe keys, or
+ * Stripe test mode with `stripe listen` running. Each path undoes what it created.
  */
 
 test.describe('as the guest', () => {
@@ -21,8 +21,7 @@ test.describe('as the guest', () => {
       await page.getByRole('button', { name: 'Reserve', exact: true }).click();
       await expect(page).toHaveURL(/\/checkout\//);
       bookingId = new URL(page.url()).pathname.split('/').pop()!;
-      await page.getByRole('button', { name: /^Pay ฿/ }).click();
-      await expect(page.getByText('Payment received. Your stay is confirmed.')).toBeVisible();
+      await payAtCheckout(page);
 
       await page.getByRole('link', { name: 'View your trip' }).first().click();
       await expect(page).toHaveURL(`/trips/${bookingId}`);
@@ -59,8 +58,7 @@ test.describe('as the guest', () => {
       }
 
       await page.goto(`/checkout/${request.id}`);
-      await page.getByRole('button', { name: /^Pay ฿/ }).click();
-      await expect(page.getByText('Payment received. Your stay is confirmed.')).toBeVisible();
+      await payAtCheckout(page);
       expect((await myBooking(page.request, listing.id, stay.checkIn)).status).toBe('confirmed');
     } finally {
       if (bookingId) await cancelAsGuest(page.request, bookingId);

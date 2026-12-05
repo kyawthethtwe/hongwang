@@ -12,6 +12,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
 import { HostModule } from './modules/host/host.module';
 import { ListingsModule } from './modules/listings/listings.module';
 import { MessagesModule } from './modules/messages/messages.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SavedModule } from './modules/saved/saved.module';
 import { SearchModule } from './modules/search/search.module';
@@ -31,6 +32,7 @@ import { UsersModule } from './modules/users/users.module';
     PaymentsModule,
     HostModule,
     MessagesModule,
+    ReviewsModule,
   ],
   controllers: [HealthController],
   providers: [
