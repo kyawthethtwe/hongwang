@@ -70,6 +70,7 @@ export const EMAIL_TEMPLATES = [
   'new-message',
   'review-reminder',
   'review-published',
+  'listing-changes-requested',
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
@@ -176,6 +177,8 @@ export interface EmailTemplateData {
   };
   /** Both reviews (or one, at the window's close) are now visible. */
   'review-published': { firstName: string; otherName: string; listingTitle: string; reviewUrl: string };
+  /** An admin sent the listing back; `message` says what to fix. */
+  'listing-changes-requested': { firstName: string; listingTitle: string; message: string; editUrl: string };
 }
 
 export interface EmailJob<T extends EmailTemplate = EmailTemplate> {

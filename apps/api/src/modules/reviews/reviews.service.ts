@@ -17,6 +17,7 @@ import type { AuthUser } from '../../common/auth';
 import { decodeTimeCursor, encodeTimeCursor } from '../../common/cursor';
 import { AppException, badRequest, conflict, notFound } from '../../common/errors';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
+import { recordAudit } from '../admin/audit';
 import { bookings, listingPhotos, listings, reviews, users } from '../../database/schema';
 import {
   isOpen,
@@ -202,16 +203,25 @@ export class ReviewsService {
     };
   }
 
-  /** Admin moderation. The audit log arrives with the admin console (M3). */
+  /** Admin moderation, audit-logged in the same transaction. */
   async hide(user: AuthUser, reviewId: string, input: HideReviewInput, now = new Date()): Promise<void> {
     assertCan(this.abilities.for(user), 'moderate', 'Review');
-    const [row] = await this.db
-      .update(reviews)
-      .set({ hiddenAt: now, hiddenById: user.id, hiddenReason: input.reason, updatedAt: now })
-      .where(eq(reviews.id, reviewId))
-      .returning({ listingId: reviews.listingId, authorRole: reviews.authorRole });
-    if (!row) throw notFound('Review');
-    if (row.authorRole === 'guest') await recomputeListingRating(this.db, row.listingId);
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(reviews)
+        .set({ hiddenAt: now, hiddenById: user.id, hiddenReason: input.reason, updatedAt: now })
+        .where(and(eq(reviews.id, reviewId), isNull(reviews.hiddenAt)))
+        .returning({ listingId: reviews.listingId, authorRole: reviews.authorRole, text: reviews.publicText });
+      if (!row) throw notFound('Review');
+      if (row.authorRole === 'guest') await recomputeListingRating(tx, row.listingId);
+      await recordAudit(tx, user.id, {
+        action: 'review.hide',
+        targetType: 'review',
+        targetId: reviewId,
+        targetLabel: row.text.length > 60 ? `“${row.text.slice(0, 59)}…”` : `“${row.text}”`,
+        note: input.reason,
+      });
+    });
   }
 
   private async openForWriting(tx: DbOrTx, user: AuthUser, bookingId: string, now: Date) {

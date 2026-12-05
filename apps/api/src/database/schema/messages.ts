@@ -28,6 +28,9 @@ export const messageThreads = pgTable(
     reportedAt: tstz('reported_at'),
     reportedById: uuid('reported_by_id').references(() => users.id, { onDelete: 'set null' }),
     reportReason: varchar('report_reason', { length: 500 }),
+    reportResolvedAt: tstz('report_resolved_at'),
+    reportResolvedById: uuid('report_resolved_by_id').references(() => users.id, { onDelete: 'set null' }),
+    reportResolution: varchar('report_resolution', { length: 500 }),
     createdAt: createdAt(),
   },
   (t) => [

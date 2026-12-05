@@ -18,6 +18,10 @@ export function toPublicUser(u: Pick<UserRow, 'id' | 'firstName' | 'lastName' | 
   };
 }
 
+/** "Ploy K." */
+export const shortName = (firstName: string, lastName: string) =>
+  [firstName, lastName ? `${lastName[0]!.toUpperCase()}.` : ''].filter(Boolean).join(' ');
+
 /** Postgres geometry {x,y} -> {lat,lng}. */
 export const toLatLng = (p: { x: number; y: number } | null | undefined) => (p ? { lat: p.y, lng: p.x } : null);
 

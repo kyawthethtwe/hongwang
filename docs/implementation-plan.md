@@ -362,6 +362,28 @@ admin action is recorded. Turn `AUTO_APPROVE_LISTINGS` off in production after t
 
 **Done when:** a new host goes through real ID upload → admin approval → listing submitted → admin publishes, with every step in the audit log, and auto-approve is off on staging.
 
+**Status, batch 1 of 2 (2026-12-06, branch `feat/m3-admin`): listing reviews, users, reports and the audit log are built.** Identity checks and the queue dashboard are batch 2. Disputes come with M4.
+- [x] **Audit log** (migrations 0010 and 0011). `admin_audit_log` stores the admin, the action (`AUDIT_ACTIONS` in `@hongwang/shared`), the target with its label at the time, before and after jsonb, and a note. A trigger refuses UPDATE and DELETE (TRUNCATE, used only by the test and seed resets, stays possible). Every admin action writes its row with `recordAudit` inside its own transaction; review hiding (M2) now does too.
+- [x] **Listing reviews** (`/admin/listings`, D1).
+  - The queue holds `in_review` listings, oldest first, marked "Resubmitted" or with "Contact details".
+  - The detail shows photos, and the description and house rules with contact details highlighted. That uses the new `findContacts` (`@hongwang/shared/mask`), which gives the ranges `maskContacts` hides.
+  - On a resubmission it shows a word diff of the description since the last review (the `diff` library, BSD-3) and the note that was sent. Each review stores `listings.review_snapshot` for this.
+  - Checks: contact details, at least 5 photos, host identity, and the price against the area's average.
+  - **Publish** requires a verified host identity, as in the design. **Request changes** pre-fills a message when contact details were found, sets the listing to `rejected` (labelled "Changes requested") and emails the host (`listing-changes-requested`).
+- [x] **Users** (`/admin/users`).
+  - Search by name, email, phone or booking ref, with roles, identity and status, and a details dialog with the person's listings and bookings.
+  - **Suspend** needs a reason. It ends every session at once, pauses the person's live listings (they turn them back on after reinstatement) and records the paused listings in the audit row. **Reinstate** clears it.
+  - CASL: `moderate` on `User`, and `cannot('moderate', 'User', { role: 'admin' })`, so admins can't suspend admins or themselves.
+- [x] **Reports** (`/admin/reports`): conversations reported from the inbox, open first. Admins read the original text, with hidden contact details marked (CASL `moderate` on `Thread`; ordinary `read` stays participants-only). "Mark resolved" needs a note, which is stored on the thread and in the audit log.
+- [x] **Console**: `/admin` with sections and counts (`GET /admin/summary`), admin-only. The API checks CASL in every service; the web shell shows a "staff only" page to anyone else.
+- [x] **Found while testing: contact masking missed "LINE me: x"**, "line id is x" and similar phrasings, so a seeded host's LINE ID showed unmasked. The keyword pattern now allows a few connecting words before the colon, with tests for those cases and for English like "the line is long". Messages saved before the fix keep their old masked copy; there's no backfill.
+- [x] **Seed**: a flagged listing waiting for review (Ploy), a resubmission from a host whose identity check is waiting (Nicha), a reported conversation, a suspended user (Jay) and two audit entries by Fern.
+- [x] **Tests**:
+  - 7 DB tests (`test/admin.e2e-spec.ts`): admins only; flags, publish blocked and allowed, and the audit row; request changes, the email, and the resubmission diff; suspension ending sessions and pausing listings, with admins off limits; search by name, email and booking ref; reports; and the audit log refusing UPDATE and DELETE.
+  - Mask tests for the new phrasings.
+  - Checked in the browser as Fern: request changes, publish blocked, reinstate and suspend, resolve a report, the audit log listing each action, and phone width. Non-admins get 403 from every admin endpoint.
+- [ ] **Batch 2**: identity checks (try Stripe Identity first, otherwise private uploads with 90-day deletion), host onboarding uploads, Bull Board, then `AUTO_APPROVE_LISTINGS` off on staging. Also still open: alerting admins about failed refunds (5.3) and the design's "Hongwang support" thread.
+
 ---
 
 ## 9. M4 — Payouts with Stripe Connect, and disputes (C7, D1)

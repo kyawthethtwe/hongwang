@@ -82,6 +82,8 @@ export const listings = pgTable(
     reviewCount: integer('review_count').notNull().default(0),
     /** Moderator note when changes are requested or the listing is rejected. */
     reviewNote: text('review_note'),
+    /** What the admin saw at the last review, to compare with the next submission. */
+    reviewSnapshot: jsonb('review_snapshot').$type<{ title: string; description: string; reviewedAt: string }>(),
     submittedAt: tstz('submitted_at'),
     publishedAt: tstz('published_at'),
     createdAt: createdAt(),

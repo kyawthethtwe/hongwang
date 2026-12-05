@@ -1,0 +1,18 @@
+import {
+  adminUsersQuerySchema,
+  auditQuerySchema,
+  idParamSchema,
+  requestChangesInputSchema,
+  resolveReportInputSchema,
+  suspendUserInputSchema,
+} from '@hongwang/shared';
+import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
+
+export class IdParams extends createZodDto(idParamSchema) {}
+export class ThreadIdParams extends createZodDto(z.object({ threadId: z.uuid() })) {}
+export class RequestChangesBody extends createZodDto(requestChangesInputSchema) {}
+export class SuspendUserBody extends createZodDto(suspendUserInputSchema) {}
+export class ResolveReportBody extends createZodDto(resolveReportInputSchema) {}
+export class AdminUsersQueryDto extends createZodDto(adminUsersQuerySchema) {}
+export class AuditQueryDto extends createZodDto(auditQuerySchema) {}

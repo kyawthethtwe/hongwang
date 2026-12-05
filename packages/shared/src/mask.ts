@@ -18,7 +18,10 @@ const toAsciiDigits = (s: string) => s.replace(THAI_DIGITS, (d) => String(d.char
 const HANDLE = String.raw`@?([A-Za-z0-9][A-Za-z0-9._-]{2,})`;
 /** Needs "id", ":" or "@" after the keyword, so "in line with" stays. */
 const LATIN_KEYWORD = new RegExp(
-  String.raw`\b(?:line|ig|insta(?:gram)?|fb|facebook|whats\s?app|wechat|telegram|tg)\s*(?:id\b\s*[:：=]?|[:：=])\s*` + HANDLE,
+  String.raw`\b(?:line|ig|insta(?:gram)?|fb|facebook|whats\s?app|wechat|telegram|tg)\b` +
+    // "LINE: x", "LINE me: x", "line id is x", "line me x"
+    String.raw`(?:(?:\s+(?:me|my|id|is|at|on|here))*\s*[:：=]|\s+(?:id|me)\b(?:\s+is)?)\s*` +
+    HANDLE,
   'giu',
 );
 const AT_KEYWORD = /\b(?:line|ig|insta(?:gram)?|fb|facebook|whats\s?app|wechat|telegram|tg)\s*@([A-Za-z0-9][A-Za-z0-9._-]{2,})/giu;
@@ -73,6 +76,10 @@ function merge(ranges: Range[]): Range[] {
 }
 
 /** maskContacts('Call 081 234 5678') → { text: 'Call [hidden]', masked: true } */
+/** Where contact details are, as [start, end) ranges (for highlighting in moderation). */
+export const findContacts = (text: string): { start: number; end: number }[] =>
+  merge(contactRanges(text)).map(([start, end]) => ({ start, end }));
+
 export function maskContacts(text: string): MaskResult {
   const ranges = merge(contactRanges(text));
   if (!ranges.length) return { text, masked: false };

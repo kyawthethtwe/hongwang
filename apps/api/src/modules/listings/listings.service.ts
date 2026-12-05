@@ -295,7 +295,8 @@ export class ListingsService {
     return out;
   }
 
-  private async sendPublishedEmail(l: ListingRow) {
+  /** To the host when a listing goes live; never throws. */
+  async sendPublishedEmail(l: ListingRow) {
     try {
       const [host] = await this.db
         .select({ email: users.email, firstName: users.firstName })

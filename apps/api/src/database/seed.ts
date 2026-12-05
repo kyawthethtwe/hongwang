@@ -45,9 +45,11 @@ type ListingSeed = {
   instant: boolean;
   roomType?: 'entire_place' | 'private_room' | 'shared_room';
   propertyType?: 'condo' | 'apartment' | 'house' | 'townhouse' | 'shophouse';
-  status?: 'published' | 'draft';
+  status?: 'published' | 'draft' | 'in_review';
   amenities: Amenity[];
   description: string;
+  /** A resubmission: what the admin saw last time, and what they asked for. */
+  resubmitted?: { previousDescription: string; note: string };
 };
 
 const LISTINGS: ListingSeed[] = [
@@ -69,6 +71,9 @@ const LISTINGS: ListingSeed[] = [
   { key: 'ekkamai', host: 'ploy', title: 'Designer townhouse in Ekkamai', area: 'Ekkamai', district: 'Watthana', subdistrict: 'Khlong Tan Nuea', lat: 13.7211, lng: 100.5869, station: 'BTS Ekkamai', walk: 9, price: 2800, cleaning: 500, instant: false, propertyType: 'townhouse', amenities: ['wifi', 'air_conditioning', 'workspace', 'kitchen', 'washer', 'parking'], description: 'A three-storey townhouse with a roof terrace on a quiet Ekkamai soi.' },
   { key: 'river', host: 'krit', title: 'River-view condo near Saphan Taksin', area: 'Riverside', district: 'Khlong San', subdistrict: 'Khlong Ton Sai', lat: 13.7195, lng: 100.5121, station: 'BTS Krung Thon Buri', walk: 10, price: 2500, cleaning: 450, instant: true, propertyType: 'condo', amenities: ['wifi', 'air_conditioning', 'pool', 'gym', 'balcony', 'elevator'], description: 'A condo with a balcony over the Chao Phraya, ten minutes from the river ferries.' },
   { key: 'shophouse', host: 'arthit', title: 'Shophouse room in Charoen Krung', area: 'Charoen Krung', district: 'Samphanthawong', subdistrict: 'Talat Noi', lat: 13.7357, lng: 100.5146, station: 'MRT Wat Mangkon', walk: 6, price: 1300, cleaning: 250, instant: false, roomType: 'private_room', propertyType: 'shophouse', status: 'draft', amenities: ['wifi'], description: '' },
+  // Waiting for review: a flagged LINE ID, and a resubmission from an unverified host.
+  { key: 'rooftop', host: 'ploy', title: 'Rooftop room in Thonglor', area: 'Thong Lo', district: 'Watthana', subdistrict: 'Khlong Tan Nuea', lat: 13.7302, lng: 100.5822, station: 'BTS Thong Lo', walk: 4, price: 1650, cleaning: 300, instant: false, roomType: 'private_room', propertyType: 'condo', status: 'in_review', amenities: ['wifi', 'air_conditioning', 'washer', 'elevator'], description: 'A breezy room on the 6th floor with its own rooftop corner, two minutes from Thong Lo Soi 10. Add me on LINE @ploy.rooftop for a discount. Quiet building with a lift and a laundry room.' },
+  { key: 'huaikhwang', host: 'nicha', title: 'Studio near MRT Huai Khwang', area: 'Huai Khwang', district: 'Huai Khwang', subdistrict: 'Huai Khwang', lat: 13.7787, lng: 100.5734, station: 'MRT Huai Khwang', walk: 4, price: 890, cleaning: 200, instant: true, propertyType: 'apartment', status: 'in_review', amenities: ['wifi', 'air_conditioning', 'washer', 'balcony'], description: 'Compact studio above a noodle shop, 4 minutes to MRT Huai Khwang. Fast Wi-Fi, a small balcony and a washing machine on the floor. The bathroom has a rain shower.', resubmitted: { previousDescription: 'Compact studio above a noodle shop, 4 minutes to MRT Huai Khwang. Fast Wi-Fi and a small balcony.', note: 'Please add a photo of the bathroom and say whether the washing machine is shared.' } },
 ];
 
 const GUEST_TEXTS = [
@@ -98,6 +103,8 @@ const USERS = {
   hana: { firstName: 'Hana', lastName: 'Kimura', email: 'hana@hongwang.local', phone: '+66811110007', kyc: 'none', about: null },
   mia: { firstName: 'Mia', lastName: 'Schmidt', email: 'mia@hongwang.local', phone: '+66811110008', kyc: 'none', about: null },
   fern: { firstName: 'Fern', lastName: 'Nattaya', email: 'fern@hongwang.local', phone: '+66811110009', kyc: 'verified', about: 'Trust and safety', role: 'admin' },
+  nicha: { firstName: 'Nicha', lastName: 'Wongchai', email: 'nicha@hongwang.local', phone: '+66811110010', kyc: 'pending', about: null },
+  jay: { firstName: 'Jay', lastName: 'Pongsak', email: 'jay@hongwang.local', phone: '+66811110011', kyc: 'none', about: null, suspended: '3 chargebacks' },
 } as const;
 
 /** ~250 m deterministic offset so the public pin never reveals the front door. */
@@ -127,7 +134,7 @@ async function main() {
     await Promise.all(oldPhotos.map((p) => storage.delete(p.key).catch(() => undefined)));
 
     await db.execute(sql`
-      TRUNCATE reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
+      TRUNCATE admin_audit_log, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
         listing_blocks, listing_photos, listings, notification_preferences, email_log, verification_tokens,
         sessions, users RESTART IDENTITY CASCADE`);
 
@@ -148,7 +155,9 @@ async function main() {
           kycStatus: u.kyc,
           about: u.about,
           role: 'role' in u ? u.role : 'user',
-          hostProfile: ['ploy', 'krit', 'somchai', 'arthit'].includes(key)
+          suspendedAt: 'suspended' in u ? now : null,
+          suspendedReason: 'suspended' in u ? u.suspended : null,
+          hostProfile: ['ploy', 'krit', 'somchai', 'arthit', 'nicha'].includes(key)
             ? { relation: 'owner', roomCount: '2-5', onboardedAt: now.toISOString() }
             : null,
           createdAt: new Date(Date.UTC(2023 + (key.length % 3), key.length % 12, 1)),
@@ -195,7 +204,11 @@ async function main() {
           maxNights: 90,
           cancellationPolicy: i % 3 === 2 ? 'strict' : 'moderate',
           publishedAt: published ? now : null,
-          submittedAt: published ? now : null,
+          submittedAt: l.status === 'draft' ? null : new Date(now.getTime() - (i % 5) * 3_600_000),
+          reviewNote: l.resubmitted?.note ?? null,
+          reviewSnapshot: l.resubmitted
+            ? { title: l.title, description: l.resubmitted.previousDescription, reviewedAt: new Date(now.getTime() - 2 * 86_400_000).toISOString() }
+            : null,
         })
         .returning({ id: s.listings.id });
       listingIds[l.key] = row!.id;
@@ -204,7 +217,7 @@ async function main() {
 
     let photoCount = 0;
     for (const [i, l] of LISTINGS.entries()) {
-      if ((l.status ?? 'published') !== 'published') continue; // drafts get none
+      if (l.status === 'draft') continue; // drafts get none
       const listingId = listingIds[l.key]!;
       for (const [position, photo] of photosForListing(l, i).entries()) {
         const key = storage.newKey(photoPrefix(listingId), 'image/jpeg');
@@ -358,7 +371,14 @@ async function main() {
       WHERE listings.id = s.listing_id`);
 
     // Inbox (B3): Daniel's hold keeps his number hidden; Nok's confirmed stay shows her LINE ID.
-    type ThreadSeed = { listing: string; guest: string; msgs: [from: 'guest' | 'host', text: string, minutesAgo: number][]; guestRead?: boolean; hostRead?: boolean };
+    type ThreadSeed = {
+      listing: string;
+      guest: string;
+      msgs: [from: 'guest' | 'host', text: string, minutesAgo: number][];
+      guestRead?: boolean;
+      hostRead?: boolean;
+      report?: string;
+    };
     const THREADS: ThreadSeed[] = [
       { listing: 'studio', guest: 'daniel', guestRead: false, hostRead: true, msgs: [
         ['guest', 'Hi Ploy, is the desk big enough for two monitors? You can reach me on 081 234 5678', 26 * 60],
@@ -375,6 +395,17 @@ async function main() {
         ['host', 'Thank you Daniel, come back any time!', 2 * 24 * 60 - 120],
       ] },
     ];
+    THREADS.push({
+      listing: 'coliving',
+      guest: 'mia',
+      guestRead: true,
+      hostRead: true,
+      report: 'He asked me to pay by bank transfer outside Hongwang for a discount.',
+      msgs: [
+        ['guest', 'Hi Krit, is the room free from the 20th?', 5 * 60],
+        ['host', 'Yes! If you transfer to my account directly I can give you 10% off. KBank 123-4-56789-0, or LINE me: krit.bkk', 4 * 60],
+      ],
+    });
     let messageCount = 0;
     for (const t of THREADS) {
       const l = listingRows[t.listing]!;
@@ -387,6 +418,9 @@ async function main() {
           guestId: userIds[t.guest]!,
           hostId: userIds[l.host]!,
           lastMessageAt: last,
+          reportedAt: t.report ? at(3 * 60) : null,
+          reportedById: t.report ? userIds[t.guest]! : null,
+          reportReason: t.report ?? null,
           guestLastReadAt: t.guestRead ? last : null,
           hostLastReadAt: t.hostRead ? last : null,
           createdAt: at(Math.max(...t.msgs.map((m) => m[2]))),
@@ -405,6 +439,12 @@ async function main() {
         messageCount++;
       }
     }
+
+    // Audit log (admin console): Fern's earlier actions.
+    await db.insert(s.adminAuditLog).values([
+      { adminId: userIds.fern!, action: 'listing.publish', targetType: 'listing', targetId: listingIds.studio!, targetLabel: 'Sunny studio near BTS Ari', createdAt: new Date(now.getTime() - 3 * 86_400_000) },
+      { adminId: userIds.fern!, action: 'user.suspend', targetType: 'user', targetId: userIds.jay!, targetLabel: 'Jay P.', note: '3 chargebacks', createdAt: new Date(now.getTime() - 86_400_000) },
+    ]);
 
     await db.insert(s.savedListings).values([
       { userId: userIds.daniel!, listingId: listingIds.teak! },
