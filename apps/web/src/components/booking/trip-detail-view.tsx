@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ListingImage, tintFor } from '@/components/listings/listing-image';
 import { MessageButton } from '@/components/inbox/message-button';
+import { ReviewAction } from '@/components/reviews/review-action';
 import { Button } from '@/components/ui/button';
 import { Banner, Skeleton } from '@/components/ui/feedback';
 import { Avatar, Card } from '@/components/ui/surfaces';
@@ -116,11 +117,11 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
                 </Button>
               </div>
             ) : (
-              <p className="m-0 text-ink-2">
-                {b.status === 'completed'
-                  ? 'This stay is over. Reviews open after check-out.'
-                  : 'This booking is closed, so there’s nothing to change.'}
-              </p>
+              b.status === 'completed' ? (
+                <ReviewAction booking={b} />
+              ) : (
+                <p className="m-0 text-ink-2">This booking is closed, so there’s nothing to change.</p>
+              )
             )}
           </section>
 

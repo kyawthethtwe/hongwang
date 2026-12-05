@@ -70,6 +70,8 @@ function booking(
     createdAt: `2026-12-0${(seq % 9) + 1}T00:00:00.000Z`,
     unlocked: null,
     payment: null,
+    review: null,
+    guestRating: null,
     ...over,
   };
 }

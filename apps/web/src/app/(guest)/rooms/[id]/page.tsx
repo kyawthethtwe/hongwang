@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ListingAvailability } from '@/components/listings/listing-availability';
-import { AboutPlace, Amenities, BeforeYouBook, HostSummary, ReviewsSummary } from '@/components/listings/listing-details';
+import { AboutPlace, Amenities, BeforeYouBook, HostSummary } from '@/components/listings/listing-details';
 import { ListingGallery } from '@/components/listings/listing-gallery';
 import { ReserveCardSlot } from '@/components/listings/reserve-card-slot';
 import { SavePill } from '@/components/listings/save-button';
+import { ListingReviews } from '@/components/reviews/listing-reviews';
 import { ShareButton } from '@/components/listings/share-button';
 import { LocationMap } from '@/components/map';
 import { loadSearchParams, serializeSearch } from '@/components/search/search-params';
@@ -100,7 +101,7 @@ export default async function RoomPage({ params, searchParams }: Props) {
             bookingWindowMonths={listing.bookingWindowMonths}
           />
           <BeforeYouBook listing={listing} />
-          <ReviewsSummary listing={listing} />
+          <ListingReviews listingId={listing.id} rating={listing.rating} count={listing.reviewCount} />
           <section aria-labelledby="location-title" className="pt-7">
             <h2 id="location-title" className="m-0 mb-1 text-xl font-semibold">
               Where you’ll be

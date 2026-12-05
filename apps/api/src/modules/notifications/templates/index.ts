@@ -12,6 +12,8 @@ import * as bookingRequestedHost from './booking-requested-host';
 import type { EmailRenderer, RenderedEmail } from './layout';
 import * as listingPublishedHost from './listing-published-host';
 import * as newMessage from './new-message';
+import * as reviewPublished from './review-published';
+import * as reviewReminder from './review-reminder';
 import * as passwordReset from './password-reset';
 import * as verifyEmail from './verify-email';
 import * as welcome from './welcome';
@@ -38,6 +40,8 @@ export const EMAIL_RENDERERS: { readonly [T in EmailTemplate]: EmailRenderer<T> 
   'booking-payment-refunded-late': bookingPaymentRefundedLate.render,
   'listing-published-host': listingPublishedHost.render,
   'new-message': newMessage.render,
+  'review-reminder': reviewReminder.render,
+  'review-published': reviewPublished.render,
 };
 
 export function isEmailTemplate(value: unknown): value is EmailTemplate {

@@ -6,6 +6,7 @@ import { ListingImage, tintFor } from '@/components/listings/listing-image';
 import { Button } from '@/components/ui/button';
 import { countdown, formatShortDay, formatStay, formatTHB } from '@/lib/format';
 import { hoursLeft, listingHref, paidWith } from './booking-format';
+import { reviewCta } from '@/components/reviews/review-format';
 import { GuestStatusBadge } from './booking-status';
 
 type Action = { label: string; href: string; solid?: boolean };
@@ -52,12 +53,23 @@ export function tripCardContent(b: BookingDto, now: number, today = todayInBangk
                 : 'Your stay has ended.';
       return { note, primary: { label: 'View trip', href: trip, solid: true } };
     }
-    case 'completed':
+    case 'completed': {
+      const stayed = `Stayed ${b.nights} night${b.nights === 1 ? '' : 's'} with ${host}.`;
+      const review = reviewCta(b);
+      if (b.review?.open && review?.action) {
+        const write = b.review.mine !== 'submitted';
+        return {
+          note: `${stayed} ${review.note}`,
+          primary: write ? { ...review.action, solid: true } : { label: 'View receipt', href: trip, solid: true },
+          secondary: write ? { label: 'View receipt', href: trip } : review.action,
+        };
+      }
       return {
-        note: `Stayed ${b.nights} night${b.nights === 1 ? '' : 's'} with ${host}.`,
+        note: stayed,
         primary: { label: 'View receipt', href: trip, solid: true },
         secondary: { label: 'Book again', href: `/rooms/${b.listing.id}` },
       };
+    }
     case 'cancelled': {
       const by = b.cancelledBy === 'guest' ? 'Cancelled' : b.cancelledBy === 'host' ? `${host} cancelled` : 'Cancelled by Hongwang';
       const when = b.cancelledAt ? ` on ${formatShortDay(todayInBangkok(new Date(b.cancelledAt)))}` : '';

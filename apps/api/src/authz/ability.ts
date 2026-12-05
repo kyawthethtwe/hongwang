@@ -32,7 +32,7 @@ export type Action =
   | 'review'
   | 'moderate';
 
-export type SubjectName = 'Listing' | 'Booking' | 'User' | 'Payout' | 'Thread';
+export type SubjectName = 'Listing' | 'Booking' | 'User' | 'Payout' | 'Thread' | 'Review';
 
 /** Fields CASL conditions look at, per subject. Rows passed to `sub()` must include them. */
 type SubjectFields = {
@@ -41,6 +41,7 @@ type SubjectFields = {
   User: { id: string };
   Payout: { hostId: string };
   Thread: { guestId: string; hostId: string };
+  Review: { authorId: string };
 };
 type Tagged = { [K in SubjectName]: ForcedSubject<K> & SubjectFields[K] }[SubjectName];
 

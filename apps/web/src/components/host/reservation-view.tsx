@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { formatDay, formatStay, formatStayShort, formatTHB, pluralize } from '@/lib/format';
 import { useHostReservation } from '@/lib/queries/host';
 import { MessageButton } from '@/components/inbox/message-button';
+import { GuestRating, ReviewAction } from '@/components/reviews/review-action';
 import { Banner } from '@/components/ui/feedback';
 import { Avatar, PageTitle } from '@/components/ui/surfaces';
 import { CancelReservationDialog } from './cancel-reservation-dialog';
@@ -85,6 +86,8 @@ function Manage({ b }: { b: BookingDto }) {
         <CancelReservationDialog booking={b} />
       </div>
     );
+  } else if (b.status === 'completed') {
+    body = <ReviewAction booking={b} />;
   } else {
     body = <p className="m-0 text-muted">Nothing to do for this reservation.</p>;
   }
@@ -204,6 +207,7 @@ export function ReservationView({ id }: { id: string }) {
                     )}{' '}
                     · Joined {format(parseISO(b.guest.joinedAt), 'yyyy')}
                   </p>
+                  <GuestRating rating={b.guestRating} />
                   {b.guest.about && <p className="m-0 mt-1.5 text-ink-2">“{b.guest.about}”</p>}
                 </div>
                 <div className="flex flex-col gap-2">

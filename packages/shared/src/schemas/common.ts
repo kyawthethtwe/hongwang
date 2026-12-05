@@ -60,6 +60,7 @@ export const ERROR_CODES = {
   ownListing: 'OWN_LISTING',
   idempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
   refundFailed: 'REFUND_FAILED',
+  reviewClosed: 'REVIEW_CLOSED',
   rateLimited: 'RATE_LIMITED',
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   invalidCredentials: 'INVALID_CREDENTIALS',

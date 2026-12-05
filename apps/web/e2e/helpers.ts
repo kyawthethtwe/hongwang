@@ -78,6 +78,22 @@ export async function myBooking(request: APIRequestContext, listingId: string, c
   return b;
 }
 
+/** Pays at checkout: simulated form, or Stripe's 4242 card (needs `stripe listen`). */
+export async function payAtCheckout(page: Page) {
+  const pay = page.getByRole('button', { name: /^Pay ฿/ });
+  const stripeFrame = page.locator('iframe[title="Secure payment input frame"]').first();
+  // Whichever form appears: Stripe's iframe, or the simulated form's own "Card number" field.
+  await expect(stripeFrame.or(page.getByLabel('Card number'))).toBeVisible({ timeout: 15_000 });
+  if (await stripeFrame.isVisible()) {
+    const stripe = stripeFrame.contentFrame();
+    await stripe.locator('[name="number"]').fill('4242424242424242');
+    await stripe.locator('[name="expiry"]').fill('12 / 34');
+    await stripe.locator('[name="cvc"]').fill('123');
+  }
+  await pay.click();
+  await expect(page.getByText('Payment received. Your stay is confirmed.')).toBeVisible({ timeout: 30_000 });
+}
+
 /** Cleanup: the guest cancels, so the nights are free for the next run. */
 export async function cancelAsGuest(request: APIRequestContext, bookingId: string) {
   const res = await request.post(`/api/bookings/${bookingId}/cancel`, { data: { reason: 'E2E test cleanup' } });

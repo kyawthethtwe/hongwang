@@ -173,15 +173,3 @@ export function messageRowToDto(m: MessageRow, viewerId: string, unlocked: boole
     createdAt: m.createdAt.toISOString(),
   };
 }
-
-/** Cursor: the last message's time and id. */
-export const encodeCursor = (m: { createdAt: Date; id: string }) =>
-  Buffer.from(`${m.createdAt.toISOString()}|${m.id}`).toString('base64url');
-
-export function decodeCursor(cursor: string | undefined): { createdAt: Date; id: string } | null {
-  if (!cursor) return null;
-  const [at, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
-  const createdAt = new Date(at ?? '');
-  if (!id || Number.isNaN(createdAt.getTime()) || !/^[0-9a-f-]{36}$/i.test(id)) return null;
-  return { createdAt, id };
-}
