@@ -25,4 +25,6 @@ export const EMAIL_TEMPLATE_EVENT: { readonly [T in EmailTemplate]: Notification
   'review-reminder': 'reminders',
   'review-published': 'booking_updates',
   'listing-changes-requested': null,
+  'identity-approved': null,
+  'identity-rejected': null,
 };

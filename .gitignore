@@ -8,6 +8,7 @@ coverage/
 .env.local
 .env.*.local
 apps/api/uploads/
+apps/api/uploads-private/
 .DS_Store
 next-env.d.ts
 
@@ -15,3 +16,6 @@ next-env.d.ts
 apps/web/test-results/
 apps/web/playwright-report/
 apps/web/e2e/.auth/
+
+# Docs stay local
+docs/

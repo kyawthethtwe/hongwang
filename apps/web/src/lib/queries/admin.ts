@@ -1,6 +1,8 @@
 'use client';
 
 import type {
+  AdminIdentityDetailDto,
+  AdminIdentityQueueItemDto,
   AdminListingDetailDto,
   AdminListingQueueItemDto,
   AdminReportDetailDto,
@@ -18,6 +20,8 @@ import { apiFetch } from '@/lib/api/client';
 export const adminKeys = {
   all: ['admin'] as const,
   summary: ['admin', 'summary'] as const,
+  identity: ['admin', 'identity'] as const,
+  identityCheck: (id: string) => ['admin', 'identity', id] as const,
   listings: ['admin', 'listings'] as const,
   listing: (id: string) => ['admin', 'listings', id] as const,
   users: (q: string) => ['admin', 'users', q] as const,
@@ -29,6 +33,19 @@ export const adminKeys = {
 
 export const useAdminSummary = (enabled: boolean) =>
   useQuery({ queryKey: adminKeys.summary, queryFn: ({ signal }) => apiFetch<AdminSummaryDto>('/admin/summary', { signal }), enabled });
+
+export const useIdentityQueue = () =>
+  useQuery({ queryKey: adminKeys.identity, queryFn: ({ signal }) => apiFetch<AdminIdentityQueueItemDto[]>('/admin/identity', { signal }) });
+
+/** Photo links last 5 minutes, so the detail refreshes every 4. */
+export const useIdentityCheck = (id: string | null) =>
+  useQuery({
+    queryKey: adminKeys.identityCheck(id ?? ''),
+    queryFn: ({ signal }) => apiFetch<AdminIdentityDetailDto>(`/admin/identity/${id}`, { signal }),
+    enabled: !!id,
+    staleTime: 0,
+    refetchInterval: 4 * 60_000,
+  });
 
 export const useListingQueue = () =>
   useQuery({ queryKey: adminKeys.listings, queryFn: ({ signal }) => apiFetch<AdminListingQueueItemDto[]>('/admin/listings', { signal }) });

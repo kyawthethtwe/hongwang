@@ -1,4 +1,6 @@
 import type {
+  AdminIdentityDetailDto,
+  AdminIdentityQueueItemDto,
   AdminListingDetailDto,
   AdminListingQueueItemDto,
   AdminReportDetailDto,
@@ -12,10 +14,11 @@ import type {
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser, type AuthUser } from '../../common/auth';
 import { AdminAuditService } from './admin-audit.service';
+import { AdminIdentityService } from './admin-identity.service';
 import { AdminListingsService } from './admin-listings.service';
 import { AdminReportsService } from './admin-reports.service';
 import { AdminUsersService } from './admin-users.service';
-import { AdminUsersQueryDto, AuditQueryDto, IdParams, RequestChangesBody, ResolveReportBody, SuspendUserBody, ThreadIdParams } from './admin.dto';
+import { AdminUsersQueryDto, AuditQueryDto, IdParams, RejectIdentityBody, RequestChangesBody, ResolveReportBody, SuspendUserBody, ThreadIdParams } from './admin.dto';
 
 /** Owner: Admin module. Routes: packages/shared/src/schemas/admin.ts. Every service checks CASL. */
 @Controller('admin')
@@ -25,11 +28,34 @@ export class AdminController {
     private readonly users: AdminUsersService,
     private readonly reports: AdminReportsService,
     private readonly audit: AdminAuditService,
+    private readonly identity: AdminIdentityService,
   ) {}
 
   @Get('summary')
   summary(@CurrentUser() admin: AuthUser): Promise<AdminSummaryDto> {
     return this.audit.summary(admin);
+  }
+
+  @Get('identity')
+  identityQueue(@CurrentUser() admin: AuthUser): Promise<AdminIdentityQueueItemDto[]> {
+    return this.identity.queue(admin);
+  }
+
+  @Get('identity/:id')
+  identityCheck(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams): Promise<AdminIdentityDetailDto> {
+    return this.identity.detail(admin, id);
+  }
+
+  @Post('identity/:id/approve')
+  @HttpCode(200)
+  approveIdentity(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams): Promise<AdminIdentityDetailDto> {
+    return this.identity.approve(admin, id);
+  }
+
+  @Post('identity/:id/reject')
+  @HttpCode(200)
+  rejectIdentity(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams, @Body() body: RejectIdentityBody): Promise<AdminIdentityDetailDto> {
+    return this.identity.reject(admin, id, body);
   }
 
   @Get('listings')

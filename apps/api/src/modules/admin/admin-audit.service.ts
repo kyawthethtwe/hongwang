@@ -6,7 +6,7 @@ import type { AuthUser } from '../../common/auth';
 import { decodeTimeCursor, encodeTimeCursor } from '../../common/cursor';
 import { shortName } from '../../common/mappers';
 import { InjectDb, type Database } from '../../database/database.module';
-import { adminAuditLog, listings, messageThreads, users } from '../../database/schema';
+import { adminAuditLog, kycSubmissions, listings, messageThreads, users } from '../../database/schema';
 
 /** Owner: Admin module. The audit log (newest first) and the tab counts. */
 @Injectable()
@@ -55,6 +55,7 @@ export class AdminAuditService {
       .select({ n: count })
       .from(messageThreads)
       .where(and(isNotNull(messageThreads.reportedAt), isNull(messageThreads.reportResolvedAt)));
-    return { listingsInReview: l?.n ?? 0, openReports: r?.n ?? 0 };
+    const [k] = await this.db.select({ n: count }).from(kycSubmissions).where(eq(kycSubmissions.status, 'pending'));
+    return { identityChecks: k?.n ?? 0, listingsInReview: l?.n ?? 0, openReports: r?.n ?? 0 };
   }
 }

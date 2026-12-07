@@ -1,5 +1,5 @@
 import type { BookingDto, BookingStatus, PublicUserDto } from '@hongwang/shared';
-import { buildDashboard, monthStart, nextKycStatus, toOnboardingDto } from './dashboard';
+import { buildDashboard, monthStart, toOnboardingDto } from './dashboard';
 
 // 10:00 on Thu, Dec 10 2026 in Bangkok.
 const NOW = new Date('2026-12-10T03:00:00Z');
@@ -210,12 +210,5 @@ describe('onboarding', () => {
       identity: false,
       payouts: false,
     });
-  });
-
-  it('moves KYC to pending, or verified with auto-approve, and never downgrades', () => {
-    expect(nextKycStatus('none', false)).toBe('pending');
-    expect(nextKycStatus('rejected', false)).toBe('pending');
-    expect(nextKycStatus('none', true)).toBe('verified');
-    expect(nextKycStatus('verified', false)).toBe('verified');
   });
 });

@@ -2,6 +2,7 @@ import {
   adminUsersQuerySchema,
   auditQuerySchema,
   idParamSchema,
+  rejectIdentityInputSchema,
   requestChangesInputSchema,
   resolveReportInputSchema,
   suspendUserInputSchema,
@@ -15,4 +16,5 @@ export class RequestChangesBody extends createZodDto(requestChangesInputSchema) 
 export class SuspendUserBody extends createZodDto(suspendUserInputSchema) {}
 export class ResolveReportBody extends createZodDto(resolveReportInputSchema) {}
 export class AdminUsersQueryDto extends createZodDto(adminUsersQuerySchema) {}
+export class RejectIdentityBody extends createZodDto(rejectIdentityInputSchema) {}
 export class AuditQueryDto extends createZodDto(auditQuerySchema) {}

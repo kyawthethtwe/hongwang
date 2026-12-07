@@ -1,5 +1,6 @@
 'use client';
 
+import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Logo } from '@/components/layout/logo';
@@ -9,10 +10,12 @@ import { useAdminSummary } from '@/lib/queries/admin';
 import { cn } from '@/lib/utils';
 
 const SECTIONS = [
+  { href: '/admin/identity', label: 'Identity checks', count: 'identityChecks' },
   { href: '/admin/listings', label: 'Listing reviews', count: 'listingsInReview' },
   { href: '/admin/reports', label: 'Reports', count: 'openReports' },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/audit', label: 'Audit log' },
+  { href: '/admin/queues', label: 'Queues', newTab: true },
 ] as const;
 
 /** Owner: Admin module. Console frame (design D1): header, sections with counts, staff-only gate. */
@@ -61,13 +64,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <Link
                   key={s.href}
                   href={s.href}
+                  {...('newTab' in s ? { target: '_blank', rel: 'noopener' } : {})}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'flex min-h-11 flex-none items-center justify-between gap-2 rounded-field px-3 text-ink no-underline hover:bg-subtle hover:text-ink',
                     active ? 'bg-subtle font-semibold' : 'font-medium',
                   )}
                 >
-                  {s.label}
+                  <span className="inline-flex items-center gap-1.5">
+                    {s.label}
+                    {'newTab' in s && (
+                      <>
+                        <ExternalLink aria-hidden className="size-3.5 text-muted" />
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </>
+                    )}
+                  </span>
                   {!!count && (
                     <span className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-info-ink px-1.5 text-xs font-semibold text-white">
                       {count}

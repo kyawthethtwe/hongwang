@@ -22,9 +22,11 @@ import { maskContacts } from '@hongwang/shared/mask';
 import { sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env';
 import { StorageService } from '../infra/storage/storage.service';
+import { hashDocumentNumber, identityKeyPrefix } from '../modules/identity/identity-core';
 import { photoPrefix } from '../modules/listings/photo-keys';
 import { createDatabase } from './database.module';
 import * as s from './schema';
+import { cardPlaceholder, selfiePlaceholder } from './seed-id-placeholders';
 import { photosForListing } from './seed-photos';
 
 export const SEED_PASSWORD = 'hongwang-dev-2026';
@@ -97,7 +99,7 @@ const USERS = {
   ploy: { firstName: 'Ploy', lastName: 'Kittisak', email: 'ploy@hongwang.local', phone: '+66811110001', kyc: 'verified', about: 'Designer and long-time Ari resident. Happy to share café tips.' },
   krit: { firstName: 'Krit', lastName: 'Wongsa', email: 'krit@hongwang.local', phone: '+66811110002', kyc: 'verified', about: null },
   somchai: { firstName: 'Somchai', lastName: 'Rattana', email: 'somchai@hongwang.local', phone: '+66811110003', kyc: 'verified', about: null },
-  arthit: { firstName: 'Arthit', lastName: 'Thongdee', email: 'arthit@hongwang.local', phone: '+66811110004', kyc: 'pending', about: null },
+  arthit: { firstName: 'Arthit', lastName: 'Thongdee', email: 'arthit@hongwang.local', phone: '+66811110004', kyc: 'none', about: null },
   daniel: { firstName: 'Daniel', lastName: 'Morris', email: 'daniel@hongwang.local', phone: '+66812345678', kyc: 'none', about: 'Product designer from Singapore. Quiet guest, early riser.' },
   nok: { firstName: 'Nok', lastName: 'Prasert', email: 'nok@hongwang.local', phone: '+66811110006', kyc: 'none', about: null },
   hana: { firstName: 'Hana', lastName: 'Kimura', email: 'hana@hongwang.local', phone: '+66811110007', kyc: 'none', about: null },
@@ -132,9 +134,12 @@ async function main() {
     // Delete this database's old photo files (other databases may share the uploads folder).
     const oldPhotos = await db.select({ key: s.listingPhotos.storageKey }).from(s.listingPhotos);
     await Promise.all(oldPhotos.map((p) => storage.delete(p.key).catch(() => undefined)));
+    const oldIds = await db.select({ a: s.kycSubmissions.frontKey, b: s.kycSubmissions.backKey, c: s.kycSubmissions.selfieKey }).from(s.kycSubmissions);
+    const oldKeys = oldIds.flatMap((r) => [r.a, r.b, r.c]).filter((k): k is string => !!k);
+    await Promise.all(oldKeys.map((k) => storage.deletePrivate(k).catch(() => undefined)));
 
     await db.execute(sql`
-      TRUNCATE admin_audit_log, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
+      TRUNCATE admin_audit_log, kyc_submissions, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
         listing_blocks, listing_photos, listings, notification_preferences, email_log, verification_tokens,
         sessions, users RESTART IDENTITY CASCADE`);
 
@@ -440,8 +445,60 @@ async function main() {
       }
     }
 
+    // Identity checks: Nicha resubmitted her passport after a blurry first try; Ploy's files are past retention.
+    const env = loadEnv();
+    const idFile = async (user: string, kind: 'front' | 'back' | 'selfie', body: Buffer) => {
+      const key = storage.newKey(identityKeyPrefix(userIds[user]!, kind), 'image/png');
+      await storage.putPrivate(key, body, 'image/png');
+      return key;
+    };
+    const blue: [number, number, number] = [61, 90, 152];
+    const passport = (n: string) => ({ documentType: 'passport' as const, documentNumberHash: hashDocumentNumber(env.KYC_HASH_SECRET, 'passport', n), documentLast4: n.slice(-4) });
+    await db.insert(s.kycSubmissions).values([
+      {
+        userId: userIds.nicha!,
+        legalName: 'Nicha Wongchai',
+        ...passport('AA1234567'),
+        expiresOn: addDays(today, 3 * 365),
+        frontKey: await idFile('nicha', 'front', cardPlaceholder(blue)),
+        selfieKey: await idFile('nicha', 'selfie', selfiePlaceholder(blue)),
+        status: 'rejected',
+        rejectReason: 'blurry',
+        reviewerMessage: 'The photo page is cut off at the bottom. Please include all four corners.',
+        reviewedById: userIds.fern!,
+        reviewedAt: new Date(now.getTime() - 2 * 86_400_000),
+        createdAt: new Date(now.getTime() - 3 * 86_400_000),
+      },
+      {
+        userId: userIds.nicha!,
+        legalName: 'Nicha Wongchai',
+        ...passport('AA1234567'),
+        expiresOn: addDays(today, 3 * 365),
+        frontKey: await idFile('nicha', 'front', cardPlaceholder(blue)),
+        selfieKey: await idFile('nicha', 'selfie', selfiePlaceholder(blue)),
+        createdAt: new Date(now.getTime() - 5 * 3_600_000),
+      },
+      {
+        userId: userIds.ploy!,
+        legalName: 'Ploy Kittisak',
+        documentType: 'national_id',
+        documentNumberHash: hashDocumentNumber(env.KYC_HASH_SECRET, 'national_id', '1103702071811'),
+        documentLast4: '1811',
+        expiresOn: addDays(today, 5 * 365),
+        frontKey: identityKeyPrefix(userIds.ploy!, 'front') + 'deleted.png',
+        backKey: identityKeyPrefix(userIds.ploy!, 'back') + 'deleted.png',
+        selfieKey: identityKeyPrefix(userIds.ploy!, 'selfie') + 'deleted.png',
+        status: 'approved',
+        reviewedById: userIds.fern!,
+        reviewedAt: new Date(now.getTime() - 120 * 86_400_000),
+        filesDeletedAt: new Date(now.getTime() - 30 * 86_400_000),
+        createdAt: new Date(now.getTime() - 121 * 86_400_000),
+      },
+    ]);
+
     // Audit log (admin console): Fern's earlier actions.
     await db.insert(s.adminAuditLog).values([
+      { adminId: userIds.fern!, action: 'identity.reject', targetType: 'user', targetId: userIds.nicha!, targetLabel: 'Nicha W.', note: 'Photo is blurry or cropped: The photo page is cut off at the bottom. Please include all four corners.', createdAt: new Date(now.getTime() - 2 * 86_400_000) },
       { adminId: userIds.fern!, action: 'listing.publish', targetType: 'listing', targetId: listingIds.studio!, targetLabel: 'Sunny studio near BTS Ari', createdAt: new Date(now.getTime() - 3 * 86_400_000) },
       { adminId: userIds.fern!, action: 'user.suspend', targetType: 'user', targetId: userIds.jay!, targetLabel: 'Jay P.', note: '3 chargebacks', createdAt: new Date(now.getTime() - 86_400_000) },
     ]);

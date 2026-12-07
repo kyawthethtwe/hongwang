@@ -10,6 +10,8 @@ import * as bookingRejectedGuest from './booking-rejected-guest';
 import * as bookingRequestSentGuest from './booking-request-sent-guest';
 import * as bookingRequestedHost from './booking-requested-host';
 import type { EmailRenderer, RenderedEmail } from './layout';
+import * as identityApproved from './identity-approved';
+import * as identityRejected from './identity-rejected';
 import * as listingChangesRequested from './listing-changes-requested';
 import * as listingPublishedHost from './listing-published-host';
 import * as newMessage from './new-message';
@@ -44,6 +46,8 @@ export const EMAIL_RENDERERS: { readonly [T in EmailTemplate]: EmailRenderer<T> 
   'review-reminder': reviewReminder.render,
   'review-published': reviewPublished.render,
   'listing-changes-requested': listingChangesRequested.render,
+  'identity-approved': identityApproved.render,
+  'identity-rejected': identityRejected.render,
 };
 
 export function isEmailTemplate(value: unknown): value is EmailTemplate {

@@ -15,9 +15,7 @@ import { isoDateSchema, satangSchema } from './common';
  *   PUT  /host/calendar/:listingId/prices         SetPricesInput        -> HostCalendarDto
  *   GET  /host/onboarding                         -                     -> HostOnboardingDto
  *   PUT  /host/onboarding                         HostOnboardingInput   -> HostOnboardingDto
- *   POST /host/onboarding/identity                HostIdentityInput     -> HostOnboardingDto
- *        Records that the host started the ID check: kyc_status 'pending' ('verified' straight away
- *        when AUTO_APPROVE_LISTINGS is on). Document upload and review by the trust team are phase 2.
+ *   The ID step is the Identity endpoints (schemas/identity.ts).
  *
  * Day states, strongest first: booked (confirmed/completed) > payment_hold > blocked > requested > open.
  *
@@ -136,11 +134,8 @@ export interface HostOnboardingDto {
 export const HOST_ID_DOCUMENTS = ['national_id', 'passport'] as const;
 export type HostIdDocument = (typeof HOST_ID_DOCUMENTS)[number];
 export const HOST_ID_DOCUMENT_LABELS: Record<HostIdDocument, string> = {
-  national_id: 'Thai national ID card',
+  national_id: 'ID card',
   passport: 'Passport',
 };
-
-export const hostIdentityInputSchema = z.object({ documentType: z.enum(HOST_ID_DOCUMENTS) });
-export type HostIdentityInput = z.infer<typeof hostIdentityInputSchema>;
 
 export type { BookingStatus };

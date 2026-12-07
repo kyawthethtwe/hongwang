@@ -8,6 +8,7 @@ import { cleanupOpenApiDoc } from 'nestjs-zod';
 import { AppModule } from './app.module';
 import { securityHeaders } from './common/security-headers';
 import { ENV, type Env } from './config/env';
+import { mountQueueBoard } from './infra/queue-board';
 import { LOCAL_UPLOAD_DIR } from './infra/storage/storage.service';
 
 async function bootstrap() {
@@ -23,6 +24,7 @@ async function bootstrap() {
   app.use(cookieParser());
   app.enableCors({ origin: env.WEB_ORIGIN, credentials: true });
   app.useStaticAssets(LOCAL_UPLOAD_DIR, { prefix: '/uploads/', maxAge: '7d' });
+  mountQueueBoard(app, env);
   app.enableShutdownHooks();
 
   if (env.NODE_ENV !== 'production') {

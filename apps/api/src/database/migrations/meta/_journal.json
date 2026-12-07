@@ -85,6 +85,20 @@
       "when": 1796492919807,
       "tag": "0011_audit_append_only",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796494798819,
+      "tag": "0012_identity_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796495593673,
+      "tag": "0013_kyc_reset_stub_pending",
+      "breakpoints": true
     }
   ]
 }

@@ -20,6 +20,8 @@ import type { Satang } from '../money';
  *   GET  /admin/reports/:threadId              -                    -> AdminReportDetailDto
  *   POST /admin/reports/:threadId/resolve      ResolveReportInput   -> AdminReportDto
  *   GET  /admin/audit                          AuditQuery           -> Page<AuditEntryDto>  (newest first)
+ *   /admin/identity/*: identity checks, in schemas/identity.ts
+ *   /admin/queues: the Bull Board dashboard (HTML, admins only)
  *
  * Errors: 403 FORBIDDEN (not an admin, or acting on an admin), 409 INVALID_TRANSITION.
  */
@@ -50,6 +52,8 @@ export const AUDIT_ACTIONS = [
   'user.unsuspend',
   'report.resolve',
   'review.hide',
+  'identity.approve',
+  'identity.reject',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -60,9 +64,12 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'user.unsuspend': 'Reinstated user',
   'report.resolve': 'Resolved report',
   'review.hide': 'Hid review',
+  'identity.approve': 'Approved identity',
+  'identity.reject': 'Rejected identity',
 };
 
 export interface AdminSummaryDto {
+  identityChecks: number;
   listingsInReview: number;
   openReports: number;
 }
