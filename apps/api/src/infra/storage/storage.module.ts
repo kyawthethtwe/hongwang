@@ -5,13 +5,16 @@ import {
   ForbiddenException,
   Global,
   Headers,
+  Get,
   HttpCode,
   Module,
+  NotFoundException,
   Put,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { Public } from '../../common/auth';
 import { StorageService } from './storage.service';
 
@@ -30,13 +33,27 @@ export class UploadsController {
     @Query('sig') sig: string,
     @Headers('content-type') headerType: string | undefined,
     @Req() req: Request,
+    @Query('scope') scope?: string,
   ) {
-    if (!key || !this.storage.verifyLocalUpload(key, contentType, Number(exp), sig ?? '')) {
+    const isPrivate = scope === 'private';
+    if (!key || !this.storage.verifyLocalUpload(key, contentType, Number(exp), sig ?? '', isPrivate)) {
       throw new ForbiddenException('Upload link is invalid or expired');
     }
     if (headerType && headerType !== contentType) throw new BadRequestException('Content-Type mismatch');
     const body = await readBody(req, MAX_PHOTO_BYTES);
-    await this.storage.writeLocal(key, body);
+    await this.storage.writeLocal(key, body, isPrivate);
+  }
+
+  /** A private file (ID document) in development, behind a signed 5-minute link. */
+  @Public()
+  @Get('private')
+  async getPrivate(@Query('key') key: string, @Query('exp') exp: string, @Query('sig') sig: string, @Res() res: Response) {
+    if (!key || !this.storage.verifyLocalRead(key, Number(exp), sig ?? '')) throw new ForbiddenException('Link is invalid or expired');
+    const body = await this.storage.readLocalPrivate(key).catch(() => null);
+    if (!body) throw new NotFoundException('File not found');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
+    res.type(key.endsWith('.png') ? 'png' : key.endsWith('.webp') ? 'webp' : 'jpeg').send(body);
   }
 }
 

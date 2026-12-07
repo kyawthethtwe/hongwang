@@ -12,6 +12,8 @@ export const QUEUES = {
   messageNotifications: 'message-notifications',
   /** Review window jobs. Producer: bookings worker. Consumer: reviews worker. */
   reviews: 'reviews',
+  /** Daily deletion of ID photos 90 days after the decision. Consumer: identity worker. */
+  identity: 'identity',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -39,6 +41,11 @@ export const REVIEW_JOBS = {
   close: 'review-close',
   /** Repeatable safety net for missed closes. */
   sweep: 'review-sweep',
+} as const;
+
+export const IDENTITY_JOBS = {
+  /** Repeatable (daily): delete ID files 90 days after the decision. */
+  retention: 'identity-retention',
 } as const;
 
 export interface ReviewJob {
@@ -70,6 +77,9 @@ export const EMAIL_TEMPLATES = [
   'new-message',
   'review-reminder',
   'review-published',
+  'listing-changes-requested',
+  'identity-approved',
+  'identity-rejected',
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
@@ -176,6 +186,11 @@ export interface EmailTemplateData {
   };
   /** Both reviews (or one, at the window's close) are now visible. */
   'review-published': { firstName: string; otherName: string; listingTitle: string; reviewUrl: string };
+  /** An admin sent the listing back; `message` says what to fix. */
+  'listing-changes-requested': { firstName: string; listingTitle: string; message: string; editUrl: string };
+  'identity-approved': { firstName: string; listingsUrl: string };
+  /** `reason` is the host-facing text; `canRetry` is false after a fraud rejection. */
+  'identity-rejected': { firstName: string; reason: string; message: string | null; canRetry: boolean; retakeUrl: string };
 }
 
 export interface EmailJob<T extends EmailTemplate = EmailTemplate> {

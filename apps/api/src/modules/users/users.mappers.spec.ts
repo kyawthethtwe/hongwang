@@ -27,6 +27,7 @@ function userRow(over: Partial<UserRow> = {}): UserRow {
     timezone: 'Asia/Bangkok',
     passwordChangedAt: created,
     suspendedAt: null,
+    suspendedReason: null,
     deletedAt: null,
     createdAt: created,
     updatedAt: created,

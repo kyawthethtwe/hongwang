@@ -71,6 +71,34 @@
       "when": 1795892762271,
       "tag": "0009_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796492919053,
+      "tag": "0010_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796492919807,
+      "tag": "0011_audit_append_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796494798819,
+      "tag": "0012_identity_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796495593673,
+      "tag": "0013_kyc_reset_stub_pending",
+      "breakpoints": true
     }
   ]
 }

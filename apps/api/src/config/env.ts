@@ -3,7 +3,8 @@ import { z } from 'zod';
 const bool = z.preprocess((v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' || v === '' ? false : v), z.boolean());
 const optional = z.preprocess((v) => (v === '' ? undefined : v), z.string().optional());
 
-const S3_SETTINGS = ['S3_ENDPOINT', 'S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_URL'] as const;
+const S3_SETTINGS = ['S3_ENDPOINT', 'S3_BUCKET', 'S3_PRIVATE_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_URL'] as const;
+const DEV_KYC_HASH_SECRET = 'dev-only-kyc-hash-secret-change-me-000000';
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -34,6 +35,8 @@ export const envSchema = z.object({
   S3_ENDPOINT: optional,
   S3_REGION: z.string().default('auto'),
   S3_BUCKET: optional,
+  /** ID documents (M3): a bucket with no public access, read through presigned URLs only. */
+  S3_PRIVATE_BUCKET: optional,
   S3_ACCESS_KEY_ID: optional,
   S3_SECRET_ACCESS_KEY: optional,
   S3_PUBLIC_URL: optional,
@@ -43,7 +46,12 @@ export const envSchema = z.object({
 
   SMS_DRIVER: z.enum(['log']).default('log'),
   AUTO_APPROVE_LISTINGS: bool.default(true),
+  /** Keys the hash of ID document numbers (duplicate checks without storing the number). */
+  KYC_HASH_SECRET: z.string().min(32).default(DEV_KYC_HASH_SECRET),
 }).superRefine((env, ctx) => {
+  if (env.NODE_ENV === 'production' && env.KYC_HASH_SECRET === DEV_KYC_HASH_SECRET) {
+    ctx.addIssue({ code: 'custom', path: ['KYC_HASH_SECRET'], message: 'set a real secret in production' });
+  }
   // Development keeps uploads on local disk; staging and production use S3 (Cloudflare R2). A server's
   // disk is wiped on redeploy and isn't shared between instances, so production refuses `local`.
   if (env.NODE_ENV === 'production' && env.STORAGE_DRIVER !== 's3') {

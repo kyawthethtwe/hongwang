@@ -7,7 +7,6 @@ import {
   type HostCalendarDto,
   type HostCalendarQuery,
   type HostDashboardDto,
-  type HostIdentityInput,
   type HostOnboardingDto,
   type HostOnboardingInput,
   type HostReservationsQuery,
@@ -24,7 +23,7 @@ import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database } from '../../database/database.module';
 import { bookings, listingBlocks, listingPriceOverrides, listings, users } from '../../database/schema';
 import { BookingReadService } from '../bookings/booking-read.service';
-import { buildDashboard, DASHBOARD_STATUSES, monthStart, nextKycStatus, TIMELINE_DAYS, toOnboardingDto } from './dashboard';
+import { buildDashboard, DASHBOARD_STATUSES, monthStart, TIMELINE_DAYS, toOnboardingDto } from './dashboard';
 import {
   buildCalendarDays,
   CALENDAR_STATUSES,
@@ -290,19 +289,6 @@ export class HostService {
     const [updated] = await this.db
       .update(users)
       .set({ hostProfile })
-      .where(eq(users.id, user.id))
-      .returning({ hostProfile: users.hostProfile, kycStatus: users.kycStatus, stripeAccountId: users.stripeAccountId });
-    return toOnboardingDto(updated!);
-  }
-
-  /** Phase 1: records that the ID step was done. Documents and the trust-team review come with the admin module. */
-  async submitIdentity(user: AuthUser, _input: HostIdentityInput): Promise<HostOnboardingDto> {
-    const row = await this.loadHostRow(user.id);
-    const kycStatus = nextKycStatus(row.kycStatus, this.env.AUTO_APPROVE_LISTINGS);
-    if (kycStatus === row.kycStatus) return toOnboardingDto(row);
-    const [updated] = await this.db
-      .update(users)
-      .set({ kycStatus })
       .where(eq(users.id, user.id))
       .returning({ hostProfile: users.hostProfile, kycStatus: users.kycStatus, stripeAccountId: users.stripeAccountId });
     return toOnboardingDto(updated!);

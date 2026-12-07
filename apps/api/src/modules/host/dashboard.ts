@@ -121,9 +121,3 @@ export function toOnboardingDto(u: {
     },
   };
 }
-
-/** KYC status after the host submits the ID step (real document review is phase 2). */
-export function nextKycStatus(current: KycStatus, autoApprove: boolean): KycStatus {
-  if (current === 'verified') return 'verified';
-  return autoApprove ? 'verified' : 'pending';
-}

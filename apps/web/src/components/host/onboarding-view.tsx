@@ -1,31 +1,29 @@
 'use client';
 
 import {
-  HOST_ID_DOCUMENT_LABELS,
-  HOST_ID_DOCUMENTS,
   HOST_RELATION_LABELS,
   HOST_RELATIONS,
   HOST_ROOM_COUNT_LABELS,
   HOST_ROOM_COUNTS,
-  type HostIdDocument,
   type HostOnboardingDto,
   type HostOnboardingInput,
 } from '@hongwang/shared';
-import { Check, Upload } from 'lucide-react';
+import { Check } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { errorMessage } from '@/lib/api/client';
 import { useSession } from '@/lib/auth/session';
-import { useHostOnboarding, useSaveOnboarding, useSubmitIdentity } from '@/lib/queries/host';
+import { useHostOnboarding, useSaveOnboarding } from '@/lib/queries/host';
 import { UserMenu } from '@/components/layout/user-menu';
 import { Button } from '@/components/ui/button';
 import { Badge, Banner } from '@/components/ui/feedback';
-import { Field, Radio, RadioCard, Select } from '@/components/ui/field';
+import { Field, Radio, Select } from '@/components/ui/field';
 import { PageTitle } from '@/components/ui/surfaces';
 import { cn } from '@/lib/utils';
 import { CreateListingButton } from './create-listing-button';
 import { FocusedHeader } from './focused-header';
+import { IdentityStep } from './identity-step';
 import { PageSkeleton, QueryError } from './query-state';
 
 type Step = 'about' | 'identity' | 'payouts' | 'review';
@@ -35,18 +33,6 @@ const STEPS: { id: Step; label: string; sub: string }[] = [
   { id: 'payouts', label: 'Get paid', sub: 'Bank account via Stripe' },
   { id: 'review', label: 'In review', sub: 'Usually within 1 business day' },
 ];
-
-const UPLOAD_SLOTS: Record<HostIdDocument, { id: string; label: string; sub: string }[]> = {
-  national_id: [
-    { id: 'front', label: 'Front of card', sub: 'JPG or PNG, up to 10 MB' },
-    { id: 'back', label: 'Back of card', sub: 'JPG or PNG, up to 10 MB' },
-    { id: 'selfie', label: 'Selfie holding the card', sub: 'Face and card both visible' },
-  ],
-  passport: [
-    { id: 'front', label: 'Photo page', sub: 'JPG or PNG, up to 10 MB' },
-    { id: 'selfie', label: 'Selfie holding your passport', sub: 'Face and document both visible' },
-  ],
-};
 
 function firstStep(o: HostOnboardingDto): Step {
   if (!o.steps.about) return 'about';
@@ -107,89 +93,6 @@ function AboutStep({ onboarding, onNext }: { onboarding: HostOnboardingDto; onNe
   );
 }
 
-function IdentityStep({ name, onNext }: { name: string; onNext: () => void }) {
-  const submit = useSubmitIdentity();
-  const [doc, setDoc] = useState<HostIdDocument>('national_id');
-  const [files, setFiles] = useState<Record<string, string>>({});
-
-  async function onContinue() {
-    try {
-      await submit.mutateAsync({ documentType: doc });
-      onNext();
-    } catch (err) {
-      toast.error(errorMessage(err));
-    }
-  }
-
-  return (
-    <div className="flex flex-col gap-5">
-      <div>
-        <h2 className="m-0 text-[22px] font-semibold">Verify your identity</h2>
-        <p className="m-0 mt-1 text-ink-2">Guests book with more confidence when hosts are verified. This takes about 3 minutes.</p>
-      </div>
-      <Banner tone="info">
-        Real ID review comes later. For now we only record that you’ve started the check: the files you pick here stay
-        on your device and aren’t uploaded.
-      </Banner>
-      <fieldset className="m-0 grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-2.5 border-0 p-0">
-        <legend className="mb-2 p-0 font-semibold">Document</legend>
-        {HOST_ID_DOCUMENTS.map((d) => (
-          <RadioCard
-            key={d}
-            name="document"
-            value={d}
-            checked={doc === d}
-            onChange={() => {
-              setDoc(d);
-              setFiles({});
-            }}
-            title={HOST_ID_DOCUMENT_LABELS[d]}
-          />
-        ))}
-      </fieldset>
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
-        {UPLOAD_SLOTS[doc].map((slot) => {
-          const picked = files[slot.id];
-          return (
-            <label
-              key={slot.id}
-              className={cn(
-                'relative flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border-2 border-dashed p-4 text-center focus-within:outline-2 focus-within:outline-brand',
-                picked ? 'border-brand bg-brand-soft' : 'border-line-strong bg-canvas',
-              )}
-            >
-              {picked ? (
-                <Check aria-hidden className="size-6 text-brand" />
-              ) : (
-                <Upload aria-hidden className="size-6 text-muted" />
-              )}
-              <span className="font-semibold">{slot.label}</span>
-              <span className="text-[13px] text-muted">{picked ? `${picked} · tap to replace` : slot.sub}</span>
-              <input
-                type="file"
-                accept="image/*"
-                className="absolute size-px opacity-0"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) setFiles((prev) => ({ ...prev, [slot.id]: f.name }));
-                }}
-              />
-            </label>
-          );
-        })}
-      </div>
-      <ul className="m-0 flex flex-col gap-1 pl-[18px] text-sm text-ink-2">
-        <li>All four corners in the frame, no glare on the photo</li>
-        <li>The name must match your account: {name}</li>
-        <li>Only our trust team will see these files. We delete them 90 days after approval.</li>
-      </ul>
-      <Button size="lg" className="self-start px-[22px]" loading={submit.isPending} onClick={onContinue}>
-        Continue
-      </Button>
-    </div>
-  );
-}
-
 function PayoutsStep({ connected, onNext }: { connected: boolean; onNext: () => void }) {
   return (
     <div className="flex flex-col gap-5">
@@ -222,8 +125,22 @@ function PayoutsStep({ connected, onNext }: { connected: boolean; onNext: () => 
   );
 }
 
-function ReviewStep({ kyc }: { kyc: HostOnboardingDto['kycStatus'] }) {
+function ReviewStep({ kyc, onRetake }: { kyc: HostOnboardingDto['kycStatus']; onRetake: () => void }) {
   const verified = kyc === 'verified';
+  if (kyc === 'rejected' || kyc === 'none') {
+    return (
+      <div className="flex flex-col gap-3.5">
+        <Badge tone="warn" className="self-start px-3 text-[13px]">
+          {kyc === 'rejected' ? 'Retake needed' : 'ID check not started'}
+        </Badge>
+        <h2 className="m-0 text-[22px] font-semibold">{kyc === 'rejected' ? 'We need new photos of your ID' : 'Verify your identity to publish'}</h2>
+        <p className="m-0 text-ink-2">You can keep drafting listings. They can go live once your ID is verified.</p>
+        <Button size="lg" className="self-start px-5" onClick={onRetake}>
+          {kyc === 'rejected' ? 'Retake the photos' : 'Verify your identity'}
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col gap-3.5">
       <Badge tone={verified ? 'brand' : 'warn'} className="self-start px-3 text-[13px]">
@@ -342,7 +259,7 @@ export function OnboardingView() {
               {current === 'about' && <AboutStep onboarding={data} onNext={() => setStep('identity')} />}
               {current === 'identity' && <IdentityStep name={name} onNext={() => setStep('payouts')} />}
               {current === 'payouts' && <PayoutsStep connected={data.payoutsConnected} onNext={() => setStep('review')} />}
-              {current === 'review' && <ReviewStep kyc={data.kycStatus} />}
+              {current === 'review' && <ReviewStep kyc={data.kycStatus} onRetake={() => setStep('identity')} />}
             </section>
           </div>
         )}

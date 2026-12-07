@@ -100,6 +100,23 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
       { variant: 'host-closing', data: { firstName: 'Ploy', otherName: 'Daniel', listingTitle: stay.listingTitle, role: 'host', kind: 'closing', lastDay: 'Tue, Dec 29', reviewUrl: `${reservationUrl}/review` } },
     ],
     'review-published': [{ variant: 'default', data: { firstName: 'Daniel', otherName: 'Ploy', listingTitle: stay.listingTitle, reviewUrl: `${tripUrl}/review` } }],
+    'listing-changes-requested': [
+      {
+        variant: 'default',
+        data: { firstName: 'Ploy', listingTitle: 'Rooftop room in Thonglor', message: 'Please remove the LINE ID from your description. Guests can message you on Hongwang.', editUrl: `${o}/host/listings/${LISTING_ID}/edit` },
+      },
+    ],
+    'identity-approved': [{ variant: 'default', data: { firstName: 'Arthit', listingsUrl: `${o}/host/listings` } }],
+    'identity-rejected': [
+      {
+        variant: 'retake',
+        data: { firstName: 'Arthit', reason: 'A photo was blurry or cropped.', message: 'The back of the card is out of focus. Retake it in good light.', canRetry: true, retakeUrl: `${o}/host/onboarding` },
+      },
+      {
+        variant: 'fraud',
+        data: { firstName: 'Arthit', reason: 'We couldn’t verify these documents. Our trust team will contact you.', message: null, canRetry: false, retakeUrl: `${o}/host/onboarding` },
+      },
+    ],
   };
 }
 
@@ -122,4 +139,7 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'new-message': 'threadUrl',
   'review-reminder': 'reviewUrl',
   'review-published': 'reviewUrl',
+  'listing-changes-requested': 'editUrl',
+  'identity-approved': 'listingsUrl',
+  'identity-rejected': 'retakeUrl',
 };

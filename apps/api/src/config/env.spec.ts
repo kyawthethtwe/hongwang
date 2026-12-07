@@ -10,6 +10,7 @@ const r2 = {
   STORAGE_DRIVER: 's3',
   S3_ENDPOINT: 'https://account.r2.cloudflarestorage.com',
   S3_BUCKET: 'hongwang-photos',
+  S3_PRIVATE_BUCKET: 'hongwang-private',
   S3_ACCESS_KEY_ID: 'key-id',
   S3_SECRET_ACCESS_KEY: 'secret',
   S3_PUBLIC_URL: 'https://photos.example.com',
@@ -26,7 +27,7 @@ describe('loadEnv: photo storage', () => {
   });
 
   it('accepts S3 in production', () => {
-    const env = loadEnv({ ...base, ...r2, NODE_ENV: 'production' });
+    const env = loadEnv({ ...base, ...r2, NODE_ENV: 'production', KYC_HASH_SECRET: 'k'.repeat(32) });
     expect(env.STORAGE_DRIVER).toBe('s3');
     expect(env.S3_REGION).toBe('auto');
   });
@@ -35,5 +36,10 @@ describe('loadEnv: photo storage', () => {
     const run = () => loadEnv({ ...base, ...r2, S3_BUCKET: '', S3_PUBLIC_URL: undefined });
     expect(run).toThrow(/S3_BUCKET: required when STORAGE_DRIVER=s3/);
     expect(run).toThrow(/S3_PUBLIC_URL: required when STORAGE_DRIVER=s3/);
+    expect(() => loadEnv({ ...base, ...r2, S3_PRIVATE_BUCKET: '' })).toThrow(/S3_PRIVATE_BUCKET: required/);
+  });
+
+  it('refuses the development KYC hash secret in production', () => {
+    expect(() => loadEnv({ ...base, ...r2, NODE_ENV: 'production' })).toThrow(/KYC_HASH_SECRET: set a real secret in production/);
   });
 });

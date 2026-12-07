@@ -6,7 +6,6 @@ import type {
   CancelBookingInput,
   HostCalendarDto,
   HostDashboardDto,
-  HostIdentityInput,
   HostListingDto,
   HostListingSummaryDto,
   HostOnboardingDto,
@@ -146,19 +145,6 @@ export function useSaveOnboarding() {
     mutationFn: (input: HostOnboardingInput) =>
       apiFetch<HostOnboardingDto>('/host/onboarding', { method: 'PUT', body: input }),
     onSuccess: (dto) => qc.setQueryData(hostKeys.onboarding(), dto),
-  });
-}
-
-export function useSubmitIdentity() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: HostIdentityInput) =>
-      apiFetch<HostOnboardingDto>('/host/onboarding/identity', { method: 'POST', body: input }),
-    onSuccess: (dto) => {
-      qc.setQueryData(hostKeys.onboarding(), dto);
-      // MeDto.kycStatus changes too.
-      void qc.invalidateQueries({ queryKey: ['auth', 'me'] });
-    },
   });
 }
 

@@ -40,6 +40,7 @@ export const users = pgTable(
     timezone: varchar('timezone', { length: 40 }).notNull().default('Asia/Bangkok'),
     passwordChangedAt: tstz('password_changed_at'),
     suspendedAt: tstz('suspended_at'),
+    suspendedReason: text('suspended_reason'),
     deletedAt: tstz('deleted_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
