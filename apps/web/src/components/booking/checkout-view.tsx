@@ -15,6 +15,7 @@ import { countdown, formatDay, formatStayShort } from '@/lib/format';
 import { useBooking, usePaymentIntent } from '@/lib/queries/bookings';
 import { cancellationSummary, hoursLeft, listingHref } from './booking-format';
 import { BookingSummary } from './booking-summary';
+import { DemoPaymentInfo, isTestMode } from './demo-payment-info';
 import { PayButton, SimulatedPayForm, StripePayForm } from './payment-forms';
 import { ProgressSteps, type StepState } from './progress-steps';
 import { useNow } from './use-now';
@@ -225,6 +226,10 @@ function PaySection({
           />
         ))}
       </fieldset>
+
+      {!expired && intent.data && isTestMode(intent.data.publishableKey) && (
+        <DemoPaymentInfo method={method} simulated={intent.data.mode === 'simulated'} />
+      )}
 
       {expired ? (
         <>

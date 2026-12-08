@@ -42,12 +42,9 @@ function stripeAppearance(): Appearance {
 
 export function PayButton({ amount, disabled, loading, onClick }: { amount: number; disabled?: boolean; loading?: boolean; onClick?: () => void }) {
   return (
-    <div className="flex flex-col gap-2.5">
-      <Button size="xl" block disabled={disabled} loading={loading} onClick={onClick}>
-        Pay {formatTHB(amount)}
-      </Button>
-      <p className="m-0 text-center text-[13px] text-muted">Test mode: no real money moves. Use card 4242 4242 4242 4242.</p>
-    </div>
+    <Button size="xl" block disabled={disabled} loading={loading} onClick={onClick}>
+      Pay {formatTHB(amount)}
+    </Button>
   );
 }
 
@@ -158,7 +155,6 @@ export function SimulatedPayForm({ booking, method, policy, disabled, onPaid }: 
           </div>
           <p className="m-0 flex-[1_1_220px]">
             Scan with any Thai banking app. This page confirms by itself once the payment lands, usually within a few seconds.
-            In test mode, press Pay to simulate the scan.
           </p>
         </div>
       )}
