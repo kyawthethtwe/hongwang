@@ -84,7 +84,6 @@ export function userRow(over: Partial<UserRow> = {}): UserRow {
     role: 'user',
     kycStatus: 'verified',
     hostProfile: null,
-    stripeAccountId: null,
     stripeCustomerId: null,
     lineOptIn: false,
     locale: 'en',

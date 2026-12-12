@@ -75,7 +75,7 @@ export function defineAbilityFor(user: AuthUser | undefined): AppAbility {
     can(['read', 'approve', 'reject', 'cancel', 'review'], 'Booking', { hostId: user.id });
 
     can(['read', 'update', 'delete'], 'User', { id: user.id });
-    can('read', 'Payout', { hostId: user.id });
+    can(['read', 'update'], 'Payout', { hostId: user.id });
     can(['read', 'create'], 'Identity', { userId: user.id });
 
     // Inbox threads: guest and host only.
@@ -88,8 +88,9 @@ export function defineAbilityFor(user: AuthUser | undefined): AppAbility {
       cannot(['read', 'update'], 'Thread', { guestId: { $ne: user.id }, hostId: { $ne: user.id } });
       // Admins can't suspend each other from the console.
       cannot('moderate', 'User', { role: 'admin' });
-      // Nobody approves their own ID.
+      // Nobody approves their own ID, or verifies or pays themselves.
       cannot('moderate', 'Identity', { userId: user.id });
+      cannot('moderate', 'Payout', { hostId: user.id });
     }
   }
 

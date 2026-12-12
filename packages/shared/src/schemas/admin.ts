@@ -21,6 +21,7 @@ import type { Satang } from '../money';
  *   POST /admin/reports/:threadId/resolve      ResolveReportInput   -> AdminReportDto
  *   GET  /admin/audit                          AuditQuery           -> Page<AuditEntryDto>  (newest first)
  *   /admin/identity/*: identity checks, in schemas/identity.ts
+ *   /admin/payouts/*, /admin/payout-accounts/*: payouts, in schemas/payouts.ts
  *   /admin/queues: the Bull Board dashboard (HTML, admins only)
  *
  * Errors: 403 FORBIDDEN (not an admin, or acting on an admin), 409 INVALID_TRANSITION.
@@ -54,6 +55,11 @@ export const AUDIT_ACTIONS = [
   'review.hide',
   'identity.approve',
   'identity.reject',
+  'payout.mark_paid',
+  'payout.mark_failed',
+  'payout.retry',
+  'payout_account.verify',
+  'payout_account.reject',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -66,12 +72,23 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'review.hide': 'Hid review',
   'identity.approve': 'Approved identity',
   'identity.reject': 'Rejected identity',
+  'payout.mark_paid': 'Marked payout paid',
+  'payout.mark_failed': 'Marked payout failed',
+  'payout.retry': 'Retried payout',
+  'payout_account.verify': 'Verified bank account',
+  'payout_account.reject': 'Rejected bank account',
 };
+
+export const AUDIT_TARGET_TYPES = ['listing', 'user', 'thread', 'review', 'payout'] as const;
+export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 
 export interface AdminSummaryDto {
   identityChecks: number;
   listingsInReview: number;
   openReports: number;
+  /** Released payouts waiting for a bank transfer. */
+  payoutsToSend: number;
+  payoutAccountsToCheck: number;
 }
 
 export interface AdminPersonDto {
@@ -167,7 +184,7 @@ export interface AuditEntryDto {
   id: string;
   admin: AdminPersonDto;
   action: AuditAction;
-  targetType: 'listing' | 'user' | 'thread' | 'review';
+  targetType: AuditTargetType;
   targetId: string;
   /** Title, name or ref at the time of the action. */
   targetLabel: string;

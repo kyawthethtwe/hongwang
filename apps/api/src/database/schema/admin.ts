@@ -1,4 +1,4 @@
-import type { AuditAction } from '@hongwang/shared';
+import type { AuditAction, AuditTargetType } from '@hongwang/shared';
 import { index, jsonb, pgTable, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { createdAt } from './types';
 import { users } from './users';
@@ -12,7 +12,7 @@ export const adminAuditLog = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     action: varchar('action', { length: 40 }).$type<AuditAction>().notNull(),
-    targetType: varchar('target_type', { length: 20 }).$type<'listing' | 'user' | 'thread' | 'review'>().notNull(),
+    targetType: varchar('target_type', { length: 20 }).$type<AuditTargetType>().notNull(),
     targetId: uuid('target_id').notNull(),
     targetLabel: text('target_label').notNull(),
     before: jsonb('before'),

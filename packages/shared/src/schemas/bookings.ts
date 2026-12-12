@@ -12,6 +12,7 @@ import type {
 import type { Satang } from '../money';
 import type { NightPrice, PriceQuote } from '../pricing';
 import { isoDateSchema } from './common';
+import type { BookingPayoutDto } from './payouts';
 import type { BookingReviewDto } from './reviews';
 import type { PublicUserDto } from './users';
 
@@ -167,6 +168,8 @@ export interface BookingDto {
   review: BookingReviewDto | null;
   /** The guest's published ratings from hosts, for host viewers ("★ 4.9 from 3 hosts"). */
   guestRating: { average: number; count: number } | null;
+  /** The host's payout for this stay; host and admin viewers only, once paid. */
+  payout: BookingPayoutDto | null;
 }
 
 export type { RefundQuote };

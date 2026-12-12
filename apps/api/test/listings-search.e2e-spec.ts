@@ -52,7 +52,7 @@ describeDb('search, availability, saved and host calendar (real Postgres)', () =
     search = new SearchService(app.db);
     listingsService = new ListingsService(app.db, abilities, { sendEmail: jest.fn() } as unknown as NotificationsService, env);
     saved = new SavedService(app.db, abilities);
-    hostService = new HostService(app.db, env, abilities, new BookingReadService(app.db));
+    hostService = new HostService(app.db, env, abilities, new BookingReadService(app.db), { find: async () => null } as never);
   });
 
   afterAll(async () => {

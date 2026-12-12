@@ -16,7 +16,7 @@ import { AppException, badRequest, notFound } from '../../common/errors';
 import { toPublicUser } from '../../common/mappers';
 import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
-import { bookings, listings, users, verificationTokens } from '../../database/schema';
+import { bookings, hostPayoutAccounts, listings, payouts, users, verificationTokens } from '../../database/schema';
 import { StorageService } from '../../infra/storage/storage.service';
 import { hashPassword, verifyPassword } from '../auth/passwords';
 import { ListingsService } from '../listings/listings.service';
@@ -214,8 +214,8 @@ export class UsersService {
 
   /**
    * Soft delete. Frees the email, phone and Google id for reuse, removes the profile details,
-   * takes the user's listings off the site and signs out every session. Booking rows (receipts)
-   * keep pointing at the user row.
+   * takes the user's listings off the site, deletes their bank details and signs out every session.
+   * Booking and payout rows (receipts) keep pointing at the user row. Refused while money is owed to them.
    */
   async deleteAccount(userId: string): Promise<void> {
     const user = await this.requireActive(userId);
@@ -233,6 +233,15 @@ export class UsersService {
           `You can’t delete your account while you have ${stays} or open requests. Cancel or finish them first.`,
           { upcomingBookings: blocking },
         );
+      }
+      const [unsent] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(payouts)
+        .where(and(eq(payouts.hostId, userId), inArray(payouts.status, ['scheduled', 'on_hold', 'released', 'failed'])));
+      if (unsent?.n) {
+        throw new AppException(409, ERROR_CODES.conflict, 'You can’t delete your account while payouts are still on their way to you. Try again once they’re paid.', {
+          unsentPayouts: unsent.n,
+        });
       }
       const now = new Date();
       await tx
@@ -253,6 +262,7 @@ export class UsersService {
         .where(eq(users.id, userId));
       await this.listingsService.removeAllForHost(userId, tx, now);
       await tx.delete(verificationTokens).where(eq(verificationTokens.userId, userId));
+      await tx.delete(hostPayoutAccounts).where(eq(hostPayoutAccounts.userId, userId));
       await this.sessions.revokeAll(userId, {}, tx);
     });
 

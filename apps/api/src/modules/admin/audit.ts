@@ -1,10 +1,10 @@
-import type { AuditAction } from '@hongwang/shared';
+import type { AuditAction, AuditTargetType } from '@hongwang/shared';
 import type { DbOrTx } from '../../database/database.module';
 import { adminAuditLog } from '../../database/schema';
 
 export interface AuditEntry {
   action: AuditAction;
-  targetType: 'listing' | 'user' | 'thread' | 'review';
+  targetType: AuditTargetType;
   targetId: string;
   targetLabel: string;
   before?: unknown;

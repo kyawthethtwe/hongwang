@@ -39,6 +39,7 @@ export class BookingReadService {
         host: true,
         payments: { orderBy: (p, { desc }) => [desc(p.createdAt)], limit: 1 },
         reviews: true,
+        payout: true,
       },
     });
     const ratings = await this.guestRatings(db, rows.filter((r) => r.hostId === viewer.id).map((r) => r.guestId));
@@ -129,6 +130,10 @@ export class BookingReadService {
         : null,
       review: bookingReviewSummary(r, viewerRole === 'admin' ? null : viewerRole, r.reviews, now),
       guestRating: viewerRole === 'host' ? (ratings.get(r.guestId) ?? null) : null,
+      payout:
+        viewerRole !== 'guest' && r.payout
+          ? { status: r.payout.status, amount: r.payout.amount, net: r.payout.amount - r.payout.deducted, releaseAt: r.payout.releaseAt.toISOString(), paidAt: iso(r.payout.paidAt) }
+          : null,
     };
   }
 }
@@ -137,5 +142,5 @@ type Schema = ExtractTablesWithRelations<typeof schema>;
 type BookingRowWithRelations = BuildQueryResult<
   Schema,
   Schema['bookings'],
-  { with: { listing: { with: { photos: true } }; guest: true; host: true; payments: true; reviews: true } }
+  { with: { listing: { with: { photos: true } }; guest: true; host: true; payments: true; reviews: true; payout: true } }
 >;

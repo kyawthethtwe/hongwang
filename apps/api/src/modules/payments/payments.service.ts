@@ -20,6 +20,7 @@ import { BookingEmails } from '../bookings/booking-emails.service';
 import { BookingReadService } from '../bookings/booking-read.service';
 import { BookingTimeouts } from '../bookings/booking-timeouts.service';
 import { applyTransition, invalidTransition, type BookingRow } from '../bookings/booking-transitions';
+import { PayoutLedger } from '../payouts/payout-ledger.service';
 import { RefundsService } from './refunds.service';
 import { StripeService } from './stripe.service';
 
@@ -66,6 +67,7 @@ export class PaymentsService {
     private readonly read: BookingReadService,
     private readonly emails: BookingEmails,
     private readonly timeouts: BookingTimeouts,
+    private readonly payouts: PayoutLedger,
   ) {}
 
   // ---------------------------------------------------------------- intent
@@ -149,7 +151,8 @@ export class PaymentsService {
 
   /**
    * The one place a booking gets confirmed: payment_hold -> confirmed (+ confirmedAt), payment
-   * succeeded (+ last4, paidAt), then the confirmation emails and the complete-stay job.
+   * succeeded (+ last4, paidAt), the host's payout scheduled, then the confirmation emails, the
+   * complete-stay job and the payout release job.
    * Idempotent: a repeated event finds the booking already confirmed. If the booking expired or
    * was cancelled before the money arrived, the payment is refunded in full.
    */
@@ -169,7 +172,7 @@ export class PaymentsService {
           set: { confirmedAt: paidAt },
           note: `Paid ${formatTHB(info.amount)} (${info.provider})`,
         });
-        if (row) return { outcome: 'confirmed' as const, booking: row };
+        if (row) return { outcome: 'confirmed' as const, booking: row, payout: await this.payouts.schedule(tx, row) };
         // Lost a race with the expiry: read what it is now.
         const [again] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
         current = again ?? b;
@@ -191,6 +194,7 @@ export class PaymentsService {
     if (result.outcome === 'confirmed') {
       await this.emails.confirmed(bookingId);
       await this.timeouts.completeAfter(bookingId, result.booking.checkOut);
+      if (result.payout) await this.payouts.enqueueRelease(result.payout);
     } else if (result.outcome === 'refunded_late' && result.refunded > 0) {
       await this.emails.refundedLate(bookingId, result.refunded);
     }

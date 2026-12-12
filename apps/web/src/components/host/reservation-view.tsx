@@ -1,6 +1,6 @@
 'use client';
 
-import { addDays, todayInBangkok, type BookingDto } from '@hongwang/shared';
+import { todayInBangkok, type BookingDto } from '@hongwang/shared';
 import { format, parseISO } from 'date-fns';
 import { BadgeCheck, ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
@@ -106,8 +106,11 @@ function Payout({ b }: { b: BookingDto }) {
   const prices = new Set(p.nightly.map((n) => n.price));
   const nightsLabel =
     prices.size === 1 ? `${formatTHB(p.nightly[0]!.price)} × ${pluralize(b.nights, 'night')}` : pluralize(b.nights, 'night');
-  const cancelled = b.status === 'cancelled' || b.status === 'rejected' || b.status === 'expired';
-  const releaseDay = addDays(b.checkIn, 1);
+  const payout = b.payout;
+  const live = payout && payout.status !== 'cancelled';
+  const refunded = live ? p.hostPayout - payout.amount : 0;
+  const fees = live ? payout.amount - payout.net : 0;
+  const youGet = payout ? (live ? payout.net : 0) : b.status === 'requested' || b.status === 'payment_hold' ? p.hostPayout : 0;
   const row = 'flex justify-between gap-3';
   return (
     <aside aria-labelledby="payout-title" className="min-w-0 flex-[1_1_320px]">
@@ -134,28 +137,54 @@ function Payout({ b }: { b: BookingDto }) {
             <dt className="text-ink-2">Host fee (5% of nights)</dt>
             <dd className="m-0 font-tabular">{formatTHB(-p.hostFee)}</dd>
           </div>
+          {refunded > 0 && (
+            <div className={row}>
+              <dt className="text-ink-2">Refunded to {b.guest.firstName}</dt>
+              <dd className="m-0 font-tabular">{formatTHB(-refunded)}</dd>
+            </div>
+          )}
+          {fees > 0 && (
+            <div className={row}>
+              <dt className="text-ink-2">Cancellation fees taken off</dt>
+              <dd className="m-0 font-tabular">{formatTHB(-fees)}</dd>
+            </div>
+          )}
           <div className={`${row} border-t border-line pt-3 font-semibold`}>
             <dt>You get</dt>
-            <dd className="m-0 font-tabular">{formatTHB(cancelled ? 0 : p.hostPayout)}</dd>
+            <dd className="m-0 font-tabular">{formatTHB(youGet)}</dd>
           </div>
         </dl>
-        <p className="m-0 text-sm text-ink-2">
-          {b.status === 'cancelled'
-            ? b.hostPenalty
-              ? `No payout for this stay. The ${formatTHB(b.hostPenalty)} fee is taken from your next payout.`
-              : 'No payout for this stay.'
-            : cancelled
-              ? 'No payout: this booking didn’t go ahead.'
-              : b.status === 'completed'
-                ? `Released ${formatDay(releaseDay)}, 24 hours after check-in.`
-                : `Releases ${formatDay(releaseDay)}, 24 hours after check-in. Bank payouts through Stripe Connect arrive in phase 2.`}
-        </p>
+        <p className="m-0 text-sm text-ink-2">{payoutNote(b)}</p>
         <Link href="/host/earnings" className="text-sm font-medium">
           See all payouts
         </Link>
       </div>
     </aside>
   );
+}
+
+const bangkokDay = (iso: string) => formatDay(todayInBangkok(new Date(iso)));
+
+function payoutNote(b: BookingDto): string {
+  const p = b.payout;
+  if (!p) {
+    if (b.status === 'requested' || b.status === 'payment_hold') return 'Paid out 24 hours after check-in, once the guest has paid.';
+    return 'No payout: this booking didn’t go ahead.';
+  }
+  switch (p.status) {
+    case 'cancelled':
+      return b.hostPenalty ? `No payout for this stay. The ${formatTHB(b.hostPenalty)} fee comes off your next payout.` : 'No payout for this stay.';
+    case 'scheduled':
+      return `${b.status === 'cancelled' ? `${b.guest.firstName} cancelled and got part of the money back. ` : ''}Releases ${bangkokDay(p.releaseAt)}, 24 hours after check-in.`;
+    case 'on_hold':
+      return 'On hold while support looks into a problem the guest reported.';
+    case 'released':
+      return `Released ${bangkokDay(p.releaseAt)}. We’re sending it to your bank.`;
+    case 'failed':
+      return 'The bank sent this payout back. Check your bank details on Earnings.';
+    case 'paid':
+      return `Paid ${bangkokDay(p.paidAt!)}.`;
+  }
 }
 
 /** Host reservation detail (design C6). */

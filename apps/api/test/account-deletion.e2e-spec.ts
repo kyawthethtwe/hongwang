@@ -10,7 +10,7 @@ import type { Pool } from 'pg';
 import { AbilityFactory } from '../src/authz/ability';
 import { envSchema } from '../src/config/env';
 import { createDatabase, type Database } from '../src/database/database.module';
-import { listings, sessions, users } from '../src/database/schema';
+import { bookings, hostPayoutAccounts, listings, payouts, sessions, users } from '../src/database/schema';
 import type { StorageService } from '../src/infra/storage/storage.service';
 import { ListingsService } from '../src/modules/listings/listings.service';
 import type { NotificationsService } from '../src/modules/notifications/notifications.service';
@@ -74,9 +74,71 @@ describeDb('UsersService.deleteAccount (real Postgres)', () => {
     expect(open.every((s) => s.revokedAt instanceof Date)).toBe(true);
   });
 
+  it('waits for unsent payouts, then deletes the bank details with the account', async () => {
+    const host = await createUser(db, 'host');
+    const guest = await createUser(db, 'guest');
+    const listing = await createListing(db, host.id);
+    const [b] = await db
+      .insert(bookings)
+      .values({
+        ref: 'BK-DEL001',
+        listingId: listing.id,
+        guestId: guest.id,
+        hostId: host.id,
+        status: 'completed',
+        checkIn: '2026-11-01',
+        checkOut: '2026-11-04',
+        guests: 1,
+        nights: 3,
+        nightlyPrices: [],
+        nightsSubtotal: 360000,
+        nightsTotal: 360000,
+        cleaningFee: 30000,
+        serviceFee: 39000,
+        total: 429000,
+        hostFee: 18000,
+        hostPayout: 372000,
+        cancellationPolicy: 'moderate',
+        instant: true,
+      })
+      .returning({ id: bookings.id });
+    const [p] = await db
+      .insert(payouts)
+      .values({
+        bookingId: b!.id,
+        hostId: host.id,
+        status: 'released',
+        amount: 372000,
+        releaseAt: new Date('2026-11-02T07:00:00Z'),
+      })
+      .returning({ id: payouts.id });
+    await db
+      .insert(hostPayoutAccounts)
+      .values({
+        userId: host.id,
+        bank: 'kbank',
+        accountName: 'Host No1',
+        accountNumberEnc: 'v1.x.y.z',
+        accountLast4: '7890',
+      });
+
+    await expect(service.deleteAccount(host.id)).rejects.toMatchObject({
+      status: 409,
+      details: { unsentPayouts: 1 },
+    });
+    await db
+      .update(payouts)
+      .set({ status: 'paid', paidAt: new Date() })
+      .where(eq(payouts.id, p!.id));
+    await service.deleteAccount(host.id);
+    expect(await db.select().from(hostPayoutAccounts)).toEqual([]);
+  });
+
   it('still refuses an active user with neither email nor phone', async () => {
     const user = await createUser(db, 'guest');
-    await expect(db.update(users).set({ email: null, phone: null }).where(eq(users.id, user.id))).rejects.toMatchObject({
+    await expect(
+      db.update(users).set({ email: null, phone: null }).where(eq(users.id, user.id)),
+    ).rejects.toMatchObject({
       cause: expect.objectContaining({ code: '23514', constraint: 'users_email_or_phone' }),
     });
   });

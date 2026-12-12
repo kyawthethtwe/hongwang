@@ -1,5 +1,6 @@
 'use client';
 
+import type { AdminSummaryDto } from '@hongwang/shared';
 import { ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -10,9 +11,10 @@ import { useAdminSummary } from '@/lib/queries/admin';
 import { cn } from '@/lib/utils';
 
 const SECTIONS = [
-  { href: '/admin/identity', label: 'Identity checks', count: 'identityChecks' },
-  { href: '/admin/listings', label: 'Listing reviews', count: 'listingsInReview' },
-  { href: '/admin/reports', label: 'Reports', count: 'openReports' },
+  { href: '/admin/identity', label: 'Identity checks', count: (s: AdminSummaryDto) => s.identityChecks },
+  { href: '/admin/listings', label: 'Listing reviews', count: (s: AdminSummaryDto) => s.listingsInReview },
+  { href: '/admin/reports', label: 'Reports', count: (s: AdminSummaryDto) => s.openReports },
+  { href: '/admin/payouts', label: 'Payouts', count: (s: AdminSummaryDto) => s.payoutsToSend + s.payoutAccountsToCheck },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/audit', label: 'Audit log' },
   { href: '/admin/queues', label: 'Queues', newTab: true },
@@ -59,7 +61,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           >
             {SECTIONS.map((s) => {
               const active = pathname.startsWith(s.href);
-              const count = 'count' in s ? summary.data?.[s.count] : undefined;
+              const count = 'count' in s && summary.data ? s.count(summary.data) : undefined;
               return (
                 <Link
                   key={s.href}

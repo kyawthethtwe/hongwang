@@ -29,6 +29,7 @@ import { AppException, badRequest, isExclusionViolation, isUniqueViolation, notF
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
 import { bookingEvents, bookings, listingBlocks, listings } from '../../database/schema';
 import { RefundsService } from '../payments/refunds.service';
+import { PayoutLedger } from '../payouts/payout-ledger.service';
 import {
   expireStaleHolds,
   hasBlockedNight,
@@ -95,6 +96,7 @@ export class BookingsService {
     private readonly emails: BookingEmails,
     private readonly timeouts: BookingTimeouts,
     private readonly refunds: RefundsService,
+    private readonly payouts: PayoutLedger,
   ) {}
 
   // ---------------------------------------------------------------- quote
@@ -371,6 +373,7 @@ export class BookingsService {
         if (refunded !== quote.refundTotal) {
           await tx.update(bookings).set({ refundAmount: refunded }).where(eq(bookings.id, b.id));
         }
+        await this.payouts.onCancel(tx, b, quote, hostPenalty, now);
       }
       if (actor === 'host') {
         // Design C6: a host who cancels keeps those nights blocked (no re-selling the dates).

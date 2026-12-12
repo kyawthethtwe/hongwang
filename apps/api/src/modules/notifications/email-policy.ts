@@ -27,4 +27,7 @@ export const EMAIL_TEMPLATE_EVENT: { readonly [T in EmailTemplate]: Notification
   'listing-changes-requested': null,
   'identity-approved': null,
   'identity-rejected': null,
+  'payout-sent': null,
+  'payout-account-changed': null,
+  'payout-problem': null,
 };

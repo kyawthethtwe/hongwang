@@ -4,6 +4,7 @@ import type { BookingStatus } from '../enums';
 import type { Satang } from '../money';
 import type { BookingDto } from './bookings';
 import { isoDateSchema, satangSchema } from './common';
+import type { PayoutAccountDto } from './payouts';
 
 /**
  * Host contract. Owner: Host Dashboard module. Every endpoint is scoped to listings the caller owns.
@@ -15,7 +16,8 @@ import { isoDateSchema, satangSchema } from './common';
  *   PUT  /host/calendar/:listingId/prices         SetPricesInput        -> HostCalendarDto
  *   GET  /host/onboarding                         -                     -> HostOnboardingDto
  *   PUT  /host/onboarding                         HostOnboardingInput   -> HostOnboardingDto
- *   The ID step is the Identity endpoints (schemas/identity.ts).
+ *   The ID step is the Identity endpoints (schemas/identity.ts); the bank step is PUT /host/payout-account
+ *   and Earnings is GET /host/earnings (schemas/payouts.ts).
  *
  * Day states, strongest first: booked (confirmed/completed) > payment_hold > blocked > requested > open.
  *
@@ -95,6 +97,7 @@ export interface HostDashboardDto {
   /** Oldest request's expiry, to show "Oldest expires in 19 h". */
   oldestRequestExpiresAt: string | null;
   arrivingSoon: { count: number; bookings: BookingDto[] };
+  /** The next scheduled payout; `date` is the Bangkok day it releases. */
   nextPayout: { amount: Satang; date: IsoDate; guestName: string } | null;
   monthToDate: { amount: Satang; confirmedCount: number; onHoldCount: number };
   upcoming: BookingDto[];
@@ -127,7 +130,8 @@ export interface HostOnboardingDto {
   relation: (typeof HOST_RELATIONS)[number] | null;
   roomCount: (typeof HOST_ROOM_COUNTS)[number] | null;
   kycStatus: 'none' | 'pending' | 'verified' | 'rejected';
-  payoutsConnected: boolean;
+  /** Bank account for payouts (step 3), or null before it's entered. */
+  payoutAccount: PayoutAccountDto | null;
   steps: { about: boolean; identity: boolean; payouts: boolean };
 }
 

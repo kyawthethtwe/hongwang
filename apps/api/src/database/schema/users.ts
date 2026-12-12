@@ -31,8 +31,6 @@ export const users = pgTable(
     role: userRoleEnum('role').notNull().default('user'),
     kycStatus: kycStatusEnum('kyc_status').notNull().default('none'),
     hostProfile: jsonb('host_profile').$type<HostProfile>(),
-    /** Stripe Connect account for payouts (phase 2). */
-    stripeAccountId: text('stripe_account_id'),
     stripeCustomerId: text('stripe_customer_id'),
     lineOptIn: boolean('line_opt_in').notNull().default(false),
     locale: varchar('locale', { length: 5 }).notNull().default('en'),

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { BookingsModule } from '../bookings/bookings.module';
+import { PayoutsCoreModule } from '../payouts/payouts-core.module';
 import { HostController } from './host.controller';
 import { HostService } from './host.service';
 
@@ -10,7 +11,7 @@ import { HostService } from './host.service';
  * Day-state and dashboard aggregation logic are pure functions in day-states.ts / dashboard.ts.
  */
 @Module({
-  imports: [BookingsModule],
+  imports: [BookingsModule, PayoutsCoreModule],
   controllers: [HostController],
   providers: [HostService],
 })

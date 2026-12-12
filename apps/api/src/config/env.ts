@@ -5,6 +5,7 @@ const optional = z.preprocess((v) => (v === '' ? undefined : v), z.string().opti
 
 const S3_SETTINGS = ['S3_ENDPOINT', 'S3_BUCKET', 'S3_PRIVATE_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_URL'] as const;
 const DEV_KYC_HASH_SECRET = 'dev-only-kyc-hash-secret-change-me-000000';
+const DEV_PAYOUT_ENCRYPTION_KEY = 'dev-only-payout-encryption-key-change-me-00';
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -48,9 +49,14 @@ export const envSchema = z.object({
   AUTO_APPROVE_LISTINGS: bool.default(true),
   /** Keys the hash of ID document numbers (duplicate checks without storing the number). */
   KYC_HASH_SECRET: z.string().min(32).default(DEV_KYC_HASH_SECRET),
+  /** Encrypts hosts' bank account numbers (common/crypto.ts). */
+  PAYOUT_ENCRYPTION_KEY: z.string().min(32).default(DEV_PAYOUT_ENCRYPTION_KEY),
 }).superRefine((env, ctx) => {
   if (env.NODE_ENV === 'production' && env.KYC_HASH_SECRET === DEV_KYC_HASH_SECRET) {
     ctx.addIssue({ code: 'custom', path: ['KYC_HASH_SECRET'], message: 'set a real secret in production' });
+  }
+  if (env.NODE_ENV === 'production' && env.PAYOUT_ENCRYPTION_KEY === DEV_PAYOUT_ENCRYPTION_KEY) {
+    ctx.addIssue({ code: 'custom', path: ['PAYOUT_ENCRYPTION_KEY'], message: 'set a real key in production' });
   }
   // Development keeps uploads on local disk; staging and production use S3 (Cloudflare R2). A server's
   // disk is wiped on redeploy and isn't shared between instances, so production refuses `local`.

@@ -27,7 +27,7 @@ describe('loadEnv: photo storage', () => {
   });
 
   it('accepts S3 in production', () => {
-    const env = loadEnv({ ...base, ...r2, NODE_ENV: 'production', KYC_HASH_SECRET: 'k'.repeat(32) });
+    const env = loadEnv({ ...base, ...r2, NODE_ENV: 'production', KYC_HASH_SECRET: 'k'.repeat(32), PAYOUT_ENCRYPTION_KEY: 'p'.repeat(32) });
     expect(env.STORAGE_DRIVER).toBe('s3');
     expect(env.S3_REGION).toBe('auto');
   });
@@ -37,6 +37,12 @@ describe('loadEnv: photo storage', () => {
     expect(run).toThrow(/S3_BUCKET: required when STORAGE_DRIVER=s3/);
     expect(run).toThrow(/S3_PUBLIC_URL: required when STORAGE_DRIVER=s3/);
     expect(() => loadEnv({ ...base, ...r2, S3_PRIVATE_BUCKET: '' })).toThrow(/S3_PRIVATE_BUCKET: required/);
+  });
+
+  it('refuses the development payout encryption key in production', () => {
+    expect(() => loadEnv({ ...base, ...r2, NODE_ENV: 'production', KYC_HASH_SECRET: 'k'.repeat(32) })).toThrow(
+      /PAYOUT_ENCRYPTION_KEY: set a real key in production/,
+    );
   });
 
   it('refuses the development KYC hash secret in production', () => {

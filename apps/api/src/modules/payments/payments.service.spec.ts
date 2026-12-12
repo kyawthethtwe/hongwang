@@ -44,6 +44,7 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
   const read = { findDto: jest.fn(async (id: string) => ({ id, status: 'confirmed' })) };
   const emails = { confirmed: jest.fn(), refundedLate: jest.fn() };
   const timeouts = { completeAfter: jest.fn() };
+  const payouts = { schedule: jest.fn(async () => ({ id: 'po_1', releaseAt: new Date() })), enqueueRelease: jest.fn() };
   const env = { NODE_ENV: 'development', ...opts.env } as Env;
   const service = new PaymentsService(
     m.db,
@@ -54,8 +55,9 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
     read as never,
     emails as never,
     timeouts as never,
+    payouts as never,
   );
-  return { m, service, stripe, refunds, emails, timeouts, read };
+  return { m, service, stripe, refunds, emails, timeouts, read, payouts };
 }
 
 describe('PaymentsService.createIntent', () => {

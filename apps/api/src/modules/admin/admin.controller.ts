@@ -3,6 +3,8 @@ import type {
   AdminIdentityQueueItemDto,
   AdminListingDetailDto,
   AdminListingQueueItemDto,
+  AdminPayoutAccountDto,
+  AdminPayoutDto,
   AdminReportDetailDto,
   AdminReportDto,
   AdminSummaryDto,
@@ -11,14 +13,28 @@ import type {
   AuditEntryDto,
   Page,
 } from '@hongwang/shared';
-import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser, type AuthUser } from '../../common/auth';
 import { AdminAuditService } from './admin-audit.service';
 import { AdminIdentityService } from './admin-identity.service';
 import { AdminListingsService } from './admin-listings.service';
+import { AdminPayoutsService } from './admin-payouts.service';
 import { AdminReportsService } from './admin-reports.service';
 import { AdminUsersService } from './admin-users.service';
-import { AdminUsersQueryDto, AuditQueryDto, IdParams, RejectIdentityBody, RequestChangesBody, ResolveReportBody, SuspendUserBody, ThreadIdParams } from './admin.dto';
+import {
+  AdminPayoutsQueryDto,
+  AdminUsersQueryDto,
+  AuditQueryDto,
+  IdParams,
+  MarkPayoutFailedBody,
+  MarkPayoutPaidBody,
+  RejectIdentityBody,
+  RejectPayoutAccountBody,
+  RequestChangesBody,
+  ResolveReportBody,
+  SuspendUserBody,
+  ThreadIdParams,
+} from './admin.dto';
 
 /** Owner: Admin module. Routes: packages/shared/src/schemas/admin.ts. Every service checks CASL. */
 @Controller('admin')
@@ -29,6 +45,7 @@ export class AdminController {
     private readonly reports: AdminReportsService,
     private readonly audit: AdminAuditService,
     private readonly identity: AdminIdentityService,
+    private readonly payouts: AdminPayoutsService,
   ) {}
 
   @Get('summary')
@@ -116,6 +133,53 @@ export class AdminController {
   @HttpCode(200)
   resolve(@CurrentUser() admin: AuthUser, @Param() { threadId }: ThreadIdParams, @Body() body: ResolveReportBody): Promise<AdminReportDto> {
     return this.reports.resolve(admin, threadId, body);
+  }
+
+  @Get('payouts')
+  payoutList(@CurrentUser() admin: AuthUser, @Query() { status }: AdminPayoutsQueryDto): Promise<AdminPayoutDto[]> {
+    return this.payouts.list(admin, status);
+  }
+
+  @Get('payouts/export')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="hongwang-bank-transfers.csv"')
+  exportPayouts(@CurrentUser() admin: AuthUser): Promise<string> {
+    return this.payouts.exportCsv(admin);
+  }
+
+  @Post('payouts/:id/mark-paid')
+  @HttpCode(200)
+  markPaid(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams, @Body() body: MarkPayoutPaidBody): Promise<AdminPayoutDto> {
+    return this.payouts.markPaid(admin, id, body);
+  }
+
+  @Post('payouts/:id/mark-failed')
+  @HttpCode(200)
+  markFailed(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams, @Body() body: MarkPayoutFailedBody): Promise<AdminPayoutDto> {
+    return this.payouts.markFailed(admin, id, body);
+  }
+
+  @Post('payouts/:id/retry')
+  @HttpCode(200)
+  retryPayout(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams): Promise<AdminPayoutDto> {
+    return this.payouts.retry(admin, id);
+  }
+
+  @Get('payout-accounts')
+  payoutAccounts(@CurrentUser() admin: AuthUser): Promise<AdminPayoutAccountDto[]> {
+    return this.payouts.accountList(admin);
+  }
+
+  @Post('payout-accounts/:id/verify')
+  @HttpCode(200)
+  verifyPayoutAccount(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams): Promise<AdminPayoutAccountDto> {
+    return this.payouts.verifyAccount(admin, id);
+  }
+
+  @Post('payout-accounts/:id/reject')
+  @HttpCode(200)
+  rejectPayoutAccount(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams, @Body() body: RejectPayoutAccountBody): Promise<AdminPayoutAccountDto> {
+    return this.payouts.rejectAccount(admin, id, body);
   }
 
   @Get('audit')
