@@ -9,7 +9,7 @@ import { MessageButton } from '@/components/inbox/message-button';
 import { ReviewAction } from '@/components/reviews/review-action';
 import { Button } from '@/components/ui/button';
 import { Banner, Skeleton } from '@/components/ui/feedback';
-import { Avatar, Card } from '@/components/ui/surfaces';
+import { Avatar } from '@/components/ui/surfaces';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { loginHref } from '@/lib/auth/next-path';
 import { countdown, formatDay, formatStay, formatStayShort, formatTHB, pluralize } from '@/lib/format';
@@ -18,6 +18,7 @@ import { formatMoment, hoursBefore, hoursLeft, listingHref, paidWith } from './b
 import { guestCanCancel, GuestStatusBadge } from './booking-status';
 import { CancelBookingDialog } from './cancel-booking-dialog';
 import { PriceLines, PriceRow } from './price-lines';
+import { ReportProblem } from './report-problem';
 import { StayTimeline, stayTimeline } from './stay-timeline';
 import { useNow } from './use-now';
 
@@ -61,7 +62,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
 
   const today = todayInBangkok();
   const host = b.host.firstName;
-  const canCancel = guestCanCancel(b);
+  const canCancel = guestCanCancel(b) && !b.dispute;
 
   return (
     <main className="mx-auto box-border max-w-[1120px] px-4 pt-5 pb-14 sm:px-10">
@@ -116,6 +117,14 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
                   {b.status === 'requested' ? 'Cancel request' : 'Cancel booking'}
                 </Button>
               </div>
+            ) : b.dispute && b.status === 'confirmed' ? (
+              <p className="m-0 text-ink-2">
+                {b.dispute.status === 'decided'
+                  ? 'The refund for this stay is settled, so there’s nothing to change.'
+                  : b.dispute.source === 'chargeback'
+                    ? 'Cancelling is paused while your bank’s dispute of this payment is open.'
+                    : 'Cancelling is paused while our team looks into the problem you reported.'}
+              </p>
             ) : (
               b.status === 'completed' ? (
                 <ReviewAction booking={b} />
@@ -125,17 +134,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
             )}
           </section>
 
-          {(b.status === 'confirmed' || b.status === 'completed') && (
-            <Card className="flex flex-col gap-3 bg-canvas">
-              <h2 className="m-0 text-base font-semibold">Something wrong when you arrive?</h2>
-              <p className="m-0 text-ink-2">
-                Report a problem within 24 hours of check-in and the host’s payout stays on hold while we look into it.
-              </p>
-              <Button variant="outline" className="self-start" disabled title={comingSoon}>
-                Report a problem ({comingSoon.toLowerCase()})
-              </Button>
-            </Card>
-          )}
+          <ReportProblem booking={b} now={now} />
         </div>
 
         <Receipt booking={b} />

@@ -19,6 +19,7 @@ import {
   todayInBangkok,
   type Amenity,
   type BookingStatus,
+  type DisputeReason,
 } from '@hongwang/shared';
 import { maskContacts } from '@hongwang/shared/mask';
 import { sql } from 'drizzle-orm';
@@ -143,7 +144,7 @@ async function main() {
     await Promise.all(oldKeys.map((k) => storage.deletePrivate(k).catch(() => undefined)));
 
     await db.execute(sql`
-      TRUNCATE host_ledger_entries, payouts, host_payout_accounts, admin_audit_log, kyc_submissions, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
+      TRUNCATE disputes, host_ledger_entries, payouts, host_payout_accounts, admin_audit_log, kyc_submissions, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
         listing_blocks, listing_photos, listings, notification_preferences, email_log, verification_tokens,
         sessions, users RESTART IDENTITY CASCADE`);
 
@@ -264,6 +265,8 @@ async function main() {
       nights: number;
       message?: string;
       review?: { guest?: ReviewSeed; host?: ReviewSeed; published: boolean };
+      /** A problem the guest reported; `decided` is a "release to host" decision by Fern. */
+      dispute?: { reason: DisputeReason; description: string; hoursAfterCheckIn: number; decided?: { note: string; hoursAfterCheckIn: number } };
     };
     const BOOKINGS: BookingSeed[] = [
       { listing: 'balcony', guest: 'nok', status: 'confirmed', from: 1, nights: 3 },
@@ -273,7 +276,20 @@ async function main() {
       { listing: 'balcony', guest: 'mia', status: 'requested', from: 14, nights: 2, message: 'Could I check in around 16:00?' },
       // Open review windows: Daniel hasn't reviewed yet; Hana has.
       { listing: 'riverside', guest: 'daniel', status: 'completed', from: -6, nights: 3 },
-      { listing: 'thonglo', guest: 'hana', status: 'completed', from: -5, nights: 2, review: { guest: { rating: 5, text: 'Bright, spotless and close to great restaurants. Ploy was super helpful.' }, published: false } },
+      {
+        listing: 'thonglo',
+        guest: 'hana',
+        status: 'completed',
+        from: -5,
+        nights: 2,
+        review: { guest: { rating: 5, text: 'Bright, spotless and close to great restaurants. Ploy was super helpful.' }, published: false },
+        dispute: {
+          reason: 'not_working',
+          description: 'The Wi-Fi didn’t work when I arrived, and I needed it for a work call that evening.',
+          hoursAfterCheckIn: 3,
+          decided: { note: 'Ploy fixed the Wi-Fi within two hours and lent a hotspot, so no refund is due.', hoursAfterCheckIn: 20 },
+        },
+      },
       { listing: 'studio', guest: 'mia', status: 'completed', from: -30, nights: 4, review: { guest: { rating: 5, text: GUEST_TEXTS[0]! }, host: { rating: 5, text: HOST_TEXTS[0]! }, published: true } },
       { listing: 'loft', guest: 'daniel', status: 'cancelled', from: 40, nights: 2 },
       // Past stays with published reviews, so ratings come from real reviews.
@@ -295,9 +311,22 @@ async function main() {
       ),
       // Payouts (M4): a stay of Krit's released and waiting for the admin to send it.
       { listing: 'canal', guest: 'mia', status: 'completed', from: -4, nights: 2, review: { guest: { rating: 5, text: GUEST_TEXTS[1]! }, published: false } },
+      // Disputes (M4): Mia is back at the canal room and reported a problem, so Krit's payout is on hold (design D1).
+      {
+        listing: 'canal',
+        guest: 'mia',
+        status: 'confirmed',
+        from: -1,
+        nights: 3,
+        dispute: {
+          reason: 'not_working',
+          description: 'The air-con isn’t cooling at all. The remote shows an error code and the room is 31 °C. Krit says a technician can only come on Thursday.',
+          hoursAfterCheckIn: 6,
+        },
+      },
     ];
     let reviewCount = 0;
-    const paidStays: { id: string; host: string; listing: string; status: BookingStatus; checkIn: string; hostPayout: number }[] = [];
+    const paidStays: { id: string; host: string; guest: string; listing: string; status: BookingStatus; checkIn: string; hostPayout: number; dispute?: BookingSeed['dispute'] }[] = [];
     for (const [i, b] of BOOKINGS.entries()) {
       const l = listingRows[b.listing]!;
       const checkIn = addDays(today, b.from);
@@ -340,7 +369,7 @@ async function main() {
         .returning({ id: s.bookings.id });
       await db.insert(s.bookingEvents).values({ bookingId: row!.id, fromStatus: null, toStatus: b.status, actor: 'system', note: 'seed' });
       if (['confirmed', 'completed', 'cancelled'].includes(b.status)) {
-        paidStays.push({ id: row!.id, host: l.host, listing: b.listing, status: b.status, checkIn, hostPayout: q.hostPayout });
+        paidStays.push({ id: row!.id, host: l.host, guest: b.guest, listing: b.listing, status: b.status, checkIn, hostPayout: q.hostPayout, dispute: b.dispute });
         await db.insert(s.payments).values({
           bookingId: row!.id,
           provider: 'simulated',
@@ -399,8 +428,9 @@ async function main() {
     for (const st of paidStays) {
       const releaseAt = payoutReleaseAt(st.checkIn, '14:00');
       const due = releaseAt <= now;
+      const held = !!st.dispute && !st.dispute.decided;
       const status =
-        st.status === 'cancelled' ? 'cancelled' : !due ? 'scheduled' : st.listing === 'riverside' && st.checkIn > addDays(today, -10) ? 'failed' : st.listing === 'canal' && st.checkIn > addDays(today, -10) ? 'released' : 'paid';
+        st.status === 'cancelled' ? 'cancelled' : held ? 'on_hold' : !due ? 'scheduled' : st.listing === 'riverside' && st.checkIn > addDays(today, -10) ? 'failed' : st.listing === 'canal' && st.checkIn > addDays(today, -10) ? 'released' : 'paid';
       const paidAt = status === 'paid' ? new Date(releaseAt.getTime() + 20 * hour) : null;
       const [p] = await db
         .insert(s.payouts)
@@ -410,7 +440,7 @@ async function main() {
           status,
           amount: st.hostPayout,
           releaseAt,
-          releasedAt: due && status !== 'cancelled' ? releaseAt : null,
+          releasedAt: due && status !== 'cancelled' && !held ? releaseAt : null,
           paidAt,
           paidById: paidAt ? userIds.fern! : null,
           reference: paidAt ? `DEMO-TRF-${String(++transfer).padStart(4, '0')}` : null,
@@ -420,11 +450,51 @@ async function main() {
         })
         .returning({ id: s.payouts.id });
       payoutCount++;
-      if (due && status !== 'cancelled') {
+      if (due && status !== 'cancelled' && !held) {
         const entry = { hostId: userIds[st.host]!, bookingId: st.id, payoutId: p!.id };
         await db.insert(s.hostLedgerEntries).values({ ...entry, kind: 'stay_earning', amount: st.hostPayout, createdAt: releaseAt });
         if (paidAt) await db.insert(s.hostLedgerEntries).values({ ...entry, kind: 'payout_sent', amount: -st.hostPayout, createdById: userIds.fern!, createdAt: paidAt });
       }
+    }
+
+    // Disputes (M4): the guest reports from check-in; a decided one released the payout as it was.
+    let disputeCount = 0;
+    for (const st of paidStays) {
+      if (!st.dispute) continue;
+      const checkInAt = new Date(`${st.checkIn}T14:00:00+07:00`).getTime();
+      const decided = st.dispute.decided;
+      const [d] = await db
+        .insert(s.disputes)
+        .values({
+          bookingId: st.id,
+          source: 'guest',
+          status: decided ? 'decided' : 'open',
+          openedById: userIds[st.guest]!,
+          reason: st.dispute.reason,
+          description: st.dispute.description,
+          decision: decided ? 'none' : null,
+          refundAmount: decided ? 0 : null,
+          hostAmount: decided ? st.hostPayout : null,
+          note: decided?.note ?? null,
+          decidedById: decided ? userIds.fern! : null,
+          decidedAt: decided ? new Date(checkInAt + decided.hoursAfterCheckIn * hour) : null,
+          createdAt: new Date(checkInAt + st.dispute.hoursAfterCheckIn * hour),
+        })
+        .returning({ id: s.disputes.id, number: s.disputes.number });
+      if (decided) {
+        await db.insert(s.adminAuditLog).values({
+          adminId: userIds.fern!,
+          action: 'dispute.decide',
+          targetType: 'dispute',
+          targetId: d!.id,
+          targetLabel: `DP-${d!.number}`,
+          before: { status: 'open' },
+          after: { decision: 'none', refund: 0, hostAmount: st.hostPayout },
+          note: `฿0 to the guest · ${decided.note}`,
+          createdAt: new Date(checkInAt + decided.hoursAfterCheckIn * hour),
+        });
+      }
+      disputeCount++;
     }
 
     // Listing ratings from the published guest reviews above.
@@ -470,6 +540,19 @@ async function main() {
       msgs: [
         ['guest', 'Hi Krit, is the room free from the 20th?', 5 * 60],
         ['host', 'Yes! If you transfer to my account directly I can give you 10% off. KBank 123-4-56789-0, or LINE me: krit.bkk', 4 * 60],
+      ],
+    });
+    // Mia and Krit about the broken air-con (the open dispute), timed from yesterday's check-in.
+    const canalCheckIn = new Date(`${addDays(today, -1)}T14:00:00+07:00`).getTime();
+    const afterCheckIn = (hours: number) => Math.round((now.getTime() - (canalCheckIn + hours * hour)) / 60_000);
+    THREADS.push({
+      listing: 'canal',
+      guest: 'mia',
+      guestRead: true,
+      hostRead: true,
+      msgs: [
+        ['guest', 'The air-con isn’t cooling at all. Is there a fan?', afterCheckIn(4.2)],
+        ['host', 'Sorry! A technician can come on Thursday. There is a fan in the wardrobe.', afterCheckIn(5.7)],
       ],
     });
     let messageCount = 0;
@@ -570,7 +653,7 @@ async function main() {
 
     console.log(`Seeded ${Object.keys(USERS).length} users, ${LISTINGS.length} listings, ${photoCount} photos, ${BOOKINGS.length} bookings, ${reviewCount} reviews, ${messageCount} messages.`);
     console.log(`Sign in as daniel@hongwang.local (guest), ploy@hongwang.local (host) or fern@hongwang.local (admin).`);
-    console.log(`Seeded ${payoutCount} payouts.`);
+    console.log(`Seeded ${payoutCount} payouts and ${disputeCount} disputes.`);
     console.log(`Password for every seeded account: ${SEED_PASSWORD}`);
   } finally {
     await pool.end();

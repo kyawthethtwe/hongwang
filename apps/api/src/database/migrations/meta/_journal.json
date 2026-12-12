@@ -120,6 +120,13 @@
       "when": 1797011147606,
       "tag": "0016_drop_stripe_account_id",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797104434031,
+      "tag": "0017_disputes",
+      "breakpoints": true
     }
   ]
 }

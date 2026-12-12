@@ -83,6 +83,51 @@ export class PayoutLedger {
       .where(eq(payouts.id, p.id));
   }
 
+  /** A dispute opened: hold a payout that hasn't been sent. Returns the payout as it was, or null. */
+  async hold(tx: DbOrTx, bookingId: string, now: Date): Promise<PayoutRow | null> {
+    const [p] = await tx.select().from(payouts).where(eq(payouts.bookingId, bookingId)).for('update').limit(1);
+    if (!p) return null;
+    if (p.status === 'scheduled' || p.status === 'released' || p.status === 'failed') {
+      await tx.update(payouts).set({ status: 'on_hold', updatedAt: now }).where(eq(payouts.id, p.id));
+    }
+    return p;
+  }
+
+  /**
+   * A dispute was decided: the host keeps `keep` (null: unchanged). Lowers or cancels the payout and,
+   * unless another dispute still holds it, puts it back. `releaseId` is set when it's due for release now.
+   */
+  async settleDispute(
+    tx: DbOrTx,
+    bookingId: string,
+    keep: Satang | null,
+    opts: { kind: 'stay_reversal' | 'chargeback'; stillHeld: boolean },
+    now: Date,
+  ): Promise<{ amount: Satang; releaseId: string | null } | null> {
+    const [p] = await tx.select().from(payouts).where(eq(payouts.bookingId, bookingId)).for('update').limit(1);
+    if (!p || p.status === 'cancelled') return null;
+    const credited = p.releasedAt !== null;
+    const amount = keep === null ? p.amount : Math.min(keep, p.amount);
+    if (amount < p.amount && credited) {
+      await tx
+        .insert(hostLedgerEntries)
+        .values({ hostId: p.hostId, kind: opts.kind, amount: -(p.amount - amount), bookingId, payoutId: p.id })
+        .onConflictDoNothing();
+    }
+    // Already sent: the host owes the difference, taken from their next payouts.
+    if (p.status === 'paid') return { amount, releaseId: null };
+    if (amount === 0) {
+      await tx.update(payouts).set({ status: 'cancelled', cancelledAt: now, deducted: 0, updatedAt: now }).where(eq(payouts.id, p.id));
+      return { amount: 0, releaseId: null };
+    }
+    const back = opts.stillHeld || p.status !== 'on_hold' ? p.status : credited ? 'released' : 'scheduled';
+    await tx
+      .update(payouts)
+      .set({ status: back, amount, deducted: Math.min(p.deducted, amount), updatedAt: now })
+      .where(eq(payouts.id, p.id));
+    return { amount, releaseId: back === 'scheduled' && p.releaseAt <= now ? p.id : null };
+  }
+
   /** scheduled -> released once release_at has passed; fees the host owes come off. Idempotent. */
   async release(payoutId: string, now = new Date()): Promise<boolean> {
     return this.db.transaction(async (tx) => {

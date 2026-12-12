@@ -12,6 +12,7 @@ import type {
 import type { Satang } from '../money';
 import type { NightPrice, PriceQuote } from '../pricing';
 import { isoDateSchema } from './common';
+import type { BookingDisputeDto } from './disputes';
 import type { BookingPayoutDto } from './payouts';
 import type { BookingReviewDto } from './reviews';
 import type { PublicUserDto } from './users';
@@ -170,6 +171,10 @@ export interface BookingDto {
   guestRating: { average: number; count: number } | null;
   /** The host's payout for this stay; host and admin viewers only, once paid. */
   payout: BookingPayoutDto | null;
+  /** The guest's problem report or a card chargeback (the latest), for the guest and host. */
+  dispute: BookingDisputeDto | null;
+  /** Guest viewers of a paid stay with no report yet: when "Report a problem" is open. */
+  reportWindow: { opensAt: string; closesAt: string } | null;
 }
 
 export type { RefundQuote };

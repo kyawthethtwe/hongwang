@@ -24,6 +24,15 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
   const tripUrl = `${o}/trips/${BOOKING_ID}`;
   const reservationUrl = `${o}/host/reservations/${BOOKING_ID}`;
   const listingUrl = `${o}/rooms/${LISTING_ID}`;
+  const decided = {
+    kind: 'guest',
+    decision: 'partial',
+    listingTitle: 'Canal-view room in Bang Rak',
+    stay: 'Tue, Dec 8 – Fri, Dec 11',
+    refund: '฿3,900',
+    hostAmount: '฿1,710',
+    note: 'The air-con wasn’t fixed for 2 of the 3 nights, so we’re refunding those nights.',
+  } as const;
 
   return {
     'verify-email': [{ variant: 'default', data: { firstName: 'Daniel', verifyUrl: `${o}/verify-email?token=sample-verify-token`, expiresIn: '24 hours' } }],
@@ -144,6 +153,30 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
         data: { firstName: 'Ploy', kind: 'account_rejected', reason: 'The account name doesn’t match your ID.', amount: null, earningsUrl: `${o}/host/earnings` },
       },
     ],
+    'dispute-opened': [
+      {
+        variant: 'guest',
+        data: { firstName: 'Krit', kind: 'guest', guestName: 'Mia', listingTitle: 'Canal-view room in Bang Rak', stay: 'Tue, Dec 8 – Fri, Dec 11', reason: 'Something doesn’t work', amount: '฿5,430', reservationUrl: reservationUrl },
+      },
+      {
+        variant: 'chargeback',
+        data: { firstName: 'Krit', kind: 'chargeback', guestName: 'Mia', listingTitle: 'Canal-view room in Bang Rak', stay: 'Tue, Dec 8 – Fri, Dec 11', reason: null, amount: '฿5,430', reservationUrl: reservationUrl },
+      },
+    ],
+    'dispute-decided': [
+      {
+        variant: 'guest-partial',
+        data: { ...decided, firstName: 'Mia', role: 'guest', otherName: 'Krit', url: tripUrl },
+      },
+      {
+        variant: 'host-partial',
+        data: { ...decided, firstName: 'Krit', role: 'host', otherName: 'Mia', url: reservationUrl },
+      },
+      {
+        variant: 'host-chargeback-lost',
+        data: { ...decided, kind: 'chargeback', decision: 'full', refund: '฿6,270', hostAmount: '฿0', note: null, firstName: 'Krit', role: 'host', otherName: 'Mia', url: reservationUrl },
+      },
+    ],
   };
 }
 
@@ -172,4 +205,6 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'payout-sent': 'earningsUrl',
   'payout-account-changed': 'earningsUrl',
   'payout-problem': 'earningsUrl',
+  'dispute-opened': 'reservationUrl',
+  'dispute-decided': 'url',
 };

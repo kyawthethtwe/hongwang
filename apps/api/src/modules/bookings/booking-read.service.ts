@@ -6,6 +6,7 @@ import { iso, toLatLng, toPublicUser } from '../../common/mappers';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
 import * as schema from '../../database/schema';
 import { bookings, reviews } from '../../database/schema';
+import { reportWindowFor, toBookingDisputeDto } from '../disputes/disputes-core';
 import { bookingReviewSummary } from '../reviews/reviews-core';
 
 const UNLOCKED_STATUSES = new Set(['confirmed', 'completed']);
@@ -40,6 +41,7 @@ export class BookingReadService {
         payments: { orderBy: (p, { desc }) => [desc(p.createdAt)], limit: 1 },
         reviews: true,
         payout: true,
+        disputes: { orderBy: (d, { desc }) => [desc(d.createdAt)] },
       },
     });
     const ratings = await this.guestRatings(db, rows.filter((r) => r.hostId === viewer.id).map((r) => r.guestId));
@@ -134,6 +136,14 @@ export class BookingReadService {
         viewerRole !== 'guest' && r.payout
           ? { status: r.payout.status, amount: r.payout.amount, net: r.payout.amount - r.payout.deducted, releaseAt: r.payout.releaseAt.toISOString(), paidAt: iso(r.payout.paidAt) }
           : null,
+      dispute: r.disputes[0] ? toBookingDisputeDto(r.disputes[0]) : null,
+      reportWindow:
+        viewerRole === 'guest'
+          ? reportWindowFor(
+              { status: r.status, checkIn: r.checkIn, checkInFrom: l.checkInFrom, paid: !!r.confirmedAt, payoutStatus: r.payout?.status ?? null, hasDispute: r.disputes.length > 0 },
+              now,
+            )
+          : null,
     };
   }
 }
@@ -142,5 +152,5 @@ type Schema = ExtractTablesWithRelations<typeof schema>;
 type BookingRowWithRelations = BuildQueryResult<
   Schema,
   Schema['bookings'],
-  { with: { listing: { with: { photos: true } }; guest: true; host: true; payments: true; reviews: true; payout: true } }
+  { with: { listing: { with: { photos: true } }; guest: true; host: true; payments: true; reviews: true; payout: true; disputes: true } }
 >;

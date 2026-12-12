@@ -25,9 +25,9 @@ import { Injectable } from '@nestjs/common';
 import { and, asc, desc, eq, gte, inArray, lt, or, type SQL } from 'drizzle-orm';
 import { AbilityFactory, assertCan, sub } from '../../authz/ability';
 import type { AuthUser } from '../../common/auth';
-import { AppException, badRequest, isExclusionViolation, isUniqueViolation, notFound } from '../../common/errors';
+import { AppException, badRequest, conflict, isExclusionViolation, isUniqueViolation, notFound } from '../../common/errors';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
-import { bookingEvents, bookings, listingBlocks, listings } from '../../database/schema';
+import { bookingEvents, bookings, disputes, listingBlocks, listings } from '../../database/schema';
 import { RefundsService } from '../payments/refunds.service';
 import { PayoutLedger } from '../payouts/payout-ledger.service';
 import {
@@ -348,6 +348,10 @@ export class BookingsService {
     const actor = actorFor(user, b);
     assertTransition(b.status, 'cancel', actor);
     const charged = b.status === 'confirmed';
+    // A dispute settles the stay's money, so a cancellation can't refund it again.
+    const [disputed] = await this.db.select({ status: disputes.status }).from(disputes).where(eq(disputes.bookingId, b.id)).orderBy(desc(disputes.createdAt)).limit(1);
+    if (disputed?.status === 'open') throw conflict('A problem with this stay is being looked into. Our team will settle any refund.');
+    if (disputed) throw conflict('Our team already settled the refund for this stay, so it can’t be cancelled.');
     const quote = refundFor(b, actor, todayInBangkok(now));
     const hostPenalty = actor === 'host' ? quote.hostPenalty : null;
 

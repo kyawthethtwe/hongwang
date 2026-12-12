@@ -20,6 +20,7 @@ import { BookingEmails } from '../bookings/booking-emails.service';
 import { BookingReadService } from '../bookings/booking-read.service';
 import { BookingTimeouts } from '../bookings/booking-timeouts.service';
 import { applyTransition, invalidTransition, type BookingRow } from '../bookings/booking-transitions';
+import { Chargebacks } from '../disputes/chargebacks.service';
 import { PayoutLedger } from '../payouts/payout-ledger.service';
 import { RefundsService } from './refunds.service';
 import { StripeService } from './stripe.service';
@@ -68,6 +69,7 @@ export class PaymentsService {
     private readonly emails: BookingEmails,
     private readonly timeouts: BookingTimeouts,
     private readonly payouts: PayoutLedger,
+    private readonly chargebacks: Chargebacks,
   ) {}
 
   // ---------------------------------------------------------------- intent
@@ -284,6 +286,12 @@ export class PaymentsService {
         );
         return;
       }
+      case 'charge.dispute.created':
+        await this.chargebacks.opened(stripe, event.data.object);
+        return;
+      case 'charge.dispute.closed':
+        await this.chargebacks.closed(stripe, event.data.object);
+        return;
       default:
         return;
     }

@@ -1,4 +1,6 @@
 import type {
+  AdminDisputeDetailDto,
+  AdminDisputeDto,
   AdminIdentityDetailDto,
   AdminIdentityQueueItemDto,
   AdminListingDetailDto,
@@ -16,15 +18,18 @@ import type {
 import { Body, Controller, Get, Header, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser, type AuthUser } from '../../common/auth';
 import { AdminAuditService } from './admin-audit.service';
+import { AdminDisputesService } from './admin-disputes.service';
 import { AdminIdentityService } from './admin-identity.service';
 import { AdminListingsService } from './admin-listings.service';
 import { AdminPayoutsService } from './admin-payouts.service';
 import { AdminReportsService } from './admin-reports.service';
 import { AdminUsersService } from './admin-users.service';
 import {
+  AdminDisputesQueryDto,
   AdminPayoutsQueryDto,
   AdminUsersQueryDto,
   AuditQueryDto,
+  DecideDisputeBody,
   IdParams,
   MarkPayoutFailedBody,
   MarkPayoutPaidBody,
@@ -46,6 +51,7 @@ export class AdminController {
     private readonly audit: AdminAuditService,
     private readonly identity: AdminIdentityService,
     private readonly payouts: AdminPayoutsService,
+    private readonly disputes: AdminDisputesService,
   ) {}
 
   @Get('summary')
@@ -180,6 +186,22 @@ export class AdminController {
   @HttpCode(200)
   rejectPayoutAccount(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams, @Body() body: RejectPayoutAccountBody): Promise<AdminPayoutAccountDto> {
     return this.payouts.rejectAccount(admin, id, body);
+  }
+
+  @Get('disputes')
+  disputeList(@CurrentUser() admin: AuthUser, @Query() query: AdminDisputesQueryDto): Promise<AdminDisputeDto[]> {
+    return this.disputes.list(admin, query.status);
+  }
+
+  @Get('disputes/:id')
+  dispute(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams): Promise<AdminDisputeDetailDto> {
+    return this.disputes.detail(admin, id);
+  }
+
+  @Post('disputes/:id/decide')
+  @HttpCode(200)
+  decideDispute(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams, @Body() body: DecideDisputeBody): Promise<AdminDisputeDetailDto> {
+    return this.disputes.decide(admin, id, body);
   }
 
   @Get('audit')

@@ -14,6 +14,7 @@ const SECTIONS = [
   { href: '/admin/identity', label: 'Identity checks', count: (s: AdminSummaryDto) => s.identityChecks },
   { href: '/admin/listings', label: 'Listing reviews', count: (s: AdminSummaryDto) => s.listingsInReview },
   { href: '/admin/reports', label: 'Reports', count: (s: AdminSummaryDto) => s.openReports },
+  { href: '/admin/disputes', label: 'Disputes', count: (s: AdminSummaryDto) => s.openDisputes },
   { href: '/admin/payouts', label: 'Payouts', count: (s: AdminSummaryDto) => s.payoutsToSend + s.payoutAccountsToCheck },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/audit', label: 'Audit log' },

@@ -307,7 +307,7 @@ describe('BookingsService.cancel', () => {
   const nineDec = new Date('2026-12-09T03:00:00Z'); // 3 days before check-in: moderate -> 50% of nights
 
   it('guest on a confirmed stay: refunds per policy', async () => {
-    const { m, service, refunds, emails } = setup([[booking()], [{ id: 'b1', status: 'cancelled' }], []]);
+    const { m, service, refunds, emails } = setup([[booking()], [], [{ id: 'b1', status: 'cancelled' }], []]);
     await service.cancel(GUEST, 'b1', { reason: 'My plans changed' }, nineDec);
     expect(m.ops('update')[0]!.set).toMatchObject({
       status: 'cancelled',
@@ -322,7 +322,7 @@ describe('BookingsService.cancel', () => {
   });
 
   it('host on a confirmed stay: full refund, host fee, nights stay blocked', async () => {
-    const { m, service, refunds } = setup([[booking()], [{ id: 'b1', status: 'cancelled' }], [], []]);
+    const { m, service, refunds } = setup([[booking()], [], [{ id: 'b1', status: 'cancelled' }], [], []]);
     await service.cancel(HOST, 'b1', { reason: 'Burst pipe' }, nineDec);
     expect(m.ops('update')[0]!.set).toMatchObject({ cancelledBy: 'host', refundAmount: 429000, hostPenalty: 37200 });
     expect(refunds.refund).toHaveBeenCalledWith(m.db, 'b1', 429000, 'cancel');
@@ -335,7 +335,7 @@ describe('BookingsService.cancel', () => {
   });
 
   it('records what Stripe actually refunded when it is less than the quote', async () => {
-    const { m, service, refunds } = setup([[booking()], [{ id: 'b1' }], [], []]);
+    const { m, service, refunds } = setup([[booking()], [], [{ id: 'b1' }], [], []]);
     refunds.refund.mockResolvedValueOnce(100000);
     await service.cancel(GUEST, 'b1', { reason: 'x' }, nineDec);
     expect(m.ops('update')[1]!.set).toEqual({ refundAmount: 100000 });
@@ -343,7 +343,7 @@ describe('BookingsService.cancel', () => {
 
   it('guest on a payment hold: no charge, pending intent cancelled', async () => {
     const hold = booking({ status: 'payment_hold', holdExpiresAt: new Date(NOW.getTime() + 60_000) });
-    const { m, service, refunds } = setup([[hold], [{ id: 'b1' }], []]);
+    const { m, service, refunds } = setup([[hold], [], [{ id: 'b1' }], []]);
     await service.cancel(GUEST, 'b1', { reason: 'Changed my mind' }, NOW);
     expect(m.ops('update')[0]!.set).toMatchObject({ refundAmount: 0 });
     expect(refunds.refund).not.toHaveBeenCalled();
@@ -362,9 +362,22 @@ describe('BookingsService.cancel', () => {
 
   it('admin can cancel any live booking with a full refund and no host fee', async () => {
     const admin: AuthUser = { ...STRANGER, role: 'admin' };
-    const { m, service } = setup([[booking()], [{ id: 'b1' }], []]);
+    const { m, service } = setup([[booking()], [], [{ id: 'b1' }], []]);
     await service.cancel(admin, 'b1', { reason: 'Dispute' }, nineDec);
     expect(m.ops('update')[0]!.set).toMatchObject({ cancelledBy: 'admin', refundAmount: 429000, hostPenalty: null });
+  });
+
+  it('waits while a problem report or chargeback is open', async () => {
+    const { m, service, refunds } = setup([[booking()], [{ status: 'open' }]]);
+    await expect(service.cancel(GUEST, 'b1', { reason: 'x' }, nineDec)).rejects.toMatchObject({ status: 409 });
+    expect(m.ops('update')).toHaveLength(0);
+    expect(refunds.refund).not.toHaveBeenCalled();
+  });
+
+  it('can’t cancel once a dispute settled the stay', async () => {
+    const { service, refunds } = setup([[booking()], [{ status: 'decided' }]]);
+    await expect(service.cancel(HOST, 'b1', { reason: 'x' }, nineDec)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('already settled') });
+    expect(refunds.refund).not.toHaveBeenCalled();
   });
 
   it('cancellation quote is for the caller’s side', async () => {

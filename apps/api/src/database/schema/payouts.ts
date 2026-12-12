@@ -86,7 +86,7 @@ export const hostLedgerEntries = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check('host_ledger_entries_kind', sql`${t.kind} in ('stay_earning', 'stay_reversal', 'cancellation_fee', 'payout_sent')`),
+    check('host_ledger_entries_kind', sql`${t.kind} in ('stay_earning', 'stay_reversal', 'cancellation_fee', 'payout_sent', 'chargeback')`),
     index('host_ledger_entries_host_idx').on(t.hostId, t.createdAt),
     uniqueIndex('host_ledger_entries_once_per_payout').on(t.payoutId, t.kind).where(sql`${t.payoutId} is not null`),
     uniqueIndex('host_ledger_entries_one_fee').on(t.bookingId).where(sql`${t.kind} = 'cancellation_fee'`),

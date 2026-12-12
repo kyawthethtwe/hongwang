@@ -73,6 +73,8 @@ function booking(
     review: null,
     guestRating: null,
     payout: null,
+    dispute: null,
+    reportWindow: null,
     ...over,
   };
 }

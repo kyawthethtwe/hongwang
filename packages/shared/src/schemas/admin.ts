@@ -60,6 +60,7 @@ export const AUDIT_ACTIONS = [
   'payout.retry',
   'payout_account.verify',
   'payout_account.reject',
+  'dispute.decide',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -77,9 +78,10 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
   'payout.retry': 'Retried payout',
   'payout_account.verify': 'Verified bank account',
   'payout_account.reject': 'Rejected bank account',
+  'dispute.decide': 'Decided dispute',
 };
 
-export const AUDIT_TARGET_TYPES = ['listing', 'user', 'thread', 'review', 'payout'] as const;
+export const AUDIT_TARGET_TYPES = ['listing', 'user', 'thread', 'review', 'payout', 'dispute'] as const;
 export type AuditTargetType = (typeof AUDIT_TARGET_TYPES)[number];
 
 export interface AdminSummaryDto {
@@ -89,6 +91,7 @@ export interface AdminSummaryDto {
   /** Released payouts waiting for a bank transfer. */
   payoutsToSend: number;
   payoutAccountsToCheck: number;
+  openDisputes: number;
 }
 
 export interface AdminPersonDto {
