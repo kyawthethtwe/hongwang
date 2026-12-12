@@ -1,8 +1,12 @@
 import {
+  adminPayoutsQuerySchema,
   adminUsersQuerySchema,
   auditQuerySchema,
   idParamSchema,
+  markPayoutFailedInputSchema,
+  markPayoutPaidInputSchema,
   rejectIdentityInputSchema,
+  rejectPayoutAccountInputSchema,
   requestChangesInputSchema,
   resolveReportInputSchema,
   suspendUserInputSchema,
@@ -18,3 +22,7 @@ export class ResolveReportBody extends createZodDto(resolveReportInputSchema) {}
 export class AdminUsersQueryDto extends createZodDto(adminUsersQuerySchema) {}
 export class RejectIdentityBody extends createZodDto(rejectIdentityInputSchema) {}
 export class AuditQueryDto extends createZodDto(auditQuerySchema) {}
+export class AdminPayoutsQueryDto extends createZodDto(adminPayoutsQuerySchema) {}
+export class MarkPayoutPaidBody extends createZodDto(markPayoutPaidInputSchema) {}
+export class MarkPayoutFailedBody extends createZodDto(markPayoutFailedInputSchema) {}
+export class RejectPayoutAccountBody extends createZodDto(rejectPayoutAccountInputSchema) {}

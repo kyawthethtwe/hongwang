@@ -7,6 +7,7 @@ import {
   type HostOnboardingDto,
   type IsoDate,
   type KycStatus,
+  type PayoutAccountDto,
 } from '@hongwang/shared';
 import type { HostProfile } from '../../database/schema';
 import { buildDayStates, dateRange, type StayLike } from './day-states';
@@ -58,7 +59,9 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
   const live = bookings.filter((b) => b.status === 'confirmed' || b.status === 'payment_hold');
   const arriving = live.filter((b) => b.checkIn >= today && b.checkIn < arrivingUntil).sort(byCheckIn);
 
-  const nextStay = bookings.filter((b) => b.status === 'confirmed' && b.checkIn >= today).sort(byCheckIn)[0];
+  const nextPayout = bookings
+    .filter((b) => b.payout?.status === 'scheduled')
+    .sort((a, b) => a.payout!.releaseAt.localeCompare(b.payout!.releaseAt))[0];
 
   const inMonth = bookings.filter((b) => b.checkIn.startsWith(month));
   const earned = inMonth.filter((b) => b.status === 'confirmed' || b.status === 'completed');
@@ -86,11 +89,11 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
     pendingRequests,
     oldestRequestExpiresAt: pendingRequests[0]?.requestExpiresAt ?? null,
     arrivingSoon: { count: arriving.length, bookings: arriving },
-    nextPayout: nextStay
-      ? { amount: nextStay.pricing.hostPayout, date: addDays(nextStay.checkIn, 1), guestName: nextStay.guest.firstName }
+    nextPayout: nextPayout
+      ? { amount: nextPayout.payout!.net, date: todayInBangkok(new Date(nextPayout.payout!.releaseAt)), guestName: nextPayout.guest.firstName }
       : null,
     monthToDate: {
-      amount: earned.reduce((s, b) => s + b.pricing.hostPayout, 0),
+      amount: earned.reduce((s, b) => s + (b.payout?.amount ?? b.pricing.hostPayout), 0),
       confirmedCount: earned.length,
       onHoldCount: inMonth.filter((b) => b.status === 'payment_hold').length,
     },
@@ -104,20 +107,20 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
 export function toOnboardingDto(u: {
   hostProfile: HostProfile | null;
   kycStatus: KycStatus;
-  stripeAccountId: string | null;
+  payoutAccount: PayoutAccountDto | null;
 }): HostOnboardingDto {
   const relation = u.hostProfile?.relation ?? null;
   const roomCount = u.hostProfile?.roomCount ?? null;
-  const payoutsConnected = !!u.stripeAccountId;
   return {
     relation,
     roomCount,
     kycStatus: u.kycStatus,
-    payoutsConnected,
+    payoutAccount: u.payoutAccount,
     steps: {
       about: !!relation && !!roomCount,
       identity: u.kycStatus === 'pending' || u.kycStatus === 'verified',
-      payouts: payoutsConnected,
+      // Entered and not sent back by an admin.
+      payouts: !!u.payoutAccount && u.payoutAccount.status !== 'rejected',
     },
   };
 }

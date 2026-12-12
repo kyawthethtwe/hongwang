@@ -19,7 +19,6 @@ function userRow(over: Partial<UserRow> = {}): UserRow {
     role: 'user',
     kycStatus: 'none',
     hostProfile: null,
-    stripeAccountId: null,
     stripeCustomerId: null,
     lineOptIn: false,
     locale: 'en',

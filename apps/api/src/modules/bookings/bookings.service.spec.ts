@@ -64,8 +64,9 @@ function setup(results: unknown[]) {
   };
   const timeouts = { expireHoldAt: jest.fn(), expireRequestAt: jest.fn(), completeAfter: jest.fn() };
   const refunds = { refund: jest.fn(async (_tx: unknown, _id: string, amount: number) => amount), cancelPending: jest.fn() };
-  const service = new BookingsService(m.db, new AbilityFactory(), read as never, emails as never, timeouts as never, refunds as never);
-  return { m, service, read, emails, timeouts, refunds };
+  const payouts = { onCancel: jest.fn(async () => undefined) };
+  const service = new BookingsService(m.db, new AbilityFactory(), read as never, emails as never, timeouts as never, refunds as never, payouts as never);
+  return { m, service, read, emails, timeouts, refunds, payouts };
 }
 
 /** DB results for create() up to (not including) the booking insert. */

@@ -23,6 +23,8 @@ import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database } from '../../database/database.module';
 import { bookings, listingBlocks, listingPriceOverrides, listings, users } from '../../database/schema';
 import { BookingReadService } from '../bookings/booking-read.service';
+import { PayoutAccounts } from '../payouts/payout-accounts.service';
+import { toPayoutAccountDto } from '../payouts/payouts-core';
 import { buildDashboard, DASHBOARD_STATUSES, monthStart, TIMELINE_DAYS, toOnboardingDto } from './dashboard';
 import {
   buildCalendarDays,
@@ -48,6 +50,7 @@ export class HostService {
     @Inject(ENV) private readonly env: Env,
     private readonly abilities: AbilityFactory,
     private readonly bookingRead: BookingReadService,
+    private readonly payoutAccounts: PayoutAccounts,
   ) {}
 
   // ---------------------------------------------------------------- dashboard (C2)
@@ -275,7 +278,7 @@ export class HostService {
   // ---------------------------------------------------------------- onboarding (C1)
 
   async onboarding(user: AuthUser): Promise<HostOnboardingDto> {
-    return toOnboardingDto(await this.loadHostRow(user.id));
+    return this.onboardingDto(user.id, await this.loadHostRow(user.id));
   }
 
   async saveOnboarding(user: AuthUser, input: HostOnboardingInput): Promise<HostOnboardingDto> {
@@ -290,13 +293,18 @@ export class HostService {
       .update(users)
       .set({ hostProfile })
       .where(eq(users.id, user.id))
-      .returning({ hostProfile: users.hostProfile, kycStatus: users.kycStatus, stripeAccountId: users.stripeAccountId });
-    return toOnboardingDto(updated!);
+      .returning({ hostProfile: users.hostProfile, kycStatus: users.kycStatus });
+    return this.onboardingDto(user.id, updated!);
+  }
+
+  private async onboardingDto(userId: string, row: Omit<Parameters<typeof toOnboardingDto>[0], 'payoutAccount'>) {
+    const account = await this.payoutAccounts.find(userId);
+    return toOnboardingDto({ ...row, payoutAccount: account ? toPayoutAccountDto(account) : null });
   }
 
   private async loadHostRow(userId: string) {
     const [row] = await this.db
-      .select({ hostProfile: users.hostProfile, kycStatus: users.kycStatus, stripeAccountId: users.stripeAccountId })
+      .select({ hostProfile: users.hostProfile, kycStatus: users.kycStatus })
       .from(users)
       .where(and(eq(users.id, userId), isNull(users.deletedAt)))
       .limit(1);

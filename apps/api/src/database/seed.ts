@@ -10,7 +10,9 @@ import path from 'node:path';
 import { hash } from '@node-rs/argon2';
 import {
   addDays,
+  DEMO_BANK_ACCOUNT,
   PAYMENT_HOLD_TTL_MS,
+  payoutReleaseAt,
   quoteStay,
   REQUEST_TTL_MS,
   reviewCategoriesFor,
@@ -21,6 +23,7 @@ import {
 import { maskContacts } from '@hongwang/shared/mask';
 import { sql } from 'drizzle-orm';
 import { loadEnv } from '../config/env';
+import { encryptField } from '../common/crypto';
 import { StorageService } from '../infra/storage/storage.service';
 import { hashDocumentNumber, identityKeyPrefix } from '../modules/identity/identity-core';
 import { photoPrefix } from '../modules/listings/photo-keys';
@@ -128,7 +131,8 @@ async function main() {
   const url = process.argv[2] ?? process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set');
   const { pool, db } = createDatabase(url, 2);
-  const storage = new StorageService(loadEnv());
+  const env = loadEnv();
+  const storage = new StorageService(env);
 
   try {
     // Delete this database's old photo files (other databases may share the uploads folder).
@@ -139,7 +143,7 @@ async function main() {
     await Promise.all(oldKeys.map((k) => storage.deletePrivate(k).catch(() => undefined)));
 
     await db.execute(sql`
-      TRUNCATE admin_audit_log, kyc_submissions, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
+      TRUNCATE host_ledger_entries, payouts, host_payout_accounts, admin_audit_log, kyc_submissions, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
         listing_blocks, listing_photos, listings, notification_preferences, email_log, verification_tokens,
         sessions, users RESTART IDENTITY CASCADE`);
 
@@ -289,8 +293,11 @@ async function main() {
               },
             })),
       ),
+      // Payouts (M4): a stay of Krit's released and waiting for the admin to send it.
+      { listing: 'canal', guest: 'mia', status: 'completed', from: -4, nights: 2, review: { guest: { rating: 5, text: GUEST_TEXTS[1]! }, published: false } },
     ];
     let reviewCount = 0;
+    const paidStays: { id: string; host: string; listing: string; status: BookingStatus; checkIn: string; hostPayout: number }[] = [];
     for (const [i, b] of BOOKINGS.entries()) {
       const l = listingRows[b.listing]!;
       const checkIn = addDays(today, b.from);
@@ -333,6 +340,7 @@ async function main() {
         .returning({ id: s.bookings.id });
       await db.insert(s.bookingEvents).values({ bookingId: row!.id, fromStatus: null, toStatus: b.status, actor: 'system', note: 'seed' });
       if (['confirmed', 'completed', 'cancelled'].includes(b.status)) {
+        paidStays.push({ id: row!.id, host: l.host, listing: b.listing, status: b.status, checkIn, hostPayout: q.hostPayout });
         await db.insert(s.payments).values({
           bookingId: row!.id,
           provider: 'simulated',
@@ -363,6 +371,59 @@ async function main() {
           });
           reviewCount++;
         }
+      }
+    }
+
+    // Payouts (M4): bank accounts and one payout per paid stay, with the ledger entries they'd have written.
+    const hour = 3_600_000;
+    const account = (user: keyof typeof USERS, bank: (typeof DEMO_BANK_ACCOUNT)['bank'] | 'scb' | 'bbl', accountNumber: string, status: 'verified' | 'pending', changedDaysAgo: number) => ({
+      userId: userIds[user]!,
+      bank,
+      accountName: `${USERS[user].firstName} ${USERS[user].lastName}`,
+      accountNumberEnc: encryptField(accountNumber.replace(/\D/g, ''), env.PAYOUT_ENCRYPTION_KEY),
+      accountLast4: accountNumber.replace(/\D/g, '').slice(-4),
+      status,
+      verifiedById: status === 'verified' ? userIds.fern! : null,
+      verifiedAt: status === 'verified' ? new Date(now.getTime() - (changedDaysAgo - 1) * 24 * hour) : null,
+      createdAt: new Date(now.getTime() - changedDaysAgo * 24 * hour),
+      updatedAt: new Date(now.getTime() - changedDaysAgo * 24 * hour),
+    });
+    // Somchai changed banks after a transfer bounced, so his new account waits for a check; Arthit has none yet.
+    await db.insert(s.hostPayoutAccounts).values([
+      account('ploy', DEMO_BANK_ACCOUNT.bank, DEMO_BANK_ACCOUNT.accountNumber, 'verified', 120),
+      account('krit', 'scb', '234-5-67890-1', 'verified', 90),
+      account('somchai', 'bbl', '345-6-78901-2', 'pending', 3),
+    ]);
+    let transfer = 0;
+    let payoutCount = 0;
+    for (const st of paidStays) {
+      const releaseAt = payoutReleaseAt(st.checkIn, '14:00');
+      const due = releaseAt <= now;
+      const status =
+        st.status === 'cancelled' ? 'cancelled' : !due ? 'scheduled' : st.listing === 'riverside' && st.checkIn > addDays(today, -10) ? 'failed' : st.listing === 'canal' && st.checkIn > addDays(today, -10) ? 'released' : 'paid';
+      const paidAt = status === 'paid' ? new Date(releaseAt.getTime() + 20 * hour) : null;
+      const [p] = await db
+        .insert(s.payouts)
+        .values({
+          bookingId: st.id,
+          hostId: userIds[st.host]!,
+          status,
+          amount: st.hostPayout,
+          releaseAt,
+          releasedAt: due && status !== 'cancelled' ? releaseAt : null,
+          paidAt,
+          paidById: paidAt ? userIds.fern! : null,
+          reference: paidAt ? `DEMO-TRF-${String(++transfer).padStart(4, '0')}` : null,
+          failureReason: status === 'failed' ? 'The bank returned the transfer: account closed' : null,
+          cancelledAt: status === 'cancelled' ? now : null,
+          createdAt: new Date(releaseAt.getTime() - 3 * 24 * hour),
+        })
+        .returning({ id: s.payouts.id });
+      payoutCount++;
+      if (due && status !== 'cancelled') {
+        const entry = { hostId: userIds[st.host]!, bookingId: st.id, payoutId: p!.id };
+        await db.insert(s.hostLedgerEntries).values({ ...entry, kind: 'stay_earning', amount: st.hostPayout, createdAt: releaseAt });
+        if (paidAt) await db.insert(s.hostLedgerEntries).values({ ...entry, kind: 'payout_sent', amount: -st.hostPayout, createdById: userIds.fern!, createdAt: paidAt });
       }
     }
 
@@ -446,7 +507,6 @@ async function main() {
     }
 
     // Identity checks: Nicha resubmitted her passport after a blurry first try; Ploy's files are past retention.
-    const env = loadEnv();
     const idFile = async (user: string, kind: 'front' | 'back' | 'selfie', body: Buffer) => {
       const key = storage.newKey(identityKeyPrefix(userIds[user]!, kind), 'image/png');
       await storage.putPrivate(key, body, 'image/png');
@@ -510,6 +570,7 @@ async function main() {
 
     console.log(`Seeded ${Object.keys(USERS).length} users, ${LISTINGS.length} listings, ${photoCount} photos, ${BOOKINGS.length} bookings, ${reviewCount} reviews, ${messageCount} messages.`);
     console.log(`Sign in as daniel@hongwang.local (guest), ploy@hongwang.local (host) or fern@hongwang.local (admin).`);
+    console.log(`Seeded ${payoutCount} payouts.`);
     console.log(`Password for every seeded account: ${SEED_PASSWORD}`);
   } finally {
     await pool.end();

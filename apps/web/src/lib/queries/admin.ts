@@ -5,6 +5,8 @@ import type {
   AdminIdentityQueueItemDto,
   AdminListingDetailDto,
   AdminListingQueueItemDto,
+  AdminPayoutAccountDto,
+  AdminPayoutDto,
   AdminReportDetailDto,
   AdminReportDto,
   AdminSummaryDto,
@@ -12,6 +14,7 @@ import type {
   AdminUserDto,
   AuditEntryDto,
   Page,
+  PayoutStatus,
 } from '@hongwang/shared';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api/client';
@@ -29,6 +32,8 @@ export const adminKeys = {
   reports: ['admin', 'reports'] as const,
   report: (id: string) => ['admin', 'reports', id] as const,
   audit: ['admin', 'audit'] as const,
+  payouts: (status: PayoutStatus) => ['admin', 'payouts', status] as const,
+  payoutAccounts: ['admin', 'payout-accounts'] as const,
 };
 
 export const useAdminSummary = (enabled: boolean) =>
@@ -84,6 +89,15 @@ export const useAuditLog = () =>
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+
+export const useAdminPayouts = (status: PayoutStatus) =>
+  useQuery({
+    queryKey: adminKeys.payouts(status),
+    queryFn: ({ signal }) => apiFetch<AdminPayoutDto[]>('/admin/payouts', { query: { status }, signal }),
+  });
+
+export const useAdminPayoutAccounts = () =>
+  useQuery({ queryKey: adminKeys.payoutAccounts, queryFn: ({ signal }) => apiFetch<AdminPayoutAccountDto[]>('/admin/payout-accounts', { signal }) });
 
 /** Any admin action: refresh the console (queues, counts, audit log). */
 export function useAdminAction<T, R>(send: (input: T) => Promise<R>) {

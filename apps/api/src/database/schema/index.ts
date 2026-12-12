@@ -6,4 +6,5 @@ export * from './messages';
 export * from './reviews';
 export * from './admin';
 export * from './identity';
+export * from './payouts';
 export * from './relations';

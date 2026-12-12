@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { PaymentsCoreModule } from '../payments/payments-core.module';
+import { PayoutsCoreModule } from '../payouts/payouts-core.module';
 import { BookingsController } from './bookings.controller';
 import { BookingsCoreModule } from './bookings-core.module';
 import { BookingsService } from './bookings.service';
@@ -11,7 +12,7 @@ import { BookingsService } from './bookings.service';
  * Exports BookingReadService (via BookingsCoreModule) for the Host module, and BookingsService.
  */
 @Module({
-  imports: [BookingsCoreModule, PaymentsCoreModule],
+  imports: [BookingsCoreModule, PaymentsCoreModule, PayoutsCoreModule],
   controllers: [BookingsController],
   providers: [BookingsService],
   exports: [BookingsCoreModule, BookingsService],

@@ -7,6 +7,7 @@ import {
   HOST_ROOM_COUNTS,
   type HostOnboardingDto,
   type HostOnboardingInput,
+  type PayoutAccountDto,
 } from '@hongwang/shared';
 import { Check } from 'lucide-react';
 import Link from 'next/link';
@@ -24,19 +25,21 @@ import { cn } from '@/lib/utils';
 import { CreateListingButton } from './create-listing-button';
 import { FocusedHeader } from './focused-header';
 import { IdentityStep } from './identity-step';
+import { PayoutAccountBadge, PayoutAccountForm } from './payout-account-form';
 import { PageSkeleton, QueryError } from './query-state';
 
 type Step = 'about' | 'identity' | 'payouts' | 'review';
 const STEPS: { id: Step; label: string; sub: string }[] = [
   { id: 'about', label: 'About you', sub: 'You and the place' },
   { id: 'identity', label: 'Verify your identity', sub: 'ID card or passport and a selfie' },
-  { id: 'payouts', label: 'Get paid', sub: 'Bank account via Stripe' },
+  { id: 'payouts', label: 'Get paid', sub: 'Your bank account' },
   { id: 'review', label: 'In review', sub: 'Usually within 1 business day' },
 ];
 
 function firstStep(o: HostOnboardingDto): Step {
   if (!o.steps.about) return 'about';
   if (!o.steps.identity) return 'identity';
+  if (!o.steps.payouts) return 'payouts';
   return 'review';
 }
 
@@ -93,34 +96,47 @@ function AboutStep({ onboarding, onNext }: { onboarding: HostOnboardingDto; onNe
   );
 }
 
-function PayoutsStep({ connected, onNext }: { connected: boolean; onNext: () => void }) {
+function PayoutsStep({ account, onNext }: { account: PayoutAccountDto | null; onNext: () => void }) {
+  const [editing, setEditing] = useState(!account);
   return (
     <div className="flex flex-col gap-5">
       <div>
         <h2 className="m-0 text-[22px] font-semibold">Get paid</h2>
         <p className="m-0 mt-1 text-ink-2">
-          Payouts go to your bank 24 hours after each guest checks in. Bank details are collected on Stripe’s secure
-          page, not by Hongwang.
+          Payouts go to your bank account 24 hours after each guest checks in, as a transfer in Thai baht.
         </p>
       </div>
-      {connected ? (
-        <Banner tone="success" title="Payouts connected.">
-          Payouts arrive in Thai baht.
-        </Banner>
-      ) : (
-        <div className="flex flex-wrap items-center gap-3">
-          <Button size="lg" disabled>
-            Set up payouts with Stripe
+      {account && !editing ? (
+        <>
+          <div className="flex flex-wrap items-center gap-3 rounded-card border border-line px-4 py-3">
+            <span className="font-semibold">
+              {account.bankName} <span className="font-tabular">•••• {account.last4}</span>
+            </span>
+            <PayoutAccountBadge status={account.status} />
+            <Button variant="ghost" className="ml-auto" onClick={() => setEditing(true)}>
+              Change
+            </Button>
+          </div>
+          {account.status === 'rejected' && (
+            <Banner tone="danger" title="Please fix your bank details.">
+              {account.rejectReason}
+            </Banner>
+          )}
+          <Button size="lg" className="self-start px-[22px]" onClick={onNext}>
+            Continue
           </Button>
-          <Badge tone="info">Coming soon</Badge>
-          <p className="m-0 w-full text-sm text-muted">
-            Stripe Connect payouts arrive in phase 2. You can carry on: your earnings are tracked in the meantime.
+        </>
+      ) : (
+        <>
+          <PayoutAccountForm account={account} submitLabel="Save and continue" onSaved={onNext} />
+          <p className="m-0 text-sm text-muted">
+            Not now?{' '}
+            <button type="button" className="min-h-11 cursor-pointer border-0 bg-transparent p-0 font-medium text-brand underline" onClick={onNext}>
+              Add it later from Earnings
+            </button>
           </p>
-        </div>
+        </>
       )}
-      <Button size="lg" className="self-start px-[22px]" onClick={onNext}>
-        Continue
-      </Button>
     </div>
   );
 }
@@ -258,7 +274,7 @@ export function OnboardingView() {
             >
               {current === 'about' && <AboutStep onboarding={data} onNext={() => setStep('identity')} />}
               {current === 'identity' && <IdentityStep name={name} onNext={() => setStep('payouts')} />}
-              {current === 'payouts' && <PayoutsStep connected={data.payoutsConnected} onNext={() => setStep('review')} />}
+              {current === 'payouts' && <PayoutsStep account={data.payoutAccount} onNext={() => setStep('review')} />}
               {current === 'review' && <ReviewStep kyc={data.kycStatus} onRetake={() => setStep('identity')} />}
             </section>
           </div>

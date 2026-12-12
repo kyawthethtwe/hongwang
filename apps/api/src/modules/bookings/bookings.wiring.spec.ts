@@ -24,6 +24,7 @@ const infra = [
   { provide: getQueueToken(QUEUES.bookingTimeouts), useValue: queue },
   { provide: getQueueToken(QUEUES.email), useValue: queue },
   { provide: getQueueToken(QUEUES.reviews), useValue: queue },
+  { provide: getQueueToken(QUEUES.payouts), useValue: queue },
   { provide: NotificationsService, useValue: { sendEmail: jest.fn() } },
 ];
 

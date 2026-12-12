@@ -1,4 +1,4 @@
-import type { BookingDto, BookingStatus, PublicUserDto } from '@hongwang/shared';
+import type { BookingDto, BookingStatus, PayoutAccountDto, PublicUserDto } from '@hongwang/shared';
 import { buildDashboard, monthStart, toOnboardingDto } from './dashboard';
 
 // 10:00 on Thu, Dec 10 2026 in Bangkok.
@@ -72,6 +72,7 @@ function booking(
     payment: null,
     review: null,
     guestRating: null,
+    payout: null,
     ...over,
   };
 }
@@ -80,6 +81,7 @@ function fixture() {
   const nok = booking('confirmed', 'onebed', '2026-12-11', '2026-12-14', ['Nok', 'Prasert'], {
     id: 'nok',
     pricing: { ...booking('confirmed', 'x', '2026-12-01', '2026-12-02', ['X', 'Y']).pricing, hostPayout: 451800 },
+    payout: { status: 'scheduled', amount: 451800, net: 451800, releaseAt: '2026-12-12T07:00:00.000Z', paidAt: null },
   });
   const daniel = booking('payment_hold', 'studio', '2026-12-12', '2026-12-15', ['Daniel', 'Morris'], {
     id: 'daniel',
@@ -88,6 +90,7 @@ function fixture() {
   const hana = booking('confirmed', 'studio', '2026-12-20', '2026-12-27', ['Hana', 'Kimura'], {
     id: 'hana',
     pricing: { ...nok.pricing, hostPayout: 828000 },
+    payout: { status: 'scheduled', amount: 828000, net: 828000, releaseAt: '2026-12-21T07:00:00.000Z', paidAt: null },
   });
   const done = booking('completed', 'studio', '2026-12-02', '2026-12-05', ['Mia', 'Schmidt'], {
     id: 'done',
@@ -130,7 +133,7 @@ describe('buildDashboard', () => {
     expect(dto.arrivingSoon.bookings.map((b) => b.id)).toEqual(['nok', 'daniel']);
   });
 
-  it('picks the earliest confirmed stay from today for the next payout, released 1 day after check-in', () => {
+  it('picks the soonest scheduled payout and its Bangkok release day', () => {
     expect(dto.nextPayout).toEqual({ amount: 451800, date: '2026-12-12', guestName: 'Nok' });
   });
 
@@ -193,19 +196,29 @@ describe('monthStart', () => {
   });
 });
 
+const account = (status: PayoutAccountDto['status']): PayoutAccountDto => ({
+  bank: 'kbank',
+  bankName: 'Kasikornbank',
+  accountName: 'Ploy Kittisak',
+  last4: '7890',
+  status,
+  rejectReason: null,
+  updatedAt: NOW.toISOString(),
+});
+
 describe('onboarding', () => {
   it('derives the steps from the user row', () => {
-    expect(toOnboardingDto({ hostProfile: null, kycStatus: 'none', stripeAccountId: null })).toEqual({
+    expect(toOnboardingDto({ hostProfile: null, kycStatus: 'none', payoutAccount: null })).toEqual({
       relation: null,
       roomCount: null,
       kycStatus: 'none',
-      payoutsConnected: false,
+      payoutAccount: null,
       steps: { about: false, identity: false, payouts: false },
     });
     expect(
-      toOnboardingDto({ hostProfile: { relation: 'owner', roomCount: '2-5' }, kycStatus: 'pending', stripeAccountId: 'acct_1' }),
-    ).toMatchObject({ steps: { about: true, identity: true, payouts: true }, payoutsConnected: true });
-    expect(toOnboardingDto({ hostProfile: { relation: 'owner' }, kycStatus: 'rejected', stripeAccountId: null }).steps).toEqual({
+      toOnboardingDto({ hostProfile: { relation: 'owner', roomCount: '2-5' }, kycStatus: 'pending', payoutAccount: account('pending') }),
+    ).toMatchObject({ steps: { about: true, identity: true, payouts: true } });
+    expect(toOnboardingDto({ hostProfile: { relation: 'owner' }, kycStatus: 'rejected', payoutAccount: account('rejected') }).steps).toEqual({
       about: false,
       identity: false,
       payouts: false,

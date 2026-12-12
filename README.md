@@ -19,6 +19,7 @@ pnpm db:migrate
 pnpm db:seed           # prints the demo accounts and their password
 pnpm dev               # web http://localhost:3000, API http://localhost:4000/api (docs at /api/docs)
 pnpm --filter @hongwang/api dev:worker   # BullMQ workers: holds, timeouts, emails
+pnpm --filter @hongwang/api db:studio    # opens Postgres Studio at https://local.drizzle.studio
 ```
 
 Uploaded photos stay on local disk in development (`STORAGE_DRIVER=local`, files in

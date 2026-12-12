@@ -14,6 +14,8 @@ export const QUEUES = {
   reviews: 'reviews',
   /** Daily deletion of ID photos 90 days after the decision. Consumer: identity worker. */
   identity: 'identity',
+  /** Payout release 24 h after check-in. Producer: Payouts module. Consumer: payouts worker. */
+  payouts: 'payouts',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -48,6 +50,17 @@ export const IDENTITY_JOBS = {
   retention: 'identity-retention',
 } as const;
 
+export const PAYOUT_JOBS = {
+  /** Fires at release_at: scheduled -> released (or on_hold during a dispute). */
+  release: 'payout-release',
+  /** Repeatable safety net for missed releases. */
+  sweep: 'payout-sweep',
+} as const;
+
+export interface PayoutJob {
+  payoutId: string;
+}
+
 export interface ReviewJob {
   bookingId: string;
 }
@@ -80,6 +93,9 @@ export const EMAIL_TEMPLATES = [
   'listing-changes-requested',
   'identity-approved',
   'identity-rejected',
+  'payout-sent',
+  'payout-account-changed',
+  'payout-problem',
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
@@ -191,6 +207,12 @@ export interface EmailTemplateData {
   'identity-approved': { firstName: string; listingsUrl: string };
   /** `reason` is the host-facing text; `canRetry` is false after a fraud rejection. */
   'identity-rejected': { firstName: string; reason: string; message: string | null; canRetry: boolean; retakeUrl: string };
+  /** An admin recorded the bank transfer. `stays` like 'Nok, Dec 11 – 14'. */
+  'payout-sent': { firstName: string; amount: string; bankName: string; last4: string; reference: string; stays: string; earningsUrl: string };
+  /** Security notice: the bank account for payouts was changed. */
+  'payout-account-changed': { firstName: string; bankName: string; last4: string; earningsUrl: string };
+  /** The bank details were rejected by an admin, or a transfer came back. */
+  'payout-problem': { firstName: string; kind: 'account_rejected' | 'transfer_failed'; reason: string; amount: string | null; earningsUrl: string };
 }
 
 export interface EmailJob<T extends EmailTemplate = EmailTemplate> {

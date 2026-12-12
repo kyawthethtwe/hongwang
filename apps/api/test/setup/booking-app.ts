@@ -23,6 +23,7 @@ class TestInfraModule {
       { provide: DB, useValue: values.db },
       { provide: getQueueToken(QUEUES.bookingTimeouts), useValue: values.queue },
       { provide: getQueueToken(QUEUES.email), useValue: values.queue },
+      { provide: getQueueToken(QUEUES.payouts), useValue: values.queue },
       { provide: NotificationsService, useValue: values.notifications },
     ];
     return { module: TestInfraModule, global: true, providers, exports: providers.map((p) => p.provide) };

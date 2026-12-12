@@ -18,6 +18,9 @@ import * as newMessage from './new-message';
 import * as reviewPublished from './review-published';
 import * as reviewReminder from './review-reminder';
 import * as passwordReset from './password-reset';
+import * as payoutAccountChanged from './payout-account-changed';
+import * as payoutProblem from './payout-problem';
+import * as payoutSent from './payout-sent';
 import * as verifyEmail from './verify-email';
 import * as welcome from './welcome';
 
@@ -48,6 +51,9 @@ export const EMAIL_RENDERERS: { readonly [T in EmailTemplate]: EmailRenderer<T> 
   'listing-changes-requested': listingChangesRequested.render,
   'identity-approved': identityApproved.render,
   'identity-rejected': identityRejected.render,
+  'payout-sent': payoutSent.render,
+  'payout-account-changed': payoutAccountChanged.render,
+  'payout-problem': payoutProblem.render,
 };
 
 export function isEmailTemplate(value: unknown): value is EmailTemplate {

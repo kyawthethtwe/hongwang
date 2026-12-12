@@ -117,6 +117,33 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
         data: { firstName: 'Arthit', reason: 'We couldn’t verify these documents. Our trust team will contact you.', message: null, canRetry: false, retakeUrl: `${o}/host/onboarding` },
       },
     ],
+    'payout-sent': [
+      {
+        variant: 'default',
+        data: {
+          firstName: 'Ploy',
+          amount: '฿3,720',
+          bankName: 'Kasikornbank',
+          last4: '7890',
+          reference: 'DEMO-TRF-20261213',
+          stays: 'Daniel M. · Sat, Dec 12 – Tue, Dec 15',
+          earningsUrl: `${o}/host/earnings`,
+        },
+      },
+    ],
+    'payout-account-changed': [
+      { variant: 'default', data: { firstName: 'Ploy', bankName: 'Kasikornbank', last4: '7890', earningsUrl: `${o}/host/earnings` } },
+    ],
+    'payout-problem': [
+      {
+        variant: 'failed',
+        data: { firstName: 'Ploy', kind: 'transfer_failed', reason: 'The bank says the account is closed.', amount: '฿3,720', earningsUrl: `${o}/host/earnings` },
+      },
+      {
+        variant: 'rejected',
+        data: { firstName: 'Ploy', kind: 'account_rejected', reason: 'The account name doesn’t match your ID.', amount: null, earningsUrl: `${o}/host/earnings` },
+      },
+    ],
   };
 }
 
@@ -142,4 +169,7 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'listing-changes-requested': 'editUrl',
   'identity-approved': 'listingsUrl',
   'identity-rejected': 'retakeUrl',
+  'payout-sent': 'earningsUrl',
+  'payout-account-changed': 'earningsUrl',
+  'payout-problem': 'earningsUrl',
 };
