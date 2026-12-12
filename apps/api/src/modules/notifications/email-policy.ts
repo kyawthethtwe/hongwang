@@ -30,4 +30,6 @@ export const EMAIL_TEMPLATE_EVENT: { readonly [T in EmailTemplate]: Notification
   'payout-sent': null,
   'payout-account-changed': null,
   'payout-problem': null,
+  'dispute-opened': 'booking_updates',
+  'dispute-decided': 'booking_updates',
 };

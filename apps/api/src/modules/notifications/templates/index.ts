@@ -9,6 +9,8 @@ import * as bookingPaymentRefundedLate from './booking-payment-refunded-late';
 import * as bookingRejectedGuest from './booking-rejected-guest';
 import * as bookingRequestSentGuest from './booking-request-sent-guest';
 import * as bookingRequestedHost from './booking-requested-host';
+import * as disputeDecided from './dispute-decided';
+import * as disputeOpened from './dispute-opened';
 import type { EmailRenderer, RenderedEmail } from './layout';
 import * as identityApproved from './identity-approved';
 import * as identityRejected from './identity-rejected';
@@ -54,6 +56,8 @@ export const EMAIL_RENDERERS: { readonly [T in EmailTemplate]: EmailRenderer<T> 
   'payout-sent': payoutSent.render,
   'payout-account-changed': payoutAccountChanged.render,
   'payout-problem': payoutProblem.render,
+  'dispute-opened': disputeOpened.render,
+  'dispute-decided': disputeDecided.render,
 };
 
 export function isEmailTemplate(value: unknown): value is EmailTemplate {

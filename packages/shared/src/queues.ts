@@ -96,6 +96,8 @@ export const EMAIL_TEMPLATES = [
   'payout-sent',
   'payout-account-changed',
   'payout-problem',
+  'dispute-opened',
+  'dispute-decided',
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
@@ -213,6 +215,31 @@ export interface EmailTemplateData {
   'payout-account-changed': { firstName: string; bankName: string; last4: string; earningsUrl: string };
   /** The bank details were rejected by an admin, or a transfer came back. */
   'payout-problem': { firstName: string; kind: 'account_rejected' | 'transfer_failed'; reason: string; amount: string | null; earningsUrl: string };
+  /** To the host: a guest reported a problem or the card was disputed; `amount` is the payout on hold. */
+  'dispute-opened': {
+    firstName: string;
+    kind: 'guest' | 'chargeback';
+    guestName: string;
+    listingTitle: string;
+    stay: string;
+    reason: string | null;
+    amount: string | null;
+    reservationUrl: string;
+  };
+  /** To the guest and the host. `refund` is what the guest gets back, `hostAmount` what the host keeps. */
+  'dispute-decided': {
+    firstName: string;
+    role: 'guest' | 'host';
+    kind: 'guest' | 'chargeback';
+    decision: 'full' | 'partial' | 'none';
+    otherName: string;
+    listingTitle: string;
+    stay: string;
+    refund: string | null;
+    hostAmount: string | null;
+    note: string | null;
+    url: string;
+  };
 }
 
 export interface EmailJob<T extends EmailTemplate = EmailTemplate> {

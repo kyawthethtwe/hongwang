@@ -23,4 +23,6 @@ export * from './schemas/admin';
 export * from './schemas/identity';
 export * from './payouts';
 export * from './schemas/payouts';
+export * from './disputes';
+export * from './schemas/disputes';
 // Contact masking is the separate entry '@hongwang/shared/mask', like phone.

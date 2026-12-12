@@ -45,6 +45,7 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
   const emails = { confirmed: jest.fn(), refundedLate: jest.fn() };
   const timeouts = { completeAfter: jest.fn() };
   const payouts = { schedule: jest.fn(async () => ({ id: 'po_1', releaseAt: new Date() })), enqueueRelease: jest.fn() };
+  const chargebacks = { opened: jest.fn(), closed: jest.fn() };
   const env = { NODE_ENV: 'development', ...opts.env } as Env;
   const service = new PaymentsService(
     m.db,
@@ -56,8 +57,9 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
     emails as never,
     timeouts as never,
     payouts as never,
+    chargebacks as never,
   );
-  return { m, service, stripe, refunds, emails, timeouts, read, payouts };
+  return { m, service, stripe, refunds, emails, timeouts, read, payouts, chargebacks };
 }
 
 describe('PaymentsService.createIntent', () => {
@@ -262,6 +264,18 @@ describe('PaymentsService.handleWebhook', () => {
     await service.handleWebhook(body, 'sig');
     expect(stripe.charges.retrieve).toHaveBeenCalledWith('ch_1');
     expect(m.ops('update')[0]!.set).toMatchObject({ refundedAmount: 0, status: 'succeeded' });
+  });
+
+  it('sends card chargebacks to the disputes module', async () => {
+    const stripe = fakeStripe();
+    const dispute = { id: 'dp_1', payment_intent: 'pi_1', amount: 429000, status: 'needs_response' };
+    stripe.webhooks.constructEvent.mockReturnValueOnce({ id: 'evt_4', type: 'charge.dispute.created', data: { object: dispute } });
+    stripe.webhooks.constructEvent.mockReturnValueOnce({ id: 'evt_5', type: 'charge.dispute.closed', data: { object: { ...dispute, status: 'lost' } } });
+    const { service, chargebacks } = setup([[{ id: 'evt_4' }], [], [{ id: 'evt_5' }], []], { stripe });
+    await service.handleWebhook(body, 'sig');
+    await service.handleWebhook(body, 'sig');
+    expect(chargebacks.opened).toHaveBeenCalledWith(stripe, dispute);
+    expect(chargebacks.closed).toHaveBeenCalledWith(stripe, { ...dispute, status: 'lost' });
   });
 });
 

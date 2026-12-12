@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { bookingEvents, bookings, payments } from './bookings';
+import { disputes } from './disputes';
 import { payouts } from './payouts';
 import { reviews } from './reviews';
 import { listingBlocks, listingPhotos, listingPriceOverrides, listings, savedListings } from './listings';
@@ -47,6 +48,11 @@ export const bookingsRelations = relations(bookings, ({ one, many }) => ({
   events: many(bookingEvents),
   reviews: many(reviews),
   payout: one(payouts),
+  disputes: many(disputes),
+}));
+
+export const disputesRelations = relations(disputes, ({ one }) => ({
+  booking: one(bookings, { fields: [disputes.bookingId], references: [bookings.id] }),
 }));
 
 export const payoutsRelations = relations(payouts, ({ one }) => ({

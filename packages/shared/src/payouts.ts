@@ -54,8 +54,8 @@ export const PAYOUT_STATUS_LABELS: Record<PayoutStatus, string> = {
   cancelled: 'Cancelled',
 };
 
-/** Signed ledger lines; a host's balance is their sum. */
-export const LEDGER_ENTRY_KINDS = ['stay_earning', 'stay_reversal', 'cancellation_fee', 'payout_sent'] as const;
+/** Signed ledger lines; a host's balance is their sum. `chargeback`: a lost card dispute after release. */
+export const LEDGER_ENTRY_KINDS = ['stay_earning', 'stay_reversal', 'cancellation_fee', 'payout_sent', 'chargeback'] as const;
 export type LedgerEntryKind = (typeof LEDGER_ENTRY_KINDS)[number];
 
 export const PAYOUT_RELEASE_DELAY_MS = 24 * 3_600_000;

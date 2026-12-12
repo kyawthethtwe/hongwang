@@ -1,6 +1,8 @@
 'use client';
 
 import type {
+  AdminDisputeDetailDto,
+  AdminDisputeDto,
   AdminIdentityDetailDto,
   AdminIdentityQueueItemDto,
   AdminListingDetailDto,
@@ -13,6 +15,7 @@ import type {
   AdminUserDetailDto,
   AdminUserDto,
   AuditEntryDto,
+  DisputeStatus,
   Page,
   PayoutStatus,
 } from '@hongwang/shared';
@@ -34,6 +37,8 @@ export const adminKeys = {
   audit: ['admin', 'audit'] as const,
   payouts: (status: PayoutStatus) => ['admin', 'payouts', status] as const,
   payoutAccounts: ['admin', 'payout-accounts'] as const,
+  disputes: (status: DisputeStatus) => ['admin', 'disputes', status] as const,
+  dispute: (id: string) => ['admin', 'dispute', id] as const,
 };
 
 export const useAdminSummary = (enabled: boolean) =>
@@ -98,6 +103,19 @@ export const useAdminPayouts = (status: PayoutStatus) =>
 
 export const useAdminPayoutAccounts = () =>
   useQuery({ queryKey: adminKeys.payoutAccounts, queryFn: ({ signal }) => apiFetch<AdminPayoutAccountDto[]>('/admin/payout-accounts', { signal }) });
+
+export const useAdminDisputes = (status: DisputeStatus) =>
+  useQuery({
+    queryKey: adminKeys.disputes(status),
+    queryFn: ({ signal }) => apiFetch<AdminDisputeDto[]>('/admin/disputes', { query: { status }, signal }),
+  });
+
+export const useAdminDispute = (id: string | null) =>
+  useQuery({
+    queryKey: adminKeys.dispute(id ?? ''),
+    queryFn: ({ signal }) => apiFetch<AdminDisputeDetailDto>(`/admin/disputes/${id}`, { signal }),
+    enabled: !!id,
+  });
 
 /** Any admin action: refresh the console (queues, counts, audit log). */
 export function useAdminAction<T, R>(send: (input: T) => Promise<R>) {

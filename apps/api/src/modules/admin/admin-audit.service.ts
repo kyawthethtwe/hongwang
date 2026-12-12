@@ -6,7 +6,7 @@ import type { AuthUser } from '../../common/auth';
 import { decodeTimeCursor, encodeTimeCursor } from '../../common/cursor';
 import { shortName } from '../../common/mappers';
 import { InjectDb, type Database } from '../../database/database.module';
-import { adminAuditLog, hostPayoutAccounts, kycSubmissions, listings, messageThreads, payouts, users } from '../../database/schema';
+import { adminAuditLog, disputes, hostPayoutAccounts, kycSubmissions, listings, messageThreads, payouts, users } from '../../database/schema';
 
 /** Owner: Admin module. The audit log (newest first) and the tab counts. */
 @Injectable()
@@ -58,12 +58,14 @@ export class AdminAuditService {
     const [k] = await this.db.select({ n: count }).from(kycSubmissions).where(eq(kycSubmissions.status, 'pending'));
     const [p] = await this.db.select({ n: count }).from(payouts).where(eq(payouts.status, 'released'));
     const [a] = await this.db.select({ n: count }).from(hostPayoutAccounts).where(eq(hostPayoutAccounts.status, 'pending'));
+    const [d] = await this.db.select({ n: count }).from(disputes).where(eq(disputes.status, 'open'));
     return {
       identityChecks: k?.n ?? 0,
       listingsInReview: l?.n ?? 0,
       openReports: r?.n ?? 0,
       payoutsToSend: p?.n ?? 0,
       payoutAccountsToCheck: a?.n ?? 0,
+      openDisputes: d?.n ?? 0,
     };
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { todayInBangkok, type BookingDto } from '@hongwang/shared';
+import { DISPUTE_REASON_LABELS, todayInBangkok, type BookingDto } from '@hongwang/shared';
 import { format, parseISO } from 'date-fns';
 import { BadgeCheck, ChevronLeft } from 'lucide-react';
 import Link from 'next/link';
@@ -57,6 +57,46 @@ function StatusBanner({ b }: { b: BookingDto }) {
   return null;
 }
 
+/** A guest's problem report or a card chargeback on this stay (M4). */
+function DisputeBanner({ b }: { b: BookingDto }) {
+  const d = b.dispute;
+  if (!d) return null;
+  const first = b.guest.firstName;
+  if (d.status === 'open') {
+    return (
+      <Banner
+        tone="warn"
+        title={d.source === 'guest' ? `${first} reported a problem: ${d.reason ? DISPUTE_REASON_LABELS[d.reason].toLowerCase() : 'see below'}.` : `${first}’s bank disputed the card payment.`}
+        className="mb-6"
+      >
+        {d.source === 'guest' ? (
+          <>
+            Your payout is on hold while our team looks into it ({d.ref}). If you can help, reply to {first} in your inbox: we read the
+            conversation. {d.description && <span className="mt-1.5 block">“{d.description}”</span>}
+          </>
+        ) : (
+          'Your payout is on hold until the bank decides. We send the evidence we have from the booking.'
+        )}
+      </Banner>
+    );
+  }
+  const refund = d.refundAmount ? formatTHB(d.refundAmount) : null;
+  return (
+    <Banner tone="info" title={d.source === 'guest' ? `We decided on ${first}’s report (${d.ref}).` : 'The chargeback is closed.'} className="mb-6">
+      {d.decision === 'none'
+        ? d.source === 'guest'
+          ? `No refund for ${first}: your payout is no longer on hold.`
+          : 'The bank decided in your favour, so your payout goes ahead.'
+        : d.source === 'chargeback'
+          ? 'The bank decided for the guest, so there is no payout for this stay.'
+          : d.decision === 'full'
+            ? `${first} gets ${refund ?? 'a full refund'} back, so there is no payout for this stay.`
+            : `${first} gets ${refund ?? 'a refund'} back; the rest of your payout is no longer on hold.`}
+      {d.note && <span className="mt-1.5 block">“{d.note}”</span>}
+    </Banner>
+  );
+}
+
 function Manage({ b }: { b: BookingDto }) {
   const now = useNow(15_000);
   const today = todayInBangkok(new Date(now));
@@ -80,6 +120,10 @@ function Manage({ b }: { b: BookingDto }) {
         they’re released and nobody is charged.
       </p>
     );
+  } else if (b.dispute?.status === 'open' && (b.status === 'confirmed' || b.status === 'completed')) {
+    body = <p className="m-0 text-ink-2">Nothing to do while our team looks into the problem. Cancelling is paused until then.</p>;
+  } else if (b.dispute && b.status === 'confirmed') {
+    body = <p className="m-0 text-ink-2">Our team settled the refund for this stay, so there’s nothing to change.</p>;
   } else if (b.status === 'confirmed' && b.checkOut > today) {
     body = (
       <div className="flex flex-wrap gap-2">
@@ -139,7 +183,7 @@ function Payout({ b }: { b: BookingDto }) {
           </div>
           {refunded > 0 && (
             <div className={row}>
-              <dt className="text-ink-2">Refunded to {b.guest.firstName}</dt>
+              <dt className="text-ink-2">Your share of {b.guest.firstName}’s refund</dt>
               <dd className="m-0 font-tabular">{formatTHB(-refunded)}</dd>
             </div>
           )}
@@ -177,7 +221,9 @@ function payoutNote(b: BookingDto): string {
     case 'scheduled':
       return `${b.status === 'cancelled' ? `${b.guest.firstName} cancelled and got part of the money back. ` : ''}Releases ${bangkokDay(p.releaseAt)}, 24 hours after check-in.`;
     case 'on_hold':
-      return 'On hold while support looks into a problem the guest reported.';
+      return b.dispute?.source === 'chargeback'
+        ? 'On hold until the guest’s bank decides the chargeback.'
+        : 'On hold while our team looks into the problem the guest reported.';
     case 'released':
       return `Released ${bangkokDay(p.releaseAt)}. We’re sending it to your bank.`;
     case 'failed':
@@ -213,6 +259,7 @@ export function ReservationView({ id }: { id: string }) {
             {b.listing.title} · {formatStay(b.checkIn, b.checkOut)} · {pluralize(b.guests, 'guest')} · Ref {b.ref}
           </p>
           <StatusBanner b={b} />
+          <DisputeBanner b={b} />
 
           <div className="flex flex-wrap items-start gap-8">
             <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-5">
