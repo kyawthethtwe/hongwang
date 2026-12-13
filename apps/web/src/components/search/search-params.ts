@@ -1,4 +1,17 @@
-import { AMENITIES, ROOM_TYPES, SEARCH_SORTS, nightsBetween, type Amenity, type IsoDate, type RoomType, type SearchSort } from '@hongwang/shared';
+import {
+  AMENITIES,
+  MAX_STAY_MONTHS,
+  MIN_STAY_MONTHS,
+  ROOM_TYPES,
+  SEARCH_SORTS,
+  STAY_TYPES,
+  nightsBetween,
+  type Amenity,
+  type IsoDate,
+  type RoomType,
+  type SearchSort,
+  type StayType,
+} from '@hongwang/shared';
 import {
   createLoader,
   createParser,
@@ -12,9 +25,8 @@ import {
 } from 'nuqs/server';
 
 /**
- * Search URL state (nuqs), shared by the server pages (SSR the first page) and client components.
- * Keys match the API query (`/search?place=ari&checkIn=...`), except `minPrice` / `maxPrice`,
- * which are whole baht in the URL (readable) and satang for the API.
+ * Search URL state (nuqs) for the server pages and client components. Keys match the API query, except
+ * min/maxPrice (whole baht here, satang for the API); `stay=monthly` uses moveIn + months instead of dates.
  */
 const isoDate = createParser<IsoDate>({
   parse: (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) ? v : null),
@@ -23,8 +35,12 @@ const isoDate = createParser<IsoDate>({
 
 export const searchParsers = {
   place: parseAsString,
+  stay: parseAsStringLiteral(STAY_TYPES),
   checkIn: isoDate,
   checkOut: isoDate,
+  moveIn: isoDate,
+  months: parseAsInteger,
+  maxDeposit: parseAsInteger,
   guests: parseAsInteger,
   minPrice: parseAsInteger,
   maxPrice: parseAsInteger,
@@ -44,7 +60,15 @@ export const stayParsers = {
   checkIn: searchParsers.checkIn,
   checkOut: searchParsers.checkOut,
   guests: searchParsers.guests,
+  stay: searchParsers.stay,
+  moveIn: searchParsers.moveIn,
+  months: searchParsers.months,
 };
+
+/** Months within 1..12, else null. */
+export const monthsOf = (n: number | null) => (n !== null && n >= MIN_STAY_MONTHS && n <= MAX_STAY_MONTHS ? n : null);
+
+export const isMonthly = (s: { stay: StayType | null }) => s.stay === 'monthly';
 
 export const loadSearchParams = createLoader(searchParsers);
 /** `serializeSearch(state)` -> '?place=ari&checkIn=...' ('' when empty). */
@@ -54,8 +78,12 @@ export const serializeSearch = createSerializer(searchParsers);
 export type ApiSearchQuery = {
   place?: string;
   bbox?: string;
+  stay?: 'monthly';
   checkIn?: IsoDate;
   checkOut?: IsoDate;
+  moveIn?: IsoDate;
+  months?: number;
+  maxDeposit?: number;
   guests?: number;
   minPrice?: number;
   maxPrice?: number;
@@ -80,10 +108,18 @@ export function toApiSearchQuery(s: SearchState): ApiSearchQuery {
   const q: ApiSearchQuery = {};
   if (s.place) q.place = s.place;
   if (s.bbox && BBOX_RE.test(s.bbox)) q.bbox = s.bbox;
-  const stay = stayOf(s);
-  if (stay) {
-    q.checkIn = stay.checkIn;
-    q.checkOut = stay.checkOut;
+  if (isMonthly(s)) {
+    q.stay = 'monthly';
+    if (s.moveIn) q.moveIn = s.moveIn;
+    const months = monthsOf(s.months);
+    if (months) q.months = months;
+    if (s.maxDeposit !== null && s.maxDeposit >= 0 && s.maxDeposit <= 2) q.maxDeposit = s.maxDeposit;
+  } else {
+    const stay = stayOf(s);
+    if (stay) {
+      q.checkIn = stay.checkIn;
+      q.checkOut = stay.checkOut;
+    }
   }
   if (s.guests && s.guests >= 1) q.guests = Math.min(16, s.guests);
   if (s.minPrice !== null && s.minPrice > 0) q.minPrice = s.minPrice * 100;
@@ -101,7 +137,14 @@ export function toApiSearchQuery(s: SearchState): ApiSearchQuery {
 /** Number of active filters (chips), for the empty state. */
 export function hasFilters(s: SearchState): boolean {
   return Boolean(
-    s.minPrice || s.maxPrice || s.roomTypes?.length || s.amenities?.length || s.instantBook || s.nearTransit || s.petsAllowed,
+    s.minPrice ||
+      s.maxPrice ||
+      s.roomTypes?.length ||
+      s.amenities?.length ||
+      s.instantBook ||
+      s.nearTransit ||
+      s.petsAllowed ||
+      s.maxDeposit !== null,
   );
 }
 
@@ -113,4 +156,5 @@ export const CLEARED_FILTERS = {
   instantBook: null,
   nearTransit: null,
   petsAllowed: null,
+  maxDeposit: null,
 } as const;

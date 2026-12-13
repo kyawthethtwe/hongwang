@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Map, { AttributionControl, Marker, type MapRef, type ViewStateChangeEvent } from 'react-map-gl/maplibre';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/field';
+import { shortTHB } from '@/components/listings/monthly-format';
 import { formatTHB } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { BANGKOK_VIEW, MAP_STYLE_URL, bboxToBounds, boundsToBbox } from './map-config';
@@ -27,6 +28,8 @@ export interface SearchMapProps {
   /** Called with 'w,s,e,n' when the visitor pans/zooms and "Search as I move" is on (or they press "Search this area"). */
   onSearchArea: (bbox: string) => void;
   listingHref: (id: string) => string;
+  /** Monthly search: pins show the rent ("฿18k"). */
+  monthly?: boolean;
 }
 
 /**
@@ -45,7 +48,12 @@ export function SearchMap({
   onMoveSearchChange,
   onSearchArea,
   listingHref,
+  monthly = false,
 }: SearchMapProps) {
+  const pin = (l: ListingSummaryDto) =>
+    monthly && l.monthly
+      ? { short: shortTHB(l.monthly.price), full: `${formatTHB(l.monthly.price)} a month` }
+      : { short: formatTHB(l.basePrice), full: `${formatTHB(l.basePrice)} a night` };
   const mapRef = useRef<MapRef>(null);
   const [pendingBbox, setPendingBbox] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -103,7 +111,7 @@ export function SearchMap({
             <Marker key={l.id} longitude={l.location.lng} latitude={l.location.lat} anchor="center" style={{ zIndex: on ? 3 : 2 }}>
               <button
                 type="button"
-                aria-label={`${l.title}, ${formatTHB(l.basePrice)} a night`}
+                aria-label={`${l.title}, ${pin(l).full}`}
                 aria-pressed={l.id === selectedId}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -114,7 +122,7 @@ export function SearchMap({
                   on ? 'border-brand bg-brand text-white' : 'border-line-strong bg-surface text-ink hover:border-ink',
                 )}
               >
-                {formatTHB(l.basePrice)}
+                {pin(l).short}
               </button>
             </Marker>
           );
@@ -180,7 +188,7 @@ export function SearchMap({
             <span className="block truncate font-semibold">{selected.title}</span>
             <span className="block truncate text-sm text-muted">{selected.area}</span>
           </span>
-          <span className="shrink-0 font-semibold">{formatTHB(selected.basePrice)}</span>
+          <span className="shrink-0 font-semibold">{pin(selected).full}</span>
         </Link>
       )}
     </div>

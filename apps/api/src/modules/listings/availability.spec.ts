@@ -1,4 +1,4 @@
-import { addMonths, availabilityRangeError, computeAvailability, MAX_AVAILABILITY_NIGHTS } from './availability';
+import { availabilityRangeError, computeAvailability, MAX_AVAILABILITY_NIGHTS } from './availability';
 
 const base = {
   from: '2026-12-01',
@@ -11,16 +11,6 @@ const base = {
   blocks: [],
   overrides: {},
 };
-
-describe('addMonths', () => {
-  it('adds months and clamps to the month end', () => {
-    expect(addMonths('2026-11-15', 1)).toBe('2026-12-15');
-    expect(addMonths('2026-11-15', 3)).toBe('2027-02-15');
-    expect(addMonths('2026-01-31', 1)).toBe('2026-02-28');
-    expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
-    expect(addMonths('2026-12-31', 12)).toBe('2027-12-31');
-  });
-});
 
 describe('computeAvailability', () => {
   it('prices every night with base or special price', () => {

@@ -10,6 +10,13 @@ describe('buildListingPatch', () => {
     expect(buildListingPatch(row, {})).toEqual({});
   });
 
+  it('needs a monthly price before monthly stays go on, and a valid length', () => {
+    expect(() => buildListingPatch(row, { monthlyEnabled: true })).toThrow('Add the monthly rent');
+    expect(buildListingPatch(row, { monthlyEnabled: true, monthlyPrice: 1_800_000 })).toEqual({ monthlyEnabled: true, monthlyPrice: 1_800_000 });
+    expect(() => buildListingPatch(row, { minMonths: 6, maxMonths: 3 })).toThrow('The longest stay must be at least the shortest');
+    expect(() => buildListingPatch(listingRow({ maxMonths: 3 }), { minMonths: 6 })).toThrow();
+  });
+
   it('keeps explicit nulls', () => {
     expect(buildListingPatch(row, { floor: null, sizeSqm: null })).toEqual({ floor: null, sizeSqm: null });
   });

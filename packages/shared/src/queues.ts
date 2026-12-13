@@ -113,6 +113,8 @@ export interface BookingEmailBase {
   checkOut: string;
   nights: number;
   guests: number;
+  /** Monthly stays: the number of months (emails then talk in months, and a 24-hour pay window). */
+  months?: number;
 }
 
 /**

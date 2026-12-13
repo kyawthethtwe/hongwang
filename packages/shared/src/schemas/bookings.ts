@@ -10,6 +10,7 @@ import type {
   RoomType,
 } from '../enums';
 import type { Satang } from '../money';
+import { MAX_STAY_MONTHS, MIN_STAY_MONTHS, type MonthlyDepositMonths, type MonthlyQuote, type StayType } from '../monthly';
 import type { NightPrice, PriceQuote } from '../pricing';
 import { isoDateSchema } from './common';
 import type { BookingDisputeDto } from './disputes';
@@ -24,6 +25,8 @@ import type { PublicUserDto } from './users';
  *
  *   POST /bookings/quote                    QuoteInput           -> QuoteDto
  *   POST /bookings                          CreateBookingInput   -> BookingDto  (requested, or payment_hold if instant book)
+ *   POST /bookings/monthly/quote            MonthlyQuoteInput    -> MonthlyQuoteDto
+ *   POST /bookings/monthly                  CreateMonthlyBookingInput -> BookingDto  (always requested)
  *   GET  /bookings/mine                     MyBookingsQuery      -> BookingDto[]   (as guest)
  *   GET  /bookings/:id                      -                    -> BookingDto     (guest or host)
  *   POST /bookings/:id/approve              -                    -> BookingDto     (host: requested -> payment_hold)
@@ -39,6 +42,10 @@ import type { PublicUserDto } from './users';
  *         400 VALIDATION_FAILED with details { reasons: QuoteReason[] } when the stay breaks a listing rule,
  *         422 IDEMPOTENCY_KEY_REUSED when the key was already used for a different stay.
  *
+ * Monthly stays (design E2): always request to book, with a message. Once the host accepts, the guest
+ * has 24 hours (MONTHLY_PAY_TTL_MS) to pay the first month and the deposit, which is `pricing.total`.
+ * The booking keeps the rent, deposit and unit rates it was made with (`monthly`).
+ *
  * /bookings/mine tabs: upcoming = requested | payment_hold | confirmed with check_out >= today (Bangkok);
  * past = completed, or confirmed with check_out < today; cancelled = cancelled | rejected | expired.
  */
@@ -52,6 +59,9 @@ export const QUOTE_REASONS = [
   'advance_notice',
   'booking_window',
   'own_listing',
+  'monthly_off',
+  'min_months',
+  'max_months',
 ] as const;
 export type QuoteReason = (typeof QUOTE_REASONS)[number];
 
@@ -87,6 +97,26 @@ export const createBookingInputSchema = z
   .refine((v) => v.checkOut > v.checkIn, { message: 'Check-out must be after check-in', path: ['checkOut'] });
 export type CreateBookingInput = z.infer<typeof createBookingInputSchema>;
 
+export const monthlyQuoteInputSchema = z.object({
+  listingId: z.uuid(),
+  moveIn: isoDateSchema,
+  months: z.number().int().min(MIN_STAY_MONTHS).max(MAX_STAY_MONTHS),
+  guests: z.number().int().min(1).max(16),
+});
+export type MonthlyQuoteInput = z.infer<typeof monthlyQuoteInputSchema>;
+
+export interface MonthlyQuoteDto {
+  available: boolean;
+  reasons: QuoteReason[];
+  quote: MonthlyQuote;
+  freeCancellationUntil: IsoDate;
+}
+
+export const createMonthlyBookingInputSchema = monthlyQuoteInputSchema.extend({
+  message: z.string().trim().min(1, 'Add a message for the host').max(1000),
+});
+export type CreateMonthlyBookingInput = z.infer<typeof createMonthlyBookingInputSchema>;
+
 export const myBookingsQuerySchema = z.object({
   tab: z.enum(['upcoming', 'past', 'cancelled']).default('upcoming'),
 });
@@ -111,6 +141,16 @@ export interface BookingPricingDto {
   currency: 'THB';
 }
 
+/** The terms a monthly booking was made with (locked for the stay). */
+export interface BookingMonthlyDto {
+  months: number;
+  rent: Satang;
+  deposit: Satang;
+  depositMonths: MonthlyDepositMonths;
+  electricityRate: Satang;
+  waterRate: Satang;
+}
+
 /** Address and contact details, only present once the booking is confirmed. */
 export interface BookingUnlockedDto {
   address: string;
@@ -126,6 +166,9 @@ export interface BookingDto {
   /** Human reference, e.g. BK-7F3K2Q */
   ref: string;
   status: BookingStatus;
+  stayType: StayType;
+  /** Monthly stays only: the locked terms. `pricing` then holds the first payment (rent + deposit in `total`). */
+  monthly: BookingMonthlyDto | null;
   /** Who is looking: lets the UI pick guest or host wording. */
   viewerRole: 'guest' | 'host' | 'admin';
   listing: {

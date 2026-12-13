@@ -9,6 +9,7 @@ import { formatStay, formatTHB, fromNow, pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { RequestActions, type RequestOutcome } from './request-actions';
 import { leftUntil, useNow } from './use-now';
+import { payWindowLabel, stayLength } from '@/components/booking/booking-format';
 
 /** Other pending requests for the same listing whose nights overlap this one. */
 export function overlappingRequests(b: BookingDto, all: BookingDto[]) {
@@ -55,7 +56,7 @@ export function RequestCard({
           <GuestRating rating={booking.guestRating} />
         </div>
         <p className="m-0 font-medium">
-          {formatStay(booking.checkIn, booking.checkOut)} · {pluralize(booking.nights, 'night')} ·{' '}
+          {formatStay(booking.checkIn, booking.checkOut)} · {stayLength(booking)} ·{' '}
           {pluralize(booking.guests, 'guest')}
         </p>
         {booking.message && <p className="m-0 max-w-[62ch] text-ink-2">“{booking.message}”</p>}
@@ -82,7 +83,7 @@ export function RequestCard({
             )}
           >
             {outcome === 'approved'
-              ? `Approved. ${g.firstName} has 15 minutes to pay before the dates are released.`
+              ? `Approved. ${g.firstName} has ${payWindowLabel(booking)} to pay before the dates are released.`
               : `Declined. ${g.firstName} has been told.`}
           </p>
         ) : (

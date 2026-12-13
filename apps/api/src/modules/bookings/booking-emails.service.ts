@@ -163,6 +163,7 @@ export class BookingEmails {
           checkOut: formatEmailDay(b.checkOut),
           nights: b.nights,
           guests: b.guests,
+          ...(b.stayType === 'monthly' && b.months ? { months: b.months } : {}),
         }),
       });
     } catch (err) {

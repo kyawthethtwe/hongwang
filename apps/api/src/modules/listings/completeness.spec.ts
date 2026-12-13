@@ -9,6 +9,12 @@ describe('listingCompleteness', () => {
     expect(isComplete(c)).toBe(true);
   });
 
+  it('counts monthly stays as done while off, and needs a price when on', () => {
+    expect(listingCompleteness(listingRow(), MIN_LISTING_PHOTOS).monthly).toBe(true);
+    expect(listingCompleteness(listingRow({ monthlyEnabled: true, monthlyPrice: 0 }), MIN_LISTING_PHOTOS).monthly).toBe(false);
+    expect(listingCompleteness(listingRow({ monthlyEnabled: true, monthlyPrice: 1_800_000 }), MIN_LISTING_PHOTOS).monthly).toBe(true);
+  });
+
   it('needs at least MIN_LISTING_PHOTOS photos', () => {
     expect(listingCompleteness(listingRow(), MIN_LISTING_PHOTOS - 1).photos).toBe(false);
   });

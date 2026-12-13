@@ -5,6 +5,7 @@ import {
   buildSearchConditions,
   buildSearchQuery,
   displayArea,
+  longerStayConditions,
   ratingOf,
   resolveStay,
   searchOrderBy,
@@ -85,6 +86,43 @@ describe('buildSearchConditions', () => {
     const stay = { checkIn: '2026-12-12', checkOut: '2026-12-15', nights: 3 };
     const { sql: text } = renderAll(buildSearchConditions({ ...base, stay }));
     expect(text).toContain('NOT EXISTS');
+  });
+});
+
+describe('monthly search', () => {
+  const monthly = { moveIn: '2027-01-15', months: 3, maxDeposit: 1 };
+
+  it('keeps to monthly listings, prices per month, length and deposit', () => {
+    const { sql: text, params } = renderAll(buildSearchConditions({ ...base, monthly, maxPrice: 1_500_000 }));
+    const t = squash(text);
+    expect(t).toContain('l.monthly_price <=');
+    expect(t).not.toContain('l.base_price');
+    expect(t).toContain('l.monthly_enabled = true');
+    expect(t).toContain('l.monthly_deposit_months <=');
+    expect(t).toContain('l.min_months <= $3 AND l.max_months >= $4');
+    expect(params).toContain('2027-04-15');
+  });
+
+  it('ignores nightly dates in monthly mode', () => {
+    const stay = { checkIn: '2026-12-12', checkOut: '2026-12-15', nights: 3 };
+    const { sql: text } = renderAll(buildSearchConditions({ ...base, stay, monthly: { months: 3 } }));
+    expect(text).not.toContain('l.min_nights');
+  });
+
+  it('checks a move-in without a length over the listing’s own shortest stay', () => {
+    const { sql: text } = renderAll(buildSearchConditions({ ...base, monthly: { moveIn: '2027-01-15' } }));
+    expect(squash(text)).toContain('make_interval(months => l.min_months)');
+  });
+
+  it('counts places that need a longer stay', () => {
+    const { sql: text } = renderAll(longerStayConditions({ ...base, monthly }));
+    const t = squash(text);
+    expect(t).toContain('l.min_months >');
+    expect(t).not.toContain('l.max_months >=');
+  });
+
+  it('sorts by the monthly price', () => {
+    expect(render(searchOrderBy('price_asc', 'monthly')).sql).toContain('l.monthly_price ASC');
   });
 });
 
@@ -172,6 +210,13 @@ describe('summaryRowToDto', () => {
     reviewCount: 38,
     instantBook: true,
     maxGuests: 2,
+    monthlyEnabled: false,
+    monthlyPrice: 0,
+    monthlyDepositMonths: 2,
+    minMonths: 1,
+    maxMonths: 12,
+    electricityRate: 700,
+    waterRate: 2000,
     lng: 100.5468,
     lat: 13.7815,
     coverPhotoUrl: 'http://x/1.jpg',
@@ -193,7 +238,13 @@ describe('summaryRowToDto', () => {
       coverPhotoUrl: 'http://x/1.jpg',
       location: { lat: 13.7815, lng: 100.5468 },
       maxGuests: 2,
+      monthly: null,
     });
+  });
+
+  it('shows the monthly terms only when monthly stays are on', () => {
+    const dto = summaryRowToDto({ ...row, monthlyEnabled: true, monthlyPrice: 1_800_000, minMonths: 3 }, null);
+    expect(dto.monthly).toEqual({ price: 1_800_000, depositMonths: 2, minMonths: 3, maxMonths: 12, electricityRate: 700, waterRate: 2000 });
   });
 
   it('hides the rating without reviews and the transit without minutes', () => {

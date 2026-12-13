@@ -19,6 +19,7 @@ export const STEP_META: Record<EditorStep, { title: string; hint: string }> = {
   photos: { title: 'Photos', hint: 'Bright, wide shots of the room, the bathroom and the street.' },
   amenities: { title: 'Amenities', hint: 'Only tick what guests can use without asking.' },
   pricing: { title: 'Pricing', hint: 'You can change prices any time. Bookings already made keep their price.' },
+  monthly: { title: 'Monthly stays', hint: 'Optional. Leave it off to take nightly stays only.' },
   availability: { title: 'Availability', hint: 'Booking type, stay lengths, notice and check-in times.' },
   policies: { title: 'Rules and policy', hint: 'Set expectations and what happens if a guest cancels.' },
   finish: { title: 'Review and publish', hint: 'Our team checks every new listing before it goes live.' },

@@ -2,7 +2,7 @@ import { formatTHB, type BookingDto, type IsoDate } from '@hongwang/shared';
 import { Check, X } from 'lucide-react';
 import { countdown, formatDay } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { formatMoment, hoursLeft } from './booking-format';
+import { formatMoment, hoursLeft, payWindowLabel } from './booking-format';
 
 export type TimelineState = 'done' | 'next' | 'later' | 'stopped';
 export interface TimelineStep {
@@ -27,12 +27,12 @@ export function stayTimeline(b: BookingDto, now: number, today: IsoDate): Timeli
   const checkInDone = (b.status === 'confirmed' || b.status === 'completed') && today >= b.checkIn;
   const checkOutDone = b.status === 'completed' || (b.status === 'confirmed' && today >= b.checkOut);
   const checkIn: TimelineStep = {
-    title: 'Check in',
+    title: b.monthly ? 'Move in' : 'Check in',
     when: `${formatDay(b.checkIn)}${u ? ` from ${u.checkInFrom}` : ''}`,
     state: checkInDone ? 'done' : 'later',
   };
   const checkOut: TimelineStep = {
-    title: 'Check out',
+    title: b.monthly ? 'Move out' : 'Check out',
     when: `${formatDay(b.checkOut)}${u ? ` by ${u.checkOutBy}` : ''}`,
     state: checkOutDone ? 'done' : 'later',
   };
@@ -45,7 +45,7 @@ export function stayTimeline(b: BookingDto, now: number, today: IsoDate): Timeli
       steps = [
         booked,
         { title: `${host} accepts`, when: left ? `${host} has ${left} to respond` : 'Waiting for an answer', state: 'next' },
-        { title: 'Pay within 15 minutes', when: 'You’ll get an email with a payment link', state: 'later' },
+        { title: `Pay within ${payWindowLabel(b)}`, when: 'You’ll get an email with a payment link', state: 'later' },
         checkIn,
         checkOut,
       ];

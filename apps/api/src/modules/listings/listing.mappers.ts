@@ -11,6 +11,7 @@ import { iso, toLatLng, toPublicUser } from '../../common/mappers';
 import type { listingPhotos, listings, users } from '../../database/schema';
 import { BANGKOK_CENTER, displayArea, ratingOf, transitOf } from '../search/search-sql';
 import { isComplete, listingCompleteness, missingSections } from './completeness';
+import { monthlySettingsOf, monthlyTermsOf } from './monthly-terms';
 
 export type ListingRow = typeof listings.$inferSelect;
 export type PhotoRow = typeof listingPhotos.$inferSelect;
@@ -41,6 +42,7 @@ export function toListingSummary(l: ListingRow, coverPhotoUrl: string | null, st
     coverPhotoUrl,
     location: toLatLng(l.publicLocation) ?? { ...BANGKOK_CENTER },
     maxGuests: l.maxGuests,
+    monthly: monthlyTermsOf(l),
   };
 }
 
@@ -98,6 +100,8 @@ export function toHostListing(l: ListingRow, photos: PhotoRow[]): HostListingDto
     exactLocation: toLatLng(l.location),
     nearestStation: l.nearestStation,
     stationWalkMinutes: l.stationWalkMinutes,
+    monthlyEnabled: l.monthlyEnabled,
+    monthlySettings: monthlySettingsOf(l),
     completeness,
     canSubmit: isComplete(completeness) && (l.status === 'draft' || l.status === 'rejected'),
     reviewNote: l.reviewNote,

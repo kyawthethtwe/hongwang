@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Textarea } from '@/components/ui/field';
 import { Dialog, DialogClose, DialogFooter } from '@/components/ui/overlays';
 import { cn } from '@/lib/utils';
+import { payWindowLabel } from '@/components/booking/booking-format';
 
 export type RequestOutcome = 'approved' | 'declined';
 
@@ -43,7 +44,7 @@ export function RequestActions({
   async function onApprove() {
     try {
       const dto = await approve.mutateAsync({ id: booking.id });
-      toast.success(`Approved. ${first} has 15 minutes to pay.`);
+      toast.success(`Approved. ${first} has ${payWindowLabel(booking)} to pay.`);
       onDone?.('approved', dto);
     } catch (err) {
       toast.error(approveErrorMessage(err));

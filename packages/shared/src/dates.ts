@@ -22,6 +22,16 @@ export function addDays(d: IsoDate, n: number): IsoDate {
   return format(parse(d) + n * DAY_MS);
 }
 
+/** '2026-01-31' + 1 month -> '2026-02-28': calendar months, clamped to the last day of the month. */
+export function addMonths(d: IsoDate, months: number): IsoDate {
+  const [y, m, day] = d.split('-').map(Number) as [number, number, number];
+  const total = y * 12 + (m - 1) + months;
+  const ty = Math.floor(total / 12);
+  const tm = total - ty * 12;
+  const lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
+  return format(Date.UTC(ty, tm, Math.min(day, lastDay)));
+}
+
 /** Number of nights in [checkIn, checkOut). */
 export function nightsBetween(checkIn: IsoDate, checkOut: IsoDate): number {
   return Math.round((parse(checkOut) - parse(checkIn)) / DAY_MS);

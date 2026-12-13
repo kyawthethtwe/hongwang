@@ -7,16 +7,17 @@ import { useCallback, useEffect, useState } from 'react';
 import { MessageButton } from '@/components/inbox/message-button';
 import { Button } from '@/components/ui/button';
 import { Banner, Skeleton } from '@/components/ui/feedback';
-import { RadioCard } from '@/components/ui/field';
+import { Checkbox, RadioCard } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { loginHref } from '@/lib/auth/next-path';
-import { countdown, formatDay, formatStayShort } from '@/lib/format';
+import { countdown, formatDay, formatStayShort, formatTHB } from '@/lib/format';
 import { useBooking, usePaymentIntent } from '@/lib/queries/bookings';
-import { cancellationSummary, hoursLeft, listingHref } from './booking-format';
+import { cancellationSummary, formatMoment, hoursLeft, listingHref, monthlyCancellationSummary, payWindowLabel } from './booking-format';
 import { BookingSummary } from './booking-summary';
 import { DemoPaymentInfo, isTestMode } from './demo-payment-info';
 import { PayButton, SimulatedPayForm, StripePayForm } from './payment-forms';
+import { PaymentSchedule } from './payment-schedule';
 import { ProgressSteps, type StepState } from './progress-steps';
 import { useNow } from './use-now';
 
@@ -71,25 +72,43 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
   }
 
   const host = b.host.firstName;
+  const monthly = b.monthly;
   const expired = !paid && !confirming && (b.status === 'expired' || holdOver);
-  const heading = paid ? `You are going to ${b.listing.area}` : b.status === 'requested' ? `Waiting for ${host}` : 'Confirm and pay';
+  const heading = paid
+    ? monthly
+      ? `You’re moving in on ${formatDay(b.checkIn)}`
+      : `You are going to ${b.listing.area}`
+    : b.status === 'requested'
+      ? `Waiting for ${host}`
+      : 'Confirm and pay';
+  const payStep = monthly ? 'Pay within 24 hours' : 'Pay within 15 min';
   const steps: { label: string; state: StepState }[] =
     b.status === 'requested'
       ? [
           { label: 'Request sent', state: 'done' },
           { label: `${host} accepts`, state: 'current' },
-          { label: 'Pay within 15 min', state: 'later' },
+          { label: payStep, state: 'later' },
         ]
-      : [
-          { label: 'Dates chosen', state: 'done' },
-          { label: 'Pay within 15 min', state: paid ? 'done' : 'current' },
-          { label: 'Booking confirmed', state: paid ? 'current' : 'later' },
-        ];
+      : monthly
+        ? [
+            { label: `${host} accepted`, state: 'done' },
+            { label: payStep, state: paid ? 'done' : 'current' },
+            { label: 'Stay confirmed', state: paid ? 'current' : 'later' },
+          ]
+        : [
+            { label: 'Dates chosen', state: 'done' },
+            { label: payStep, state: paid ? 'done' : 'current' },
+            { label: 'Booking confirmed', state: paid ? 'current' : 'later' },
+          ];
   const today = todayInBangkok();
   const policy = (
     <div className="flex flex-col gap-1.5">
       <h2 className="m-0 text-base font-semibold">Cancellation policy</h2>
-      <p className="m-0 text-ink-2">{cancellationSummary(b.cancellationPolicy, b.freeCancellationUntil, b.checkIn, today)}</p>
+      <p className="m-0 text-ink-2">
+        {b.freeCancellationUntil && monthly
+          ? monthlyCancellationSummary(b.freeCancellationUntil, b.checkIn, today)
+          : cancellationSummary(b.cancellationPolicy, b.freeCancellationUntil, b.checkIn, today)}
+      </p>
     </div>
   );
 
@@ -105,7 +124,9 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
       <div className="mb-7">
         {paid ? (
           <Banner tone="success" title="Payment received. Your stay is confirmed.">
-            The address and {host}’s contact details are now unlocked.
+            {monthly
+              ? `${formatTHB(b.pricing.total)} paid: the first month${monthly.deposit ? ` and ${host}’s ${monthly.depositMonths}-month deposit, which we hold for you` : ''}. The address and keys are on your stay page from now on.`
+              : `The address and ${host}’s contact details are now unlocked.`}
           </Banner>
         ) : confirming ? (
           <div role="status" className="flex items-center gap-3.5 rounded-card border border-brand-line bg-brand-soft px-5 py-4 text-brand-ink">
@@ -130,6 +151,10 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
           >
             The dates are back on sale and you haven’t been charged.
           </Banner>
+        ) : b.status === 'payment_hold' && b.holdExpiresAt && monthly ? (
+          <Banner tone="warn" title={`${host} accepted your request.`}>
+            Pay by {formatMoment(b.holdExpiresAt)} to keep the room. Until then nobody else can book it.
+          </Banner>
         ) : b.status === 'payment_hold' && b.holdExpiresAt ? (
           <Banner tone="warn" title={`${formatStayShort(b.checkIn, b.checkOut)} is held for you.`}>
             Pay within{' '}
@@ -143,7 +168,7 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
             {b.requestExpiresAt && hoursLeft(b.requestExpiresAt, now)
               ? `${host} has ${hoursLeft(b.requestExpiresAt, now)} to respond.`
               : `${host} will respond soon.`}{' '}
-            If they accept, we’ll email you a link and hold the dates for 15 minutes while you pay. You haven’t been charged.
+            If they accept, we’ll email you a link and hold the dates for {payWindowLabel(b)} while you pay. You haven’t been charged.
           </Banner>
         ) : b.status === 'rejected' ? (
           <Banner tone="info" title={`${host} can’t host these dates.`}>
@@ -201,7 +226,27 @@ function PaySection({
   onHoldExpired: () => void;
 }) {
   const [method, setMethod] = useState<CheckoutPaymentMethod>('card');
+  const [agreed, setAgreed] = useState(false);
   const intent = usePaymentIntent(booking.id, method, !expired);
+  const monthly = booking.monthly;
+  const host = booking.host.firstName;
+  // Monthly stays need the terms ticked before paying (design E2).
+  const terms = monthly ? (
+    <>
+      {policy}
+      <label className="flex cursor-pointer items-start gap-3 text-ink-2">
+        <Checkbox className="mt-0.5" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+        <span>
+          I agree to the monthly stay terms: rent and unit rates locked for the stay, bills due on the day each month starts, 30 days’
+          notice to leave early, and the deposit back within 7 days of moving out, less the last utilities and any damage {host}{' '}
+          shows with photos.
+        </span>
+      </label>
+    </>
+  ) : (
+    policy
+  );
+  const blocked = !!monthly && !agreed;
   const code = intent.error instanceof ApiError ? intent.error.code : null;
 
   useEffect(() => {
@@ -211,6 +256,7 @@ function PaySection({
 
   return (
     <>
+      {monthly && <PaymentSchedule booking={{ ...booking, monthly }} />}
       <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
         <legend className="mb-3 p-0 text-xl font-semibold">Pay with</legend>
         {METHODS.map((m) => (
@@ -257,13 +303,14 @@ function PaySection({
         <StripePayForm
           booking={booking}
           method={method}
-          policy={policy}
+          policy={terms}
+          disabled={blocked}
           clientSecret={intent.data.clientSecret}
           publishableKey={intent.data.publishableKey}
           onSubmitted={onSubmitted}
         />
       ) : (
-        <SimulatedPayForm booking={booking} method={method} policy={policy} onPaid={() => undefined} />
+        <SimulatedPayForm booking={booking} method={method} policy={terms} disabled={blocked} onPaid={() => undefined} />
       )}
     </>
   );
@@ -288,17 +335,17 @@ function Unlocked({ booking: b }: { booking: BookingDto }) {
           </dd>
         </div>
         <div>
-          <dt className="font-semibold">Check-in</dt>
+          <dt className="font-semibold">{b.monthly ? 'Move in' : 'Check-in'}</dt>
           <dd className="m-0 mt-0.5 text-ink-2">
             {formatDay(b.checkIn)}
-            {u ? ` from ${u.checkInFrom}` : ''} · check-out {formatDay(b.checkOut)}
+            {u ? ` from ${u.checkInFrom}` : ''} · {b.monthly ? 'move out' : 'check-out'} {formatDay(b.checkOut)}
             {u ? ` by ${u.checkOutBy}` : ''}
           </dd>
         </div>
       </dl>
       <div className="flex flex-wrap gap-2.5">
         <Button asChild size="lg">
-          <Link href={`/trips/${b.id}`}>View your trip</Link>
+          <Link href={`/trips/${b.id}`}>{b.monthly ? 'Go to your stay' : 'View your trip'}</Link>
         </Button>
         <MessageButton target={{ bookingId: b.id }} name={host} size="lg" variant="outline-dark" />
       </div>

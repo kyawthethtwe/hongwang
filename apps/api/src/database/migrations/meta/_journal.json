@@ -127,6 +127,13 @@
       "when": 1797104434031,
       "tag": "0017_disputes",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797109399872,
+      "tag": "0018_monthly_stays",
+      "breakpoints": true
     }
   ]
 }

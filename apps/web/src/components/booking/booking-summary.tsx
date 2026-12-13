@@ -2,7 +2,7 @@ import { ROOM_TYPE_LABELS, type BookingDto } from '@hongwang/shared';
 import { Star } from 'lucide-react';
 import { ListingImage, tintFor } from '@/components/listings/listing-image';
 import { formatStay, pluralize } from '@/lib/format';
-import { PriceLines } from './price-lines';
+import { BookingPriceLines } from './price-lines';
 
 /** "Booking summary" aside on checkout (design A3). */
 export function BookingSummary({ booking }: { booking: BookingDto }) {
@@ -29,8 +29,11 @@ export function BookingSummary({ booking }: { booking: BookingDto }) {
         </div>
         <dl className="m-0 flex flex-col gap-2.5 border-t border-line pt-4">
           <div className="flex justify-between gap-3">
-            <dt className="text-ink-2">Dates</dt>
-            <dd className="m-0 text-right">{formatStay(booking.checkIn, booking.checkOut)}</dd>
+            <dt className="text-ink-2">{booking.monthly ? 'Stay' : 'Dates'}</dt>
+            <dd className="m-0 text-right">
+              {formatStay(booking.checkIn, booking.checkOut)}
+              {booking.monthly ? ` · ${pluralize(booking.monthly.months, 'month')}` : ''}
+            </dd>
           </div>
           <div className="flex justify-between gap-3">
             <dt className="text-ink-2">Guests</dt>
@@ -38,9 +41,20 @@ export function BookingSummary({ booking }: { booking: BookingDto }) {
           </div>
         </dl>
         <div className="border-t border-line pt-4">
-          <PriceLines pricing={booking.pricing} totalLabel="Total (THB)" />
+          <BookingPriceLines
+            booking={booking}
+            totalLabel="Total (THB)"
+            monthlyTotalLabel={booking.status === 'requested' ? 'Due when accepted' : 'Due today'}
+          />
         </div>
-        <p className="m-0 text-[13px] text-muted">Price locked when you reserved · Booking ref {booking.ref}</p>
+        {booking.monthly && booking.monthly.deposit > 0 && (
+          <p className="m-0 rounded-field bg-canvas px-3.5 py-2.5 text-sm text-ink-2">
+            Hongwang holds your deposit, not the host, and pays it back when you move out.
+          </p>
+        )}
+        <p className="m-0 text-[13px] text-muted">
+          {booking.monthly ? 'Rent and rates locked for your stay' : 'Price locked when you reserved'} · Booking ref {booking.ref}
+        </p>
       </div>
     </aside>
   );

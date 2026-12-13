@@ -9,6 +9,7 @@ import {
   PROPERTY_TYPES,
   REVIEW_ROLES,
   ROOM_TYPES,
+  STAY_TYPES,
   USER_ROLES,
 } from '@hongwang/shared';
 import { pgEnum } from 'drizzle-orm/pg-core';
@@ -27,3 +28,4 @@ export const paymentMethodEnum = pgEnum('payment_method', PAYMENT_METHODS);
 /** 'skipped': the user's preferences turned the email off (email_log.error says why). */
 export const emailStatusEnum = pgEnum('email_status', ['queued', 'sent', 'failed', 'skipped']);
 export const reviewRoleEnum = pgEnum('review_role', REVIEW_ROLES);
+export const stayTypeEnum = pgEnum('stay_type', STAY_TYPES);

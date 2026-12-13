@@ -16,6 +16,7 @@ import { AvailabilitySection } from './availability-section';
 import { BasicsSection } from './basics-section';
 import { FinishSection } from './finish-section';
 import { LocationSection } from './location-section';
+import { MonthlySection } from './monthly-section';
 import { PhotosSection } from './photos-section';
 import { PoliciesSection } from './policies-section';
 import { PricingSection } from './pricing-section';
@@ -38,6 +39,7 @@ const SECTIONS: Record<Exclude<EditorStep, 'finish'>, (p: SectionProps) => React
   photos: PhotosSection,
   amenities: AmenitiesSection,
   pricing: PricingSection,
+  monthly: MonthlySection,
   availability: AvailabilitySection,
   policies: PoliciesSection,
 };
@@ -134,6 +136,8 @@ export function EditorView({ id }: { id: string }) {
                 {STEPS.map((s) => {
                   const current = s === step;
                   const done = s !== 'finish' && listing.completeness[s];
+                  // Monthly stays are optional, so the nav says whether they're on (design E4).
+                  const status = s === 'monthly' && done ? (listing.monthlyEnabled ? 'On' : 'Off') : done ? '✓ Done' : 'To do';
                   return (
                     <li key={s}>
                       <button
@@ -147,8 +151,13 @@ export function EditorView({ id }: { id: string }) {
                       >
                         {STEP_META[s].title}
                         {s !== 'finish' && (
-                          <span className={cn('text-[13px] font-semibold', done ? 'text-brand-hover' : 'text-warn-ink')}>
-                            {done ? '✓ Done' : 'To do'}
+                          <span
+                            className={cn(
+                              'text-[13px] font-semibold',
+                              status === 'Off' ? 'text-muted' : done ? 'text-brand-hover' : 'text-warn-ink',
+                            )}
+                          >
+                            {status}
                           </span>
                         )}
                       </button>

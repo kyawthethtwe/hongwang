@@ -1,4 +1,4 @@
-import type { NightPrice } from '@hongwang/shared';
+import type { MonthlyDepositMonths, NightPrice } from '@hongwang/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import {
@@ -7,6 +7,7 @@ import {
   cancellationPolicyEnum,
   paymentMethodEnum,
   paymentStatusEnum,
+  stayTypeEnum,
 } from './enums';
 import { listings } from './listings';
 import { createdAt, daterange, tstz, updatedAt } from './types';
@@ -21,6 +22,7 @@ import { users } from './users';
  * (see migrations/0002_booking_constraints.sql). `stay` is generated from check_in/check_out as
  * the half-open range [check_in, check_out). Prices are snapshotted at reservation time (satang).
  * host_id is denormalised from the listing so CASL can check ownership without a join.
+ * Monthly stays lock their terms here; the price columns hold the first payment (rent + deposit).
  */
 export const bookings = pgTable(
   'bookings',
@@ -37,6 +39,7 @@ export const bookings = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
     status: bookingStatusEnum('status').notNull(),
+    stayType: stayTypeEnum('stay_type').notNull().default('nightly'),
     checkIn: date('check_in', { mode: 'string' }).notNull(),
     checkOut: date('check_out', { mode: 'string' }).notNull(),
     stay: daterange('stay').generatedAlwaysAs(sql`daterange(check_in, check_out, '[)')`),
@@ -53,6 +56,13 @@ export const bookings = pgTable(
     hostFee: integer('host_fee').notNull(),
     hostPayout: integer('host_payout').notNull(),
     currency: varchar('currency', { length: 3 }).notNull().default('THB'),
+    // monthly stays: locked terms (null for nightly stays, deposit 0)
+    months: integer('months'),
+    monthlyRent: integer('monthly_rent'),
+    deposit: integer('deposit').notNull().default(0),
+    depositMonths: integer('deposit_months').$type<MonthlyDepositMonths>(),
+    electricityRate: integer('electricity_rate'),
+    waterRate: integer('water_rate'),
     cancellationPolicy: cancellationPolicyEnum('cancellation_policy').notNull(),
     instant: boolean('instant').notNull(),
     message: text('message'),
@@ -89,6 +99,11 @@ export const bookings = pgTable(
     check('bookings_not_own_listing', sql`${t.guestId} <> ${t.hostId}`),
     check('bookings_dates_valid', sql`${t.checkOut} > ${t.checkIn}`),
     check('bookings_guests_positive', sql`${t.guests} >= 1`),
+    check(
+      'bookings_monthly_terms',
+      sql`${t.stayType} = 'nightly' or (${t.months} >= 1 and ${t.monthlyRent} > 0 and ${t.depositMonths} is not null
+        and ${t.electricityRate} is not null and ${t.waterRate} is not null)`,
+    ),
   ],
 );
 

@@ -15,6 +15,7 @@ import { PageSkeleton, QueryError } from './query-state';
 import { RequestActions } from './request-actions';
 import { BookingStatusBadge } from './status-badge';
 import { leftUntil, useNow } from './use-now';
+import { stayLength } from '@/components/booking/booking-format';
 
 const card = 'rounded-panel border border-line bg-surface p-5';
 
@@ -148,8 +149,11 @@ function Manage({ b }: { b: BookingDto }) {
 function Payout({ b }: { b: BookingDto }) {
   const p = b.pricing;
   const prices = new Set(p.nightly.map((n) => n.price));
-  const nightsLabel =
-    prices.size === 1 ? `${formatTHB(p.nightly[0]!.price)} × ${pluralize(b.nights, 'night')}` : pluralize(b.nights, 'night');
+  const nightsLabel = b.monthly
+    ? 'First month’s rent'
+    : prices.size === 1
+      ? `${formatTHB(p.nightly[0]!.price)} × ${pluralize(b.nights, 'night')}`
+      : pluralize(b.nights, 'night');
   const payout = b.payout;
   const live = payout && payout.status !== 'cancelled';
   const refunded = live ? p.hostPayout - payout.amount : 0;
@@ -173,12 +177,14 @@ function Payout({ b }: { b: BookingDto }) {
               <dd className="m-0 font-tabular">{formatTHB(-p.weeklyDiscount)}</dd>
             </div>
           )}
+          {!b.monthly && (
+            <div className={row}>
+              <dt className="text-ink-2">Cleaning fee</dt>
+              <dd className="m-0 font-tabular">{formatTHB(p.cleaningFee)}</dd>
+            </div>
+          )}
           <div className={row}>
-            <dt className="text-ink-2">Cleaning fee</dt>
-            <dd className="m-0 font-tabular">{formatTHB(p.cleaningFee)}</dd>
-          </div>
-          <div className={row}>
-            <dt className="text-ink-2">Host fee (5% of nights)</dt>
+            <dt className="text-ink-2">{b.monthly ? 'Host fee (5% of rent)' : 'Host fee (5% of nights)'}</dt>
             <dd className="m-0 font-tabular">{formatTHB(-p.hostFee)}</dd>
           </div>
           {refunded > 0 && (
@@ -251,7 +257,7 @@ export function ReservationView({ id }: { id: string }) {
         <>
           <div className="mt-2 mb-1 flex flex-wrap items-center gap-3">
             <PageTitle>
-              {b.guest.displayName} · {pluralize(b.nights, 'night')}
+              {b.guest.displayName} · {stayLength(b)}
             </PageTitle>
             <BookingStatusBadge booking={b} className="px-3 text-[13px]" />
           </div>

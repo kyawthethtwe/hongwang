@@ -12,6 +12,7 @@ export function SearchResults({
   listings,
   total,
   nights,
+  monthly,
   status,
   dimmed,
   highlightedId,
@@ -26,6 +27,7 @@ export function SearchResults({
   listings: ListingSummaryDto[];
   total: number;
   nights: number | null;
+  monthly: boolean;
   status: 'pending' | 'error' | 'success';
   dimmed: boolean;
   highlightedId: string | null;
@@ -87,6 +89,7 @@ export function SearchResults({
             listing={l}
             href={listingHref(l.id)}
             nights={nights}
+            monthly={monthly}
             active={l.id === highlightedId}
             onHoverChange={(h) => onHover(h ? l.id : null)}
             priority={i < 3}

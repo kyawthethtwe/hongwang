@@ -3,8 +3,12 @@ import { hasFilters, loadSearchParams, serializeSearch, stayOf, toApiSearchQuery
 
 const state = (over: Partial<SearchState> = {}): SearchState => ({
   place: null,
+  stay: null,
   checkIn: null,
   checkOut: null,
+  moveIn: null,
+  months: null,
+  maxDeposit: null,
   guests: null,
   minPrice: null,
   maxPrice: null,
@@ -85,6 +89,25 @@ describe('toApiSearchQuery', () => {
   it('gives the same object for the same state (shared SSR and client cache key)', () => {
     const s = state({ amenities: ['wifi', 'gym'] });
     expect(JSON.stringify(toApiSearchQuery(s))).toBe(JSON.stringify(toApiSearchQuery(state({ amenities: ['gym', 'wifi'] }))));
+  });
+});
+
+describe('monthly search', () => {
+  it('sends move-in, months and deposit, and drops nightly dates', () => {
+    const q = toApiSearchQuery(
+      state({ stay: 'monthly', moveIn: '2027-01-15', months: 3, maxDeposit: 1, checkIn: '2026-12-12', checkOut: '2026-12-15', maxPrice: 15000 }),
+    );
+    expect(q).toEqual({ stay: 'monthly', moveIn: '2027-01-15', months: 3, maxDeposit: 1, maxPrice: 1_500_000 });
+  });
+
+  it('ignores lengths outside 1 to 12 months and monthly keys in nightly mode', () => {
+    expect(toApiSearchQuery(state({ stay: 'monthly', months: 18 }))).toEqual({ stay: 'monthly' });
+    expect(toApiSearchQuery(state({ moveIn: '2027-01-15', months: 3 }))).toEqual({});
+  });
+
+  it('counts the deposit chip as a filter', () => {
+    expect(hasFilters(state({ stay: 'monthly', maxDeposit: 1 }))).toBe(true);
+    expect(hasFilters(state({ stay: 'monthly', months: 3 }))).toBe(false);
   });
 });
 
