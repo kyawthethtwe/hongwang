@@ -1,4 +1,4 @@
-import { rejectBookingInputSchema, type BookingDto, type QuoteDto, type RefundQuote } from '@hongwang/shared';
+import { rejectBookingInputSchema, type BookingDto, type MonthlyQuoteDto, type QuoteDto, type RefundQuote } from '@hongwang/shared';
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser, OptionalAuth, type AuthUser } from '../../common/auth';
 import { badRequest } from '../../common/errors';
@@ -9,9 +9,19 @@ import {
   BookingIdParams,
   CancelBookingBody,
   CreateBookingBody,
+  CreateMonthlyBookingBody,
+  MonthlyQuoteBody,
   MyBookingsQueryDto,
   QuoteBody,
 } from './bookings.dto';
+
+/** Nightly and monthly requests share one budget (the limiter counts by name). */
+const CREATE_LIMIT = {
+  name: 'booking-create',
+  limit: 10,
+  ttlMs: 10 * 60_000,
+  message: 'You’ve started a lot of bookings in the last few minutes. Please wait a few minutes and try again.',
+};
 
 /** Owner: Bookings & Payments module. Routes: packages/shared/src/schemas/bookings.ts. */
 @Controller('bookings')
@@ -25,13 +35,15 @@ export class BookingsController {
     return this.bookings.quote(user, body);
   }
 
+  @OptionalAuth()
+  @Post('monthly/quote')
+  @HttpCode(200)
+  monthlyQuote(@CurrentUser() user: AuthUser | undefined, @Body() body: MonthlyQuoteBody): Promise<MonthlyQuoteDto> {
+    return this.bookings.monthlyQuote(user, body);
+  }
+
   /** Per account, since condos and offices share IPs. Retries count too. */
-  @UserRateLimit({
-    name: 'booking-create',
-    limit: 10,
-    ttlMs: 10 * 60_000,
-    message: 'You’ve started a lot of bookings in the last few minutes. Please wait a few minutes and try again.',
-  })
+  @UserRateLimit(CREATE_LIMIT)
   @Post()
   create(
     @CurrentUser() user: AuthUser,
@@ -39,6 +51,16 @@ export class BookingsController {
     @IdempotencyKey() idempotencyKey: string | null,
   ): Promise<BookingDto> {
     return this.bookings.create(user, body, new Date(), idempotencyKey);
+  }
+
+  @UserRateLimit(CREATE_LIMIT)
+  @Post('monthly')
+  createMonthly(
+    @CurrentUser() user: AuthUser,
+    @Body() body: CreateMonthlyBookingBody,
+    @IdempotencyKey() idempotencyKey: string | null,
+  ): Promise<BookingDto> {
+    return this.bookings.createMonthly(user, body, new Date(), idempotencyKey);
   }
 
   @Get('mine')

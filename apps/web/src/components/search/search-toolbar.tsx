@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label, Select } from '@/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Chip } from '@/components/ui/surfaces';
-import type { SearchState } from './search-params';
+import { isMonthly, type SearchState } from './search-params';
 
 export const SORT_LABELS: Record<SearchSort, string> = {
   recommended: 'Recommended',
@@ -15,11 +15,13 @@ export const SORT_LABELS: Record<SearchSort, string> = {
   top_rated: 'Top rated',
 };
 
-type Patch = Partial<Pick<SearchState, 'minPrice' | 'maxPrice' | 'roomTypes' | 'amenities' | 'instantBook' | 'nearTransit' | 'petsAllowed' | 'sort'>>;
+type Patch = Partial<
+  Pick<SearchState, 'minPrice' | 'maxPrice' | 'roomTypes' | 'amenities' | 'instantBook' | 'nearTransit' | 'petsAllowed' | 'maxDeposit' | 'sort'>
+>;
 
 const baht = (n: number) => `฿${n.toLocaleString('en-US')}`;
 
-/** Heading, count line, sort and filter chips (design A1). */
+/** Heading, count line, sort and filter chips (design A1; E1 in monthly mode). */
 export function SearchToolbar({
   heading,
   summary,
@@ -49,6 +51,7 @@ export function SearchToolbar({
     pressed: !!state[k],
     onClick: () => onChange({ [k]: state[k] ? null : true }),
   });
+  const monthly = isMonthly(state);
 
   return (
     <section aria-label="Filters" className="flex flex-col gap-3.5 px-4 pt-6 pb-2 sm:px-10">
@@ -78,23 +81,50 @@ export function SearchToolbar({
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <PriceChip min={state.minPrice} max={state.maxPrice} onApply={(minPrice, maxPrice) => onChange({ minPrice, maxPrice })} />
-        <Chip {...roomType('private_room')}>Private room</Chip>
-        <Chip {...roomType('entire_place')}>Entire place</Chip>
-        <Chip {...flag('nearTransit')}>Near BTS/MRT</Chip>
-        <Chip {...amenity('air_conditioning')}>Air-con</Chip>
-        <Chip {...flag('instantBook')}>Instant book</Chip>
-        <Chip {...flag('petsAllowed')}>Pets allowed</Chip>
+        <PriceChip
+          per={monthly ? 'month' : 'night'}
+          min={state.minPrice}
+          max={state.maxPrice}
+          onApply={(minPrice, maxPrice) => onChange({ minPrice, maxPrice })}
+        />
+        {monthly ? (
+          <>
+            <Chip pressed={state.maxDeposit !== null} onClick={() => onChange({ maxDeposit: state.maxDeposit !== null ? null : 1 })}>
+              Deposit 1 month or less
+            </Chip>
+            <Chip {...roomType('entire_place')}>Entire place</Chip>
+            <Chip {...flag('nearTransit')}>Near BTS/MRT</Chip>
+            <Chip {...amenity('washer')}>Washing machine</Chip>
+            <Chip {...flag('petsAllowed')}>Pets allowed</Chip>
+          </>
+        ) : (
+          <>
+            <Chip {...roomType('private_room')}>Private room</Chip>
+            <Chip {...roomType('entire_place')}>Entire place</Chip>
+            <Chip {...flag('nearTransit')}>Near BTS/MRT</Chip>
+            <Chip {...amenity('air_conditioning')}>Air-con</Chip>
+            <Chip {...flag('instantBook')}>Instant book</Chip>
+            <Chip {...flag('petsAllowed')}>Pets allowed</Chip>
+          </>
+        )}
       </div>
+      {monthly && (
+        <p className="m-0 max-w-[880px] rounded-card bg-canvas px-4 py-3 text-sm text-ink-2">
+          Monthly prices are rent only. Electricity and water are billed each month at the host’s rate per unit, read from the
+          meters. Each host sets their deposit, up to 2 months’ rent, and you get it back within 7 days of moving out.
+        </p>
+      )}
     </section>
   );
 }
 
 function PriceChip({
+  per,
   min,
   max,
   onApply,
 }: {
+  per: 'night' | 'month';
   min: number | null;
   max: number | null;
   onApply: (min: number | null, max: number | null) => void;
@@ -127,7 +157,7 @@ function PriceChip({
           {label}
         </Chip>
       </PopoverTrigger>
-      <PopoverContent aria-label="Price per night" className="w-80">
+      <PopoverContent aria-label={`Price per ${per}`} className="w-80">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -137,7 +167,7 @@ function PriceChip({
           }}
           className="flex flex-col gap-3"
         >
-          <p className="m-0 font-semibold">Price per night</p>
+          <p className="m-0 font-semibold">Price per {per}</p>
           <div className="flex gap-3">
             <div className="flex flex-1 flex-col gap-1.5">
               <Label htmlFor={minId}>Minimum (฿)</Label>
@@ -160,7 +190,9 @@ function PriceChip({
               The maximum must be above the minimum.
             </p>
           )}
-          <p className="m-0 text-[13px] text-muted">Before cleaning and service fees.</p>
+          <p className="m-0 text-[13px] text-muted">
+            {per === 'month' ? 'Rent only, before electricity and water.' : 'Before cleaning and service fees.'}
+          </p>
           <div className="flex justify-between gap-2">
             <Button
               variant="ghost"

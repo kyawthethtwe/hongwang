@@ -5,6 +5,7 @@ export * from './dates';
 // libphonenumber-js metadata that only a few pages need.
 export * from './booking-state';
 export * from './pricing';
+export * from './monthly';
 export * from './cancellation';
 export * from './queues';
 export * from './schemas/common';

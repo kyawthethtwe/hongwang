@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ListingImage, tintFor } from '@/components/listings/listing-image';
 import { Button } from '@/components/ui/button';
 import { countdown, formatShortDay, formatStay, formatTHB } from '@/lib/format';
-import { hoursLeft, listingHref, paidWith } from './booking-format';
+import { hoursLeft, listingHref, paidWith, stayLength } from './booking-format';
 import { reviewCta } from '@/components/reviews/review-format';
 import { GuestStatusBadge } from './booking-status';
 
@@ -54,7 +54,7 @@ export function tripCardContent(b: BookingDto, now: number, today = todayInBangk
       return { note, primary: { label: 'View trip', href: trip, solid: true } };
     }
     case 'completed': {
-      const stayed = `Stayed ${b.nights} night${b.nights === 1 ? '' : 's'} with ${host}.`;
+      const stayed = `Stayed ${stayLength(b)} with ${host}.`;
       const review = reviewCta(b);
       if (b.review?.open && review?.action) {
         const write = b.review.mine !== 'submitted';

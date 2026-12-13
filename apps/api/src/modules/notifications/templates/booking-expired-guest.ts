@@ -1,5 +1,5 @@
 import { button, p, renderLayout, type EmailRenderer } from './layout';
-import { bookingSummary, FOOTERS, HOLD_MINUTES, REQUEST_HOURS, shortRange } from './parts';
+import { bookingSummary, FOOTERS, payWindow, REQUEST_HOURS, shortRange } from './parts';
 
 /** To the guest when a request goes unanswered (reason 'request') or the payment hold runs out ('hold'). */
 export const render: EmailRenderer<'booking-expired-guest'> = (d) => {
@@ -10,7 +10,7 @@ export const render: EmailRenderer<'booking-expired-guest'> = (d) => {
       preheader: 'The dates are back on sale and you haven’t been charged.',
       heading: 'Your hold has expired',
       blocks: [
-        p(`Hi ${d.firstName}, the ${HOLD_MINUTES} minutes to pay for ${d.listingTitle} ran out. The dates are back on sale and you haven’t been charged.`),
+        p(`Hi ${d.firstName}, the ${payWindow(d)} to pay for ${d.listingTitle} ran out. The dates are back on sale and you haven’t been charged.`),
         bookingSummary(d),
         p('If they’re still free, you can book them again.'),
         button('Check the dates again', d.listingUrl),

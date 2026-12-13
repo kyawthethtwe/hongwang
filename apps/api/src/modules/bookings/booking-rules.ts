@@ -1,8 +1,13 @@
 import {
   addDays,
+  addMonths,
   freeCancellationUntil,
   guestRefund,
   hostCancellationRefund,
+  MONTHLY_REFUND_LINES,
+  monthlyFreeCancellationUntil,
+  monthlyGuestRefund,
+  monthlyHostRefund,
   nightsBetween,
   type BookingActor,
   type BookingStatus,
@@ -12,6 +17,7 @@ import {
   type QuoteReason,
   type RefundQuote,
   type Satang,
+  type StayType,
 } from '@hongwang/shared';
 
 /**
@@ -25,22 +31,14 @@ export interface StayRules {
   maxGuests: number;
   advanceNoticeDays: number;
   bookingWindowMonths: number;
+  minMonths?: number;
+  maxMonths?: number;
 }
 
 export interface StayRequest {
   checkIn: IsoDate;
   checkOut: IsoDate;
   guests: number;
-}
-
-/** 'YYYY-MM-DD' + n calendar months, clamped to the last day of the target month. */
-export function addMonths(d: IsoDate, months: number): IsoDate {
-  const [y, m, day] = d.split('-').map(Number) as [number, number, number];
-  const total = y * 12 + (m - 1) + months;
-  const ty = Math.floor(total / 12);
-  const tm = total % 12;
-  const lastDay = new Date(Date.UTC(ty, tm + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(ty, tm, Math.min(day, lastDay))).toISOString().slice(0, 10);
 }
 
 /**
@@ -60,6 +58,36 @@ export function stayRuleViolations(rules: StayRules, stay: StayRequest, today: I
   return reasons;
 }
 
+export interface MonthlyRules extends StayRules {
+  monthlyEnabled: boolean;
+  minMonths: number;
+  maxMonths: number;
+}
+
+export interface MonthlyRequest {
+  moveIn: IsoDate;
+  months: number;
+  guests: number;
+}
+
+/**
+ * Rules a monthly stay breaks (design E2). Availability needs the database and is added by the caller.
+ * Notice applies to the move-in day, and the booking window to move-in only, so a year's stay can
+ * start near the end of the window.
+ */
+export function monthlyRuleViolations(rules: MonthlyRules, stay: MonthlyRequest, today: IsoDate): QuoteReason[] {
+  const reasons: QuoteReason[] = [];
+  if (!rules.monthlyEnabled) reasons.push('monthly_off');
+  if (stay.months < rules.minMonths) reasons.push('min_months');
+  if (stay.months > rules.maxMonths) reasons.push('max_months');
+  if (stay.guests > rules.maxGuests) reasons.push('max_guests');
+  if (stay.moveIn < addDays(today, Math.max(0, rules.advanceNoticeDays))) reasons.push('advance_notice');
+  if (stay.moveIn > addMonths(today, rules.bookingWindowMonths)) reasons.push('booking_window');
+  return reasons;
+}
+
+const months = (n: number) => `${n} month${n === 1 ? '' : 's'}`;
+
 export const QUOTE_REASON_MESSAGES: Record<QuoteReason, (r: StayRules) => string> = {
   min_nights: (r) => `This place has a ${r.minNights}-night minimum`,
   max_nights: (r) => `Stays here can be at most ${r.maxNights} nights`,
@@ -71,6 +99,9 @@ export const QUOTE_REASON_MESSAGES: Record<QuoteReason, (r: StayRules) => string
       : 'Check-in can’t be in the past',
   booking_window: (r) => `The host takes bookings up to ${r.bookingWindowMonths} months ahead`,
   own_listing: () => 'You can’t book your own listing',
+  monthly_off: () => 'This place doesn’t take monthly stays',
+  min_months: (r) => `The shortest stay here is ${months(r.minMonths ?? 1)}`,
+  max_months: (r) => `Stays here can be at most ${months(r.maxMonths ?? 12)}`,
 };
 
 export type BookingTab = MyBookingsQuery['tab'];
@@ -96,6 +127,9 @@ export function bookingTab(status: BookingStatus, checkOut: IsoDate, today: IsoD
 
 export interface CancellableBooking {
   status: BookingStatus;
+  stayType?: StayType;
+  monthlyRent?: Satang | null;
+  deposit?: Satang;
   cancellationPolicy: CancellationPolicy;
   checkIn: IsoDate;
   nightsTotal: Satang;
@@ -107,6 +141,18 @@ export interface CancellableBooking {
 
 /** Nothing has been charged yet (requested / payment_hold): nothing to refund, no fee. */
 function nothingCharged(b: CancellableBooking): RefundQuote {
+  if (b.stayType === 'monthly') {
+    return {
+      kind: 'full',
+      refundTotal: 0,
+      lines: [
+        { label: MONTHLY_REFUND_LINES.firstMonth, paid: 0, refund: 0 },
+        { label: MONTHLY_REFUND_LINES.deposit, paid: 0, refund: 0 },
+      ],
+      freeCancellationUntil: monthlyFreeCancellationUntil(b.checkIn),
+      hostPenalty: 0,
+    };
+  }
   return {
     kind: 'full',
     refundTotal: 0,
@@ -120,6 +166,10 @@ function nothingCharged(b: CancellableBooking): RefundQuote {
   };
 }
 
+/** A monthly stay that has started can't be cancelled: leaving early (30 days' notice) applies. */
+export const monthlyStayStarted = (b: Pick<CancellableBooking, 'stayType' | 'status' | 'checkIn'>, today: IsoDate) =>
+  b.stayType === 'monthly' && b.status === 'confirmed' && today >= b.checkIn;
+
 /**
  * The refund a cancellation by `actor` gets:
  * - before payment (requested, payment_hold): nothing was charged, so nothing to refund;
@@ -129,6 +179,12 @@ function nothingCharged(b: CancellableBooking): RefundQuote {
  */
 export function refundFor(b: CancellableBooking, actor: BookingActor, today: IsoDate): RefundQuote {
   if (b.status !== 'confirmed') return nothingCharged(b);
+  if (b.stayType === 'monthly') {
+    const paid = { rent: b.monthlyRent ?? b.nightsTotal, deposit: b.deposit ?? 0, hostPayout: b.hostPayout };
+    if (actor === 'guest') return monthlyGuestRefund(b.checkIn, today, paid);
+    const refund = monthlyHostRefund(b.checkIn, paid);
+    return actor === 'host' ? refund : { ...refund, hostPenalty: 0 };
+  }
   switch (actor) {
     case 'guest':
       return guestRefund(b.cancellationPolicy, b.checkIn, today, b);

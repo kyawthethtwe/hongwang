@@ -5,6 +5,9 @@ import {
   type BookingDto,
   type CancelBookingInput,
   type CreateBookingInput,
+  type CreateMonthlyBookingInput,
+  type MonthlyQuoteDto,
+  type MonthlyQuoteInput,
   type MyBookingsQuery,
   type PaymentIntentDto,
   type CheckoutPaymentMethod,
@@ -28,6 +31,7 @@ export const bookingKeys = {
   cancellationQuote: (id: string) => ['bookings', 'detail', id, 'cancellation-quote'] as const,
   paymentIntent: (id: string, method: CheckoutPaymentMethod) => ['bookings', 'detail', id, 'payment-intent', method] as const,
   quote: (q: QuoteInput) => ['bookings', 'quote', q.listingId, q.checkIn, q.checkOut, q.guests] as const,
+  monthlyQuote: (q: MonthlyQuoteInput) => ['bookings', 'quote', q.listingId, 'monthly', q.moveIn, q.months, q.guests] as const,
 };
 
 /** After any booking change: refresh trips, the booking, and listing availability (nights freed or taken). */
@@ -76,6 +80,28 @@ export function useCreateBooking() {
   return useMutation({
     mutationFn: ({ input, idempotencyKey }: { input: CreateBookingInput; idempotencyKey: string }) =>
       apiFetch<BookingDto>('/bookings', { method: 'POST', body: input, headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey } }),
+    retry: (failures, err) => failures < 2 && isRetryableCreateError(err),
+    onSuccess: (dto) => afterBookingChange(qc, dto),
+  });
+}
+
+/** Availability and price for a monthly stay (POST /bookings/monthly/quote). Null until a move-in day is set. */
+export function useMonthlyQuote(input: MonthlyQuoteInput | null) {
+  return useQuery({
+    queryKey: input ? bookingKeys.monthlyQuote(input) : ['bookings', 'quote', 'monthly', 'none'],
+    queryFn: ({ signal }) => apiFetch<MonthlyQuoteDto>('/bookings/monthly/quote', { method: 'POST', body: input, signal }),
+    enabled: !!input,
+    placeholderData: keepPreviousData,
+    staleTime: 15_000,
+  });
+}
+
+/** POST /bookings/monthly (always a request). Same Idempotency-Key retry rules as useCreateBooking. */
+export function useCreateMonthlyBooking() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ input, idempotencyKey }: { input: CreateMonthlyBookingInput; idempotencyKey: string }) =>
+      apiFetch<BookingDto>('/bookings/monthly', { method: 'POST', body: input, headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey } }),
     retry: (failures, err) => failures < 2 && isRetryableCreateError(err),
     onSuccess: (dto) => afterBookingChange(qc, dto),
   });

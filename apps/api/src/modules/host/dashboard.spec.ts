@@ -35,6 +35,8 @@ function booking(
     id: over.id ?? `b${seq}`,
     ref: `BK-${seq}`,
     status,
+    stayType: 'nightly',
+    monthly: null,
     viewerRole: 'host',
     listing: { id: listingId, title: listingId, coverPhotoUrl: null, area: 'Ari', roomType: 'entire_place', rating: null, reviewCount: 0 },
     guest: person(...guest),

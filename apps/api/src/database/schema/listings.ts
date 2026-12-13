@@ -1,4 +1,4 @@
-import type { Amenity, HouseRules } from '@hongwang/shared';
+import type { Amenity, HouseRules, MonthlyDepositMonths } from '@hongwang/shared';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
@@ -63,6 +63,14 @@ export const listings = pgTable(
     basePrice: integer('base_price').notNull().default(0),
     cleaningFee: integer('cleaning_fee').notNull().default(0),
     weeklyDiscountPct: integer('weekly_discount_pct').notNull().default(0),
+    // monthly stays (satang; rates per kWh and per m³). Kept while switched off.
+    monthlyEnabled: boolean('monthly_enabled').notNull().default(false),
+    monthlyPrice: integer('monthly_price').notNull().default(0),
+    monthlyDepositMonths: integer('monthly_deposit_months').$type<MonthlyDepositMonths>().notNull().default(2),
+    minMonths: integer('min_months').notNull().default(1),
+    maxMonths: integer('max_months').notNull().default(12),
+    electricityRate: integer('electricity_rate').notNull().default(700),
+    waterRate: integer('water_rate').notNull().default(2000),
     // availability
     instantBook: boolean('instant_book').notNull().default(false),
     minNights: integer('min_nights').notNull().default(1),
@@ -96,6 +104,11 @@ export const listings = pgTable(
     index('listings_public_location_gist').using('gist', t.publicLocation),
     check('listings_money_nonneg', sql`${t.basePrice} >= 0 and ${t.cleaningFee} >= 0`),
     check('listings_nights_valid', sql`${t.minNights} >= 1 and ${t.maxNights} >= ${t.minNights}`),
+    check(
+      'listings_monthly_valid',
+      sql`${t.monthlyDepositMonths} between 0 and 2 and ${t.minMonths} >= 1 and ${t.maxMonths} between ${t.minMonths} and 12
+        and ${t.electricityRate} >= 0 and ${t.waterRate} >= 0 and (not ${t.monthlyEnabled} or ${t.monthlyPrice} > 0)`,
+    ),
   ],
 );
 

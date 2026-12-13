@@ -1,6 +1,7 @@
 import type { RefundQuote } from './cancellation';
 import type { IsoDate } from './dates';
 import { roundToBaht, type Satang } from './money';
+import { MONTHLY_REFUND_LINES } from './monthly';
 import { HOST_FEE_RATE, type PriceQuote } from './pricing';
 
 /**
@@ -69,12 +70,13 @@ export function payoutReleaseAt(checkIn: IsoDate, checkInFrom: string): Date {
 type Paid = Pick<PriceQuote, 'nightsTotal' | 'cleaningFee' | 'hostPayout'>;
 
 /**
- * What the host still earns after a refund: the nights and cleaning the guest wasn't refunded,
- * less the 5% host fee on the kept nights. No refund leaves the payout as it was.
+ * What the host still earns after a refund: the nights (a monthly stay's first month) and cleaning
+ * the guest wasn't refunded, less the 5% host fee on what's kept. No refund leaves the payout as it was.
+ * A deposit refund never touches the host's share.
  */
 export function hostPayoutAfterRefund(paid: Paid, refund: Pick<RefundQuote, 'lines'>): Satang {
   const refunded = (label: string) => refund.lines.find((l) => l.label === label)?.refund ?? 0;
-  const nightsRefund = refunded('Nights');
+  const nightsRefund = refunded('Nights') + refunded(MONTHLY_REFUND_LINES.firstMonth);
   const cleaningRefund = refunded('Cleaning fee');
   if (nightsRefund === 0 && cleaningRefund === 0) return paid.hostPayout;
   const nights = paid.nightsTotal - nightsRefund;

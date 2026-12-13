@@ -14,10 +14,10 @@ import { ApiError, errorMessage } from '@/lib/api/client';
 import { loginHref } from '@/lib/auth/next-path';
 import { countdown, formatDay, formatStay, formatStayShort, formatTHB, pluralize } from '@/lib/format';
 import { useBooking } from '@/lib/queries/bookings';
-import { formatMoment, hoursBefore, hoursLeft, listingHref, paidWith } from './booking-format';
+import { formatMoment, hoursBefore, hoursLeft, listingHref, paidWith, payWindowLabel, stayLength } from './booking-format';
 import { guestCanCancel, GuestStatusBadge } from './booking-status';
 import { CancelBookingDialog } from './cancel-booking-dialog';
-import { PriceLines, PriceRow } from './price-lines';
+import { BookingPriceLines, PriceRow } from './price-lines';
 import { ReportProblem } from './report-problem';
 import { StayTimeline, stayTimeline } from './stay-timeline';
 import { useNow } from './use-now';
@@ -75,7 +75,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
         <GuestStatusBadge booking={b} now={now} className="px-3 text-[13px]" />
       </div>
       <p className="m-0 mb-6 text-ink-2">
-        {formatStay(b.checkIn, b.checkOut)} · {pluralize(b.nights, 'night')} · {pluralize(b.guests, 'guest')} · Booking ref {b.ref}
+        {formatStay(b.checkIn, b.checkOut)} · {stayLength(b)} · {pluralize(b.guests, 'guest')} · Booking ref {b.ref}
       </p>
 
       <StatusBanner booking={b} now={now} />
@@ -196,7 +196,7 @@ function StatusBanner({ booking: b, now }: { booking: BookingDto; now: number })
         return (
           <Banner tone="info" title="Request sent.">
             {left ? `${host} has ${left} to respond.` : `Waiting for ${host}.`} You haven’t been charged. If {host} accepts, you’ll
-            have 15 minutes to pay.
+            have {payWindowLabel(b)} to pay.
           </Banner>
         );
       }
@@ -314,9 +314,10 @@ function Receipt({ booking: b }: { booking: BookingDto }) {
           <ListingImage src={b.listing.coverPhotoUrl} alt="" sizes="360px" tint={tintFor(b.listing.id)} label="" />
         </div>
         <h2 className="m-0 text-lg font-semibold">Receipt</h2>
-        <PriceLines
-          pricing={b.pricing}
+        <BookingPriceLines
+          booking={b}
           totalLabel={paid ? 'Paid' : 'Total'}
+          monthlyTotalLabel={paid ? 'Paid' : 'Due when accepted'}
           extra={b.refundAmount ? <PriceRow label="Refunded" value={formatTHB(-b.refundAmount)} /> : undefined}
         />
         <p className="m-0 text-sm text-muted">

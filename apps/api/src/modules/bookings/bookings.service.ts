@@ -2,9 +2,13 @@ import {
   eachNight,
   ERROR_CODES,
   freeCancellationUntil,
+  MONTHLY_PAY_TTL_MS,
+  monthlyFreeCancellationUntil,
+  moveOutDate,
   nightsBetween,
   PAYMENT_HOLD_TTL_MS,
   QUOTE_REASONS,
+  quoteMonthlyStay,
   quoteStay,
   REQUEST_TTL_MS,
   todayInBangkok,
@@ -13,7 +17,10 @@ import {
   type BookingStatus,
   type CancelBookingInput,
   type CreateBookingInput,
+  type CreateMonthlyBookingInput,
   type IsoDate,
+  type MonthlyQuoteDto,
+  type MonthlyQuoteInput,
   type MyBookingsQuery,
   type QuoteDto,
   type QuoteInput,
@@ -40,7 +47,16 @@ import {
 import { BookingEmails } from './booking-emails.service';
 import { BookingReadService } from './booking-read.service';
 import { generateBookingRef, REF_UNIQUE_CONSTRAINT } from './booking-ref';
-import { QUOTE_REASON_MESSAGES, refundFor, stayRuleViolations, TAB_STATUSES, type BookingTab } from './booking-rules';
+import { monthlySettingsOf } from '../listings/monthly-terms';
+import {
+  monthlyRuleViolations,
+  monthlyStayStarted,
+  QUOTE_REASON_MESSAGES,
+  refundFor,
+  stayRuleViolations,
+  TAB_STATUSES,
+  type BookingTab,
+} from './booking-rules';
 import { BookingTimeouts } from './booking-timeouts.service';
 import { applyTransition, assertTransition, invalidTransition, type BookingRow } from './booking-transitions';
 
@@ -53,6 +69,15 @@ export const datesUnavailable = (message = 'Those dates aren’t available any m
   new AppException(409, ERROR_CODES.datesUnavailable, message);
 
 type ListingRow = typeof listings.$inferSelect;
+type NewBooking = typeof bookings.$inferInsert;
+/** What an Idempotency-Key replay compares. */
+type StayKey = { listingId: string; checkIn: IsoDate; checkOut: IsoDate; guests: number };
+
+/** How long a guest has to pay once dates are held: 15 minutes, or 24 hours for a monthly stay. */
+export const payWindowMs = (stayType: BookingRow['stayType']) => (stayType === 'monthly' ? MONTHLY_PAY_TTL_MS : PAYMENT_HOLD_TTL_MS);
+
+export const monthlyStartedError = () =>
+  conflict('This stay has started, so it can’t be cancelled. Leaving early needs 30 days’ notice.');
 
 /** Which side of the booking the caller is on. Only called after a CASL check passed. */
 export function actorFor(user: AuthUser, b: Pick<BookingRow, 'guestId' | 'hostId'>): BookingActor {
@@ -118,6 +143,21 @@ export class BookingsService {
     };
   }
 
+  async monthlyQuote(user: AuthUser | undefined, input: MonthlyQuoteInput, now = new Date()): Promise<MonthlyQuoteDto> {
+    const listing = await this.loadListing(input.listingId);
+    if (!listing || listing.status !== 'published') throw notFound('Listing');
+    const reasons = monthlyRuleViolations(listing, input, todayInBangkok(now));
+    const moveOut = moveOutDate(input.moveIn, input.months);
+    if (await this.isUnavailable(this.db, listing.id, input.moveIn, moveOut, now)) reasons.push('unavailable');
+    if (user?.id === listing.hostId) reasons.push('own_listing');
+    return {
+      available: reasons.length === 0,
+      reasons: sortReasons(reasons),
+      quote: quoteMonthlyStay(monthlySettingsOf(listing), input.moveIn, input.months),
+      freeCancellationUntil: monthlyFreeCancellationUntil(input.moveIn),
+    };
+  }
+
   // ---------------------------------------------------------------- create
 
   /**
@@ -125,17 +165,32 @@ export class BookingsService {
    * against the guest's own hold. The key is stored on the booking in the same transaction, so
    * neither a response lost after commit nor a double submit can create a second booking.
    */
-  async create(
+  create(user: AuthUser, input: CreateBookingInput, now = new Date(), idempotencyKey: string | null = null): Promise<BookingDto> {
+    return this.idempotent(user, input, idempotencyKey, (key) => this.createNew(user, input, now, key));
+  }
+
+  /** Request a monthly stay (design E2): always a request, with a message. */
+  createMonthly(
     user: AuthUser,
-    input: CreateBookingInput,
+    input: CreateMonthlyBookingInput,
     now = new Date(),
     idempotencyKey: string | null = null,
   ): Promise<BookingDto> {
-    if (!idempotencyKey) return this.createNew(user, input, now, null);
+    const stay = { listingId: input.listingId, checkIn: input.moveIn, checkOut: moveOutDate(input.moveIn, input.months), guests: input.guests };
+    return this.idempotent(user, stay, idempotencyKey, (key) => this.createNewMonthly(user, input, stay.checkOut, now, key));
+  }
+
+  private async idempotent(
+    user: AuthUser,
+    stay: StayKey,
+    idempotencyKey: string | null,
+    createNew: (key: string | null) => Promise<BookingDto>,
+  ): Promise<BookingDto> {
+    if (!idempotencyKey) return createNew(null);
     const prior = await this.findByIdempotencyKey(user.id, idempotencyKey);
-    if (prior) return this.replay(user, prior, input);
+    if (prior) return this.replay(user, prior, stay);
     try {
-      return await this.createNew(user, input, now, idempotencyKey);
+      return await createNew(idempotencyKey);
     } catch (err) {
       // A concurrent request with the same key got there first (its key row, or its hold on the
       // dates): answer with that booking.
@@ -144,7 +199,7 @@ export class BookingsService {
         (err instanceof AppException && err.code === ERROR_CODES.datesUnavailable);
       if (!lostRace) throw err;
       const winner = await this.findByIdempotencyKey(user.id, idempotencyKey);
-      if (winner) return this.replay(user, winner, input);
+      if (winner) return this.replay(user, winner, stay);
       throw err;
     }
   }
@@ -171,59 +226,120 @@ export class BookingsService {
 
     const price = await this.priceFor(listing, input);
     const status: BookingStatus = instant ? 'payment_hold' : 'requested';
-    const holdExpiresAt = instant ? new Date(now.getTime() + PAYMENT_HOLD_TTL_MS) : null;
-    const requestExpiresAt = instant ? null : new Date(now.getTime() + REQUEST_TTL_MS);
+    return this.insertBooking(user, now, {
+      ref: '',
+      listingId: listing.id,
+      guestId: user.id,
+      hostId: listing.hostId,
+      status,
+      checkIn: input.checkIn,
+      checkOut: input.checkOut,
+      guests: input.guests,
+      nights: price.nights,
+      nightlyPrices: price.nightly,
+      nightsSubtotal: price.nightsSubtotal,
+      weeklyDiscount: price.weeklyDiscount,
+      nightsTotal: price.nightsTotal,
+      cleaningFee: price.cleaningFee,
+      serviceFee: price.serviceFee,
+      total: price.total,
+      hostFee: price.hostFee,
+      hostPayout: price.hostPayout,
+      currency: price.currency,
+      cancellationPolicy: listing.cancellationPolicy,
+      instant,
+      message,
+      idempotencyKey,
+      holdExpiresAt: instant ? new Date(now.getTime() + PAYMENT_HOLD_TTL_MS) : null,
+      requestExpiresAt: instant ? null : new Date(now.getTime() + REQUEST_TTL_MS),
+    });
+  }
 
+  private async createNewMonthly(
+    user: AuthUser,
+    input: CreateMonthlyBookingInput,
+    moveOut: IsoDate,
+    now: Date,
+    idempotencyKey: string | null,
+  ): Promise<BookingDto> {
+    const listing = await this.loadListing(input.listingId);
+    if (!listing) throw notFound('Listing');
+    if (listing.hostId === user.id) {
+      throw new AppException(403, ERROR_CODES.ownListing, 'You can’t book your own listing');
+    }
+    assertCan(this.abilities.for(user), 'book', 'Listing', listing, 'This listing isn’t taking bookings right now');
+    const reasons = sortReasons(monthlyRuleViolations(listing, input, todayInBangkok(now)));
+    if (reasons.length) {
+      throw new AppException(400, ERROR_CODES.validation, QUOTE_REASON_MESSAGES[reasons[0]!](listing), { reasons });
+    }
+    if (await this.isUnavailable(this.db, listing.id, input.moveIn, moveOut, now)) throw datesUnavailable();
+
+    const q = quoteMonthlyStay(monthlySettingsOf(listing), input.moveIn, input.months);
+    return this.insertBooking(user, now, {
+      ref: '',
+      listingId: listing.id,
+      guestId: user.id,
+      hostId: listing.hostId,
+      status: 'requested',
+      stayType: 'monthly',
+      checkIn: input.moveIn,
+      checkOut: moveOut,
+      guests: input.guests,
+      nights: nightsBetween(input.moveIn, moveOut),
+      nightlyPrices: [],
+      nightsSubtotal: q.rent,
+      nightsTotal: q.rent,
+      cleaningFee: 0,
+      serviceFee: 0,
+      total: q.firstPayment,
+      hostFee: q.hostFee,
+      hostPayout: q.hostPayout,
+      currency: q.currency,
+      months: q.months,
+      monthlyRent: q.rent,
+      deposit: q.deposit,
+      depositMonths: q.depositMonths,
+      electricityRate: q.electricityRate,
+      waterRate: q.waterRate,
+      cancellationPolicy: listing.cancellationPolicy,
+      instant: false,
+      message: input.message.trim(),
+      idempotencyKey,
+      requestExpiresAt: new Date(now.getTime() + REQUEST_TTL_MS),
+    });
+  }
+
+  /** Inserts the booking (with a fresh ref) under the listing's date lock, then its deadline jobs and emails. */
+  private async insertBooking(user: AuthUser, now: Date, values: NewBooking): Promise<BookingDto> {
     const created = await this.withRefRetry(() =>
       this.db.transaction(async (tx) => {
-        await lockListingDates(tx, listing.id);
+        await lockListingDates(tx, values.listingId);
         // Free nights held by payment holds that ran out, then re-check the host's blocks.
-        const expired = await expireStaleHolds(tx, listing.id, now);
-        if (await hasBlockedNight(tx, listing.id, input.checkIn, input.checkOut)) throw datesUnavailable();
+        const expired = await expireStaleHolds(tx, values.listingId, now);
+        if (await hasBlockedNight(tx, values.listingId, values.checkIn, values.checkOut)) throw datesUnavailable();
         const [row] = await tx
           .insert(bookings)
-          .values({
-            ref: generateBookingRef(),
-            listingId: listing.id,
-            guestId: user.id,
-            hostId: listing.hostId,
-            status,
-            checkIn: input.checkIn,
-            checkOut: input.checkOut,
-            guests: input.guests,
-            nights: price.nights,
-            nightlyPrices: price.nightly,
-            nightsSubtotal: price.nightsSubtotal,
-            weeklyDiscount: price.weeklyDiscount,
-            nightsTotal: price.nightsTotal,
-            cleaningFee: price.cleaningFee,
-            serviceFee: price.serviceFee,
-            total: price.total,
-            hostFee: price.hostFee,
-            hostPayout: price.hostPayout,
-            currency: price.currency,
-            cancellationPolicy: listing.cancellationPolicy,
-            instant,
-            message,
-            idempotencyKey,
-            holdExpiresAt,
-            requestExpiresAt,
-          })
+          .values({ ...values, ref: generateBookingRef() })
           .returning({ id: bookings.id });
         await tx.insert(bookingEvents).values({
           bookingId: row!.id,
           fromStatus: null,
-          toStatus: status,
+          toStatus: values.status,
           actor: 'guest',
           actorId: user.id,
-          note: instant ? 'Instant book' : 'Request to book',
+          note: values.instant ? 'Instant book' : values.stayType === 'monthly' ? 'Monthly stay request' : 'Request to book',
         });
         return { id: row!.id, expired };
       }),
     );
 
     await this.afterHoldsExpired(created.expired);
-    await this.afterCreate({ id: created.id, status, holdExpiresAt, requestExpiresAt });
+    await this.afterCreate({
+      id: created.id,
+      status: values.status,
+      holdExpiresAt: values.holdExpiresAt ?? null,
+      requestExpiresAt: values.requestExpiresAt ?? null,
+    });
     return this.dto(created.id, user);
   }
 
@@ -238,7 +354,7 @@ export class BookingsService {
   }
 
   /** A retry of a create that already happened: same stay, so return that booking as it is now. */
-  private async replay(user: AuthUser, prior: BookingRow, input: CreateBookingInput): Promise<BookingDto> {
+  private async replay(user: AuthUser, prior: BookingRow, input: StayKey): Promise<BookingDto> {
     const sameStay =
       prior.listingId === input.listingId &&
       prior.checkIn === input.checkIn &&
@@ -284,7 +400,7 @@ export class BookingsService {
       throw invalidTransition(b.status, 'approve', 'The check-in date has already passed');
     }
 
-    const holdExpiresAt = new Date(now.getTime() + PAYMENT_HOLD_TTL_MS);
+    const holdExpiresAt = new Date(now.getTime() + payWindowMs(b.stayType));
     let expired: string[];
     try {
       expired = await this.db.transaction(async (tx) => {
@@ -339,7 +455,9 @@ export class BookingsService {
     assertCan(this.abilities.for(user), 'cancel', 'Booking', b);
     const actor = actorFor(user, b);
     assertTransition(b.status, 'cancel', actor);
-    return refundFor(b, actor, todayInBangkok(now));
+    const today = todayInBangkok(now);
+    if (actor !== 'admin' && monthlyStayStarted(b, today)) throw monthlyStartedError();
+    return refundFor(b, actor, today);
   }
 
   async cancel(user: AuthUser, id: string, input: CancelBookingInput, now = new Date()): Promise<BookingDto> {
@@ -347,6 +465,7 @@ export class BookingsService {
     assertCan(this.abilities.for(user), 'cancel', 'Booking', b);
     const actor = actorFor(user, b);
     assertTransition(b.status, 'cancel', actor);
+    if (actor !== 'admin' && monthlyStayStarted(b, todayInBangkok(now))) throw monthlyStartedError();
     const charged = b.status === 'confirmed';
     // A dispute settles the stay's money, so a cancellation can't refund it again.
     const [disputed] = await this.db.select({ status: disputes.status }).from(disputes).where(eq(disputes.bookingId, b.id)).orderBy(desc(disputes.createdAt)).limit(1);

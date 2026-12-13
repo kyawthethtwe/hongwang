@@ -1,4 +1,4 @@
-import { freeCancellationUntil, type BookingDto } from '@hongwang/shared';
+import { freeCancellationUntil, monthlyFreeCancellationUntil, type BookingDto, type BookingMonthlyDto } from '@hongwang/shared';
 import { Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNotNull, isNull, sql, type BuildQueryResult, type ExtractTablesWithRelations, type SQL } from 'drizzle-orm';
 import type { AuthUser } from '../../common/auth';
@@ -85,6 +85,8 @@ export class BookingReadService {
       id: r.id,
       ref: r.ref,
       status: r.status,
+      stayType: r.stayType,
+      monthly: monthlyOf(r),
       viewerRole,
       listing: {
         id: l.id,
@@ -114,7 +116,8 @@ export class BookingReadService {
         currency: 'THB',
       },
       cancellationPolicy: r.cancellationPolicy,
-      freeCancellationUntil: freeCancellationUntil(r.cancellationPolicy, r.checkIn),
+      freeCancellationUntil:
+        r.stayType === 'monthly' ? monthlyFreeCancellationUntil(r.checkIn) : freeCancellationUntil(r.cancellationPolicy, r.checkIn),
       instant: r.instant,
       message: r.message,
       holdExpiresAt: iso(r.holdExpiresAt),
@@ -146,6 +149,19 @@ export class BookingReadService {
           : null,
     };
   }
+}
+
+/** The locked terms of a monthly booking (the DB check guarantees them when stay_type is monthly). */
+function monthlyOf(r: typeof bookings.$inferSelect): BookingMonthlyDto | null {
+  if (r.stayType !== 'monthly') return null;
+  return {
+    months: r.months ?? 1,
+    rent: r.monthlyRent ?? r.nightsTotal,
+    deposit: r.deposit,
+    depositMonths: r.depositMonths ?? 0,
+    electricityRate: r.electricityRate ?? 0,
+    waterRate: r.waterRate ?? 0,
+  };
 }
 
 type Schema = ExtractTablesWithRelations<typeof schema>;

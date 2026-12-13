@@ -1,4 +1,4 @@
-import type { UpdateListingInput } from '@hongwang/shared';
+import { formatTHB, MIN_MONTHLY_PRICE, type UpdateListingInput } from '@hongwang/shared';
 import { badRequest } from '../../common/errors';
 import type { listings } from '../../database/schema';
 import { nearestPlace } from '../search/places';
@@ -30,6 +30,20 @@ export function buildListingPatch(row: ListingRow, input: UpdateListingInput): L
       const fromPin = nearestPlace(exactLocation)?.name || input.subdistrict?.trim() || row.subdistrict?.trim();
       if (fromPin) patch.area = fromPin;
     }
+  }
+
+  const monthlyOn = patch.monthlyEnabled ?? row.monthlyEnabled;
+  const minMonths = patch.minMonths ?? row.minMonths;
+  const maxMonths = patch.maxMonths ?? row.maxMonths;
+  if (maxMonths < minMonths) {
+    throw badRequest('The longest stay must be at least the shortest', [
+      { path: ['maxMonths'], message: 'Must be at least the shortest stay' },
+    ]);
+  }
+  if (monthlyOn && (patch.monthlyPrice ?? row.monthlyPrice) < MIN_MONTHLY_PRICE) {
+    throw badRequest('Add the monthly rent to offer monthly stays', [
+      { path: ['monthlyPrice'], message: `At least ${formatTHB(MIN_MONTHLY_PRICE)} a month` },
+    ]);
   }
 
   const minNights = patch.minNights ?? row.minNights;

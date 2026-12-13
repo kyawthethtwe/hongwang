@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { formatTHB, pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { ListingImage, tintFor } from './listing-image';
+import { depositLabel, minimumLabel, ratesLabel } from './monthly-format';
 import { SaveHeart } from './save-button';
 
 /** "4 min walk to BTS Ari" */
@@ -32,6 +33,7 @@ export function Rating({ rating, className }: { rating: number | null; className
 /**
  * Result card (design A1 / B5): photo, Instant book badge, heart, title, rating, area · transit, price.
  * `action` replaces the heart (the saved page uses a remove button); `footer` adds a line below.
+ * `monthly` shows the monthly terms instead (design E1).
  */
 export function ListingCard({
   listing,
@@ -42,10 +44,12 @@ export function ListingCard({
   priority,
   action,
   footer,
+  monthly: showMonthly,
 }: {
   listing: ListingSummaryDto;
   href: string;
   nights?: number | null;
+  monthly?: boolean;
   active?: boolean;
   onHoverChange?: (hovering: boolean) => void;
   priority?: boolean;
@@ -53,6 +57,8 @@ export function ListingCard({
   footer?: React.ReactNode;
 }) {
   const transit = transitLabel(listing);
+  const monthly = showMonthly ? listing.monthly : null;
+  const badge = monthly ? (monthly.minMonths > 1 ? minimumLabel(monthly) : null) : listing.instantBook ? 'Instant book' : null;
   return (
     <article
       className="relative"
@@ -75,10 +81,8 @@ export function ListingCard({
             tint={tintFor(listing.id)}
             priority={priority}
           />
-          {listing.instantBook && (
-            <span className="absolute top-3 left-3 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink">
-              Instant book
-            </span>
+          {badge && (
+            <span className="absolute top-3 left-3 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink">{badge}</span>
           )}
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-3">
@@ -86,15 +90,25 @@ export function ListingCard({
           <Rating rating={listing.rating} />
         </div>
         <p className="m-0 text-sm text-muted">{[listing.area, transit].filter(Boolean).join(' · ')}</p>
-        <p className="m-0">
-          <strong className="font-semibold">{formatTHB(listing.basePrice)}</strong> night
-          {listing.stayTotal !== null && nights ? (
-            <span className="text-muted">
-              {' '}
-              · {formatTHB(listing.stayTotal)} for {pluralize(nights, 'night')}
-            </span>
-          ) : null}
-        </p>
+        {monthly ? (
+          <>
+            <p className="m-0">
+              <strong className="font-semibold">{formatTHB(monthly.price)}</strong> month
+              <span className="text-muted"> · {depositLabel(monthly.depositMonths)}</span>
+            </p>
+            <p className="m-0 text-sm text-muted">{ratesLabel(monthly)}</p>
+          </>
+        ) : (
+          <p className="m-0">
+            <strong className="font-semibold">{formatTHB(listing.basePrice)}</strong> night
+            {listing.stayTotal !== null && nights ? (
+              <span className="text-muted">
+                {' '}
+                · {formatTHB(listing.stayTotal)} for {pluralize(nights, 'night')}
+              </span>
+            ) : null}
+          </p>
+        )}
         {footer}
       </Link>
       <div className="absolute top-2.5 right-2.5">{action ?? <SaveHeart id={listing.id} title={listing.title} />}</div>

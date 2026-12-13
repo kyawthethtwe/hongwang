@@ -1,7 +1,9 @@
 import {
   cancelBookingInputSchema,
   createBookingInputSchema,
+  createMonthlyBookingInputSchema,
   idParamSchema,
+  monthlyQuoteInputSchema,
   myBookingsQuerySchema,
   quoteInputSchema,
   rejectBookingInputSchema,
@@ -10,6 +12,8 @@ import { createZodDto } from 'nestjs-zod';
 
 export class QuoteBody extends createZodDto(quoteInputSchema) {}
 export class CreateBookingBody extends createZodDto(createBookingInputSchema) {}
+export class MonthlyQuoteBody extends createZodDto(monthlyQuoteInputSchema) {}
+export class CreateMonthlyBookingBody extends createZodDto(createMonthlyBookingInputSchema) {}
 export class MyBookingsQueryDto extends createZodDto(myBookingsQuerySchema) {}
 export class RejectBookingBody extends createZodDto(rejectBookingInputSchema) {}
 export class CancelBookingBody extends createZodDto(cancelBookingInputSchema) {}

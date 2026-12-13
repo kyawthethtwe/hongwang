@@ -1,5 +1,5 @@
-import { roundToBaht, type PriceQuote } from '@hongwang/shared';
-import { formatTHB, pluralize } from '@/lib/format';
+import { addMonths, roundToBaht, type BookingDto, type BookingMonthlyDto, type IsoDate, type PriceQuote } from '@hongwang/shared';
+import { formatShortDay, formatTHB, pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 type Pricing = Pick<PriceQuote, 'nightly' | 'nightsSubtotal' | 'weeklyDiscount' | 'cleaningFee' | 'serviceFee' | 'total'>;
@@ -48,6 +48,66 @@ export function PriceLines({
       <Row label={totalLabel} value={formatTHB(pricing.total)} strong className="border-t border-line pt-3" />
       {extra}
     </dl>
+  );
+}
+
+/** A monthly booking's first payment (design E2): first month and the deposit. */
+export function MonthlyPriceLines({
+  monthly,
+  moveIn,
+  total,
+  totalLabel = 'Due when accepted',
+  extra,
+  className,
+}: {
+  monthly: BookingMonthlyDto;
+  moveIn: IsoDate;
+  total: number;
+  totalLabel?: React.ReactNode;
+  extra?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <dl className={cn('m-0 flex flex-col gap-2.5', className)}>
+      <Row
+        label={`First month, ${formatShortDay(moveIn)} – ${formatShortDay(addMonths(moveIn, 1))}`}
+        value={formatTHB(monthly.rent)}
+      />
+      <Row
+        label={monthly.depositMonths ? `Deposit (${pluralize(monthly.depositMonths, 'month')})` : 'Deposit'}
+        value={monthly.deposit ? formatTHB(monthly.deposit) : 'None'}
+      />
+      <Row label={totalLabel} value={formatTHB(total)} strong className="border-t border-line pt-3" />
+      {extra}
+    </dl>
+  );
+}
+
+/** The right breakdown for a booking: nights and fees, or first month and deposit. */
+export function BookingPriceLines({
+  booking: b,
+  totalLabel,
+  monthlyTotalLabel,
+  extra,
+  className,
+}: {
+  booking: Pick<BookingDto, 'pricing' | 'monthly' | 'checkIn'>;
+  totalLabel?: React.ReactNode;
+  monthlyTotalLabel?: React.ReactNode;
+  extra?: React.ReactNode;
+  className?: string;
+}) {
+  return b.monthly ? (
+    <MonthlyPriceLines
+      monthly={b.monthly}
+      moveIn={b.checkIn}
+      total={b.pricing.total}
+      totalLabel={monthlyTotalLabel}
+      extra={extra}
+      className={className}
+    />
+  ) : (
+    <PriceLines pricing={b.pricing} totalLabel={totalLabel} extra={extra} className={className} />
   );
 }
 

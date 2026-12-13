@@ -12,6 +12,15 @@ import {
 } from '../enums';
 import type { IsoDate } from '../dates';
 import type { Satang } from '../money';
+import {
+  MAX_ELECTRICITY_RATE,
+  MAX_STAY_MONTHS,
+  MAX_WATER_RATE,
+  MIN_MONTHLY_PRICE,
+  MIN_STAY_MONTHS,
+  MONTHLY_DEPOSIT_MONTHS,
+  type MonthlyTerms,
+} from '../monthly';
 import { isoDateSchema, satangSchema } from './common';
 import type { PublicUserDto } from './users';
 
@@ -43,6 +52,9 @@ import type { PublicUserDto } from './users';
  *   The editor edits `HostListingDto.storedArea`, not the display `area`.
  * - Photo upload: POST upload-url -> PUT the file to `uploadUrl` with `headers` -> POST photos { key }.
  *   Up to MAX_LISTING_PHOTOS per listing; position 0 is the cover.
+ * - Monthly stays (design E4): `monthlyEnabled` plus the terms. Turning it on needs a monthly price
+ *   of at least MIN_MONTHLY_PRICE and maxMonths >= minMonths (400 VALIDATION_FAILED otherwise).
+ *   Changes apply to new bookings only: a monthly booking keeps the terms it was made with.
  * - Submit needs every LISTING_EDITOR_SECTIONS entry complete (see `completeness`) and at least
  *   MIN_LISTING_PHOTOS photos, from draft / rejected. Errors: 400 VALIDATION_FAILED with
  *   `details: { missing: ListingEditorSection[] }`, 409 INVALID_TRANSITION from other statuses.
@@ -94,7 +106,11 @@ export interface ListingSummaryDto {
   /** Public (approximate) location, never the exact address. */
   location: LatLng;
   maxGuests: number;
+  /** Monthly stay terms when the host offers them (design E1/E2), else null. */
+  monthly: MonthlyTermsDto | null;
 }
+
+export type MonthlyTermsDto = MonthlyTerms;
 
 export interface ListingDetailDto extends ListingSummaryDto {
   description: string;
@@ -147,6 +163,9 @@ export interface HostListingDto extends Omit<ListingDetailDto, 'host'> {
   exactLocation: LatLng | null;
   nearestStation: string | null;
   stationWalkMinutes: number | null;
+  monthlyEnabled: boolean;
+  /** The stored monthly terms, kept while monthly stays are off (the editor shows them). */
+  monthlySettings: MonthlyTermsDto;
   /** Which editor sections are complete, see LISTING_EDITOR_SECTIONS. */
   completeness: Record<ListingEditorSection, boolean>;
   canSubmit: boolean;
@@ -187,6 +206,7 @@ export const LISTING_EDITOR_SECTIONS = [
   'photos',
   'amenities',
   'pricing',
+  'monthly',
   'availability',
   'policies',
 ] as const;
@@ -197,6 +217,7 @@ export const LISTING_EDITOR_SECTION_LABELS: Record<ListingEditorSection, string>
   photos: 'Photos',
   amenities: 'Amenities',
   pricing: 'Pricing',
+  monthly: 'Monthly stays',
   availability: 'Availability',
   policies: 'Rules and policy',
 };
@@ -241,6 +262,14 @@ export const updateListingInputSchema = z.object({
   basePrice: satangSchema.min(10000), // at least ฿100
   cleaningFee: satangSchema,
   weeklyDiscountPct: z.number().int().min(0).max(80),
+  // monthly stays
+  monthlyEnabled: z.boolean(),
+  monthlyPrice: satangSchema.min(MIN_MONTHLY_PRICE).max(100_000_000),
+  monthlyDepositMonths: z.literal([...MONTHLY_DEPOSIT_MONTHS]),
+  minMonths: z.number().int().min(MIN_STAY_MONTHS).max(MAX_STAY_MONTHS),
+  maxMonths: z.number().int().min(MIN_STAY_MONTHS).max(MAX_STAY_MONTHS),
+  electricityRate: satangSchema.max(MAX_ELECTRICITY_RATE),
+  waterRate: satangSchema.max(MAX_WATER_RATE),
   // availability
   instantBook: z.boolean(),
   minNights: z.number().int().min(1).max(365),

@@ -402,7 +402,7 @@ function DatesAndGuests({ form, where }: { form: ReserveFormState; where: FormPl
 }
 
 /** True while `ref` is on screen (the mobile bar hides when the full card is visible). */
-function useInView(ref: React.RefObject<HTMLElement | null>) {
+export function useInView(ref: React.RefObject<HTMLElement | null>) {
   const [inView, setInView] = useState(true);
   useEffect(() => {
     const el = ref.current;
