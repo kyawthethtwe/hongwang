@@ -84,7 +84,7 @@ export class DisputeEmails {
   private async load(disputeId: string) {
     const d = await this.db.query.disputes.findFirst({
       where: eq(disputes.id, disputeId),
-      with: { booking: { with: { guest: true, host: true, listing: true, payout: true } } },
+      with: { booking: { with: { guest: true, host: true, listing: true, payouts: { where: (p, { isNull }) => isNull(p.rentPaymentId), limit: 1 } } } },
     });
     if (!d) return null;
     const b = d.booking;
@@ -94,7 +94,7 @@ export class DisputeEmails {
       guest: b.guest as Party,
       host: b.host as Party,
       listingTitle: b.listing.title,
-      payout: b.payout,
+      payout: b.payouts[0],
       stay: `${formatEmailDay(b.checkIn)} – ${formatEmailDay(b.checkOut)}`,
     };
   }

@@ -23,6 +23,11 @@ import * as passwordReset from './password-reset';
 import * as payoutAccountChanged from './payout-account-changed';
 import * as payoutProblem from './payout-problem';
 import * as payoutSent from './payout-sent';
+import * as rentDemand from './rent-demand';
+import * as rentNotice from './rent-notice';
+import * as rentPaid from './rent-paid';
+import * as rentReminder from './rent-reminder';
+import * as stayEndedUnpaid from './stay-ended-unpaid';
 import * as verifyEmail from './verify-email';
 import * as welcome from './welcome';
 
@@ -58,6 +63,11 @@ export const EMAIL_RENDERERS: { readonly [T in EmailTemplate]: EmailRenderer<T> 
   'payout-problem': payoutProblem.render,
   'dispute-opened': disputeOpened.render,
   'dispute-decided': disputeDecided.render,
+  'rent-notice': rentNotice.render,
+  'rent-paid': rentPaid.render,
+  'rent-demand': rentDemand.render,
+  'rent-reminder': rentReminder.render,
+  'stay-ended-unpaid': stayEndedUnpaid.render,
 };
 
 export function isEmailTemplate(value: unknown): value is EmailTemplate {

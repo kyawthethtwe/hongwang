@@ -12,7 +12,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { loginHref } from '@/lib/auth/next-path';
 import { countdown, formatDay, formatStayShort, formatTHB } from '@/lib/format';
-import { useBooking, usePaymentIntent } from '@/lib/queries/bookings';
+import { useBooking, usePaymentIntent, useSimulatePayment } from '@/lib/queries/bookings';
 import { cancellationSummary, formatMoment, hoursLeft, listingHref, monthlyCancellationSummary, payWindowLabel } from './booking-format';
 import { BookingSummary } from './booking-summary';
 import { DemoPaymentInfo, isTestMode } from './demo-payment-info';
@@ -228,6 +228,7 @@ function PaySection({
   const [method, setMethod] = useState<CheckoutPaymentMethod>('card');
   const [agreed, setAgreed] = useState(false);
   const intent = usePaymentIntent(booking.id, method, !expired);
+  const simulate = useSimulatePayment(booking.id);
   const monthly = booking.monthly;
   const host = booking.host.firstName;
   // Monthly stays need the terms ticked before paying (design E2).
@@ -237,9 +238,9 @@ function PaySection({
       <label className="flex cursor-pointer items-start gap-3 text-ink-2">
         <Checkbox className="mt-0.5" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
         <span>
-          I agree to the monthly stay terms: rent and unit rates locked for the stay, bills due on the day each month starts, 30 days’
-          notice to leave early, and the deposit back within 7 days of moving out, less the last utilities and any damage {host}{' '}
-          shows with photos.
+          I agree to the monthly stay terms: the rent is locked and due the day each month starts; unpaid rent gives me 7 days to
+          pay, or the stay ends; a card I pay with is saved to pay later months on their due day (I can turn this off); 30 days’
+          notice to leave early; and the deposit back within 7 days of moving out, less any damage {host} shows with photos.
         </span>
       </label>
     </>
@@ -301,7 +302,8 @@ function PaySection({
         </>
       ) : intent.data.mode === 'stripe' && intent.data.clientSecret && intent.data.publishableKey ? (
         <StripePayForm
-          booking={booking}
+          amount={booking.pricing.total}
+          returnPath={`/checkout/${booking.id}`}
           method={method}
           policy={terms}
           disabled={blocked}
@@ -310,7 +312,13 @@ function PaySection({
           onSubmitted={onSubmitted}
         />
       ) : (
-        <SimulatedPayForm booking={booking} method={method} policy={terms} disabled={blocked} onPaid={() => undefined} />
+        <SimulatedPayForm
+          amount={booking.pricing.total}
+          method={method}
+          policy={terms}
+          disabled={blocked}
+          simulate={{ ...simulate, mutate: () => simulate.mutate() }}
+        />
       )}
     </>
   );

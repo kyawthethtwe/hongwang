@@ -46,6 +46,8 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
   const timeouts = { completeAfter: jest.fn() };
   const payouts = { schedule: jest.fn(async () => ({ id: 'po_1', releaseAt: new Date() })), enqueueRelease: jest.fn() };
   const chargebacks = { opened: jest.fn(), closed: jest.fn() };
+  const customers = { forUser: jest.fn(async () => 'cus_1') };
+  const rent = { createSchedule: jest.fn(), confirm: jest.fn(async () => 'paid'), declined: jest.fn() };
   const env = { NODE_ENV: 'development', ...opts.env } as Env;
   const service = new PaymentsService(
     m.db,
@@ -58,8 +60,10 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
     timeouts as never,
     payouts as never,
     chargebacks as never,
+    customers as never,
+    rent as never,
   );
-  return { m, service, stripe, refunds, emails, timeouts, read, payouts, chargebacks };
+  return { m, service, stripe, refunds, emails, timeouts, read, payouts, chargebacks, customers, rent };
 }
 
 describe('PaymentsService.createIntent', () => {
@@ -218,6 +222,7 @@ describe('PaymentsService.handleWebhook', () => {
       amount: 429000,
       method: 'card',
       last4: '4242',
+      card: null,
     });
     expect(m.ops('update')[0]!.set).toHaveProperty('processedAt');
   });
@@ -289,6 +294,6 @@ describe('PaymentsService.simulate', () => {
     const { service } = setup([[booking()], [{ id: 'p1', method: 'card' }]]);
     const confirm = jest.spyOn(service, 'confirmPayment').mockResolvedValue('confirmed');
     await expect(service.simulate(GUEST, 'b1', NOW)).resolves.toMatchObject({ status: 'confirmed' });
-    expect(confirm).toHaveBeenCalledWith('b1', { provider: 'simulated', amount: 429000, method: 'card', last4: '4242', paidAt: NOW });
+    expect(confirm).toHaveBeenCalledWith('b1', { provider: 'simulated', amount: 429000, method: 'card', last4: '4242', paidAt: NOW, card: null });
   });
 });

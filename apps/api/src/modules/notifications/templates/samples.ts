@@ -24,6 +24,11 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
   const tripUrl = `${o}/trips/${BOOKING_ID}`;
   const reservationUrl = `${o}/host/reservations/${BOOKING_ID}`;
   const listingUrl = `${o}/rooms/${LISTING_ID}`;
+  // Daniel's month 2 at Ploy's (design E3), the card declined on Feb 15.
+  const rent = { firstName: 'Daniel', listingTitle: 'Quiet 1-bed with balcony', period: 'Feb 15 – Mar 15', amount: '฿18,000' };
+  const rentPayUrl = `${o}/trips/${BOOKING_ID}/rent/2`;
+  const late = { payBy: 'Sun, Feb 21', endsOn: 'Mon, Feb 22' };
+  const ended = { guestName: 'Daniel', hostName: 'Ploy', endsOn: 'Mon, Feb 22', daysStayed: 7, fromDeposit: '฿4,500', stillOwed: null, hostAmount: '฿4,275' };
   const decided = {
     kind: 'guest',
     decision: 'partial',
@@ -177,6 +182,24 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
         data: { ...decided, kind: 'chargeback', decision: 'full', refund: '฿6,270', hostAmount: '฿0', note: null, firstName: 'Krit', role: 'host', otherName: 'Mia', url: reservationUrl },
       },
     ],
+    'rent-notice': [
+      { variant: 'autopay', data: { ...rent, hostName: 'Ploy', dueOn: 'Mon, Feb 15', card: 'Visa ending 4242', payUrl: rentPayUrl } },
+      { variant: 'link', data: { ...rent, hostName: 'Ploy', dueOn: 'Mon, Feb 15', card: null, payUrl: rentPayUrl } },
+    ],
+    'rent-paid': [
+      { variant: 'autopay', data: { ...rent, paidWith: 'Visa ending 4242', autopaid: true, tripUrl } },
+      { variant: 'link', data: { ...rent, paidWith: 'PromptPay', autopaid: false, tripUrl } },
+    ],
+    'rent-demand': [
+      { variant: 'guest-declined', data: { ...rent, ...late, role: 'guest', otherName: 'Ploy', declined: true, url: rentPayUrl } },
+      { variant: 'host', data: { ...rent, ...late, firstName: 'Ploy', role: 'host', otherName: 'Daniel', declined: false, url: reservationUrl } },
+    ],
+    'rent-reminder': [{ variant: 'default', data: { ...rent, ...late, payUrl: rentPayUrl } }],
+    'stay-ended-unpaid': [
+      { variant: 'guest', data: { ...rent, ...ended, role: 'guest', url: tripUrl } },
+      { variant: 'host', data: { ...rent, ...ended, firstName: 'Ploy', role: 'host', url: reservationUrl } },
+      { variant: 'admin-owed', data: { ...rent, ...ended, firstName: 'Admin', role: 'admin', fromDeposit: '฿0', stillOwed: '฿4,500', hostAmount: '฿0', url: `${o}/admin/payouts` } },
+    ],
   };
 }
 
@@ -207,4 +230,9 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'payout-problem': 'earningsUrl',
   'dispute-opened': 'reservationUrl',
   'dispute-decided': 'url',
+  'rent-notice': 'payUrl',
+  'rent-paid': 'tripUrl',
+  'rent-demand': 'url',
+  'rent-reminder': 'payUrl',
+  'stay-ended-unpaid': 'url',
 };

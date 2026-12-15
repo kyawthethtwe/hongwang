@@ -2,7 +2,7 @@ import { hostPayoutAfterRefund, PAYOUT_JOBS, payoutReleaseAt, QUEUES, type Payou
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { and, eq, inArray, lte, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
 import { hostLedgerEntries, listings, payouts } from '../../database/schema';
 import type { BookingRow } from '../bookings/booking-transitions';
@@ -10,6 +10,9 @@ import type { BookingRow } from '../bookings/booking-transitions';
 export type PayoutRow = typeof payouts.$inferSelect;
 
 const SWEEP_BATCH = 500;
+
+/** The stay's own payout (later months of a monthly stay have their own). */
+const stayPayout = (bookingId: string) => and(eq(payouts.bookingId, bookingId), isNull(payouts.rentPaymentId));
 /** Fire a little after release_at so the `<= now` guard always matches. */
 const SLACK_MS = 2_000;
 
@@ -32,7 +35,21 @@ export class PayoutLedger {
     const [row] = await tx
       .insert(payouts)
       .values({ bookingId: b.id, hostId: b.hostId, amount: b.hostPayout, releaseAt: payoutReleaseAt(b.checkIn, listing?.checkInFrom ?? '14:00') })
-      .onConflictDoNothing({ target: payouts.bookingId })
+      .onConflictDoNothing({ target: payouts.bookingId, where: sql`${payouts.rentPaymentId} is null` })
+      .returning();
+    return row ?? null;
+  }
+
+  /** A later month of a monthly stay (rent less 5%), in the transaction that marks it paid. Once per month. */
+  async scheduleRent(
+    tx: DbOrTx,
+    m: { id: string; bookingId: string; hostId: string; amount: Satang; releaseAt: Date },
+  ): Promise<PayoutRow | null> {
+    if (m.amount <= 0) return null;
+    const [row] = await tx
+      .insert(payouts)
+      .values({ bookingId: m.bookingId, rentPaymentId: m.id, hostId: m.hostId, amount: m.amount, releaseAt: m.releaseAt })
+      .onConflictDoNothing({ target: payouts.rentPaymentId })
       .returning();
     return row ?? null;
   }
@@ -59,7 +76,7 @@ export class PayoutLedger {
         .onConflictDoNothing();
     }
     // Locked so a release running at the same moment finishes first (or finds it cancelled).
-    const [p] = await tx.select().from(payouts).where(eq(payouts.bookingId, b.id)).for('update').limit(1);
+    const [p] = await tx.select().from(payouts).where(stayPayout(b.id)).for('update').limit(1);
     if (!p || p.status === 'cancelled') return;
     const keep = hostPayoutAfterRefund(b, refund);
     if (keep >= p.amount) return;
@@ -85,7 +102,7 @@ export class PayoutLedger {
 
   /** A dispute opened: hold a payout that hasn't been sent. Returns the payout as it was, or null. */
   async hold(tx: DbOrTx, bookingId: string, now: Date): Promise<PayoutRow | null> {
-    const [p] = await tx.select().from(payouts).where(eq(payouts.bookingId, bookingId)).for('update').limit(1);
+    const [p] = await tx.select().from(payouts).where(stayPayout(bookingId)).for('update').limit(1);
     if (!p) return null;
     if (p.status === 'scheduled' || p.status === 'released' || p.status === 'failed') {
       await tx.update(payouts).set({ status: 'on_hold', updatedAt: now }).where(eq(payouts.id, p.id));
@@ -104,7 +121,7 @@ export class PayoutLedger {
     opts: { kind: 'stay_reversal' | 'chargeback'; stillHeld: boolean },
     now: Date,
   ): Promise<{ amount: Satang; releaseId: string | null } | null> {
-    const [p] = await tx.select().from(payouts).where(eq(payouts.bookingId, bookingId)).for('update').limit(1);
+    const [p] = await tx.select().from(payouts).where(stayPayout(bookingId)).for('update').limit(1);
     if (!p || p.status === 'cancelled') return null;
     const credited = p.releasedAt !== null;
     const amount = keep === null ? p.amount : Math.min(keep, p.amount);

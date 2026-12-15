@@ -43,7 +43,7 @@ const schema = z
     }
   });
 
-/** Monthly stays (design E4): rent, length, deposit and locked meter rates. */
+/** Monthly stays (design E4): rent, length, deposit, and the electricity and water rates guests pay the host. */
 export function MonthlySection(props: SectionProps) {
   const { listing } = props;
   const m = listing.monthlySettings;
@@ -93,7 +93,7 @@ export function MonthlySection(props: SectionProps) {
       })}
     >
       <p className="m-0 -mt-2 text-ink-2">
-        Rent the place by the month, the way Bangkok leases work: rent, a deposit, and electricity and water from the meters.
+        Rent the place by the month, the way Bangkok leases work: rent and a deposit, with electricity and water paid to you.
       </p>
 
       <label
@@ -165,7 +165,7 @@ export function MonthlySection(props: SectionProps) {
             <div className="flex flex-col gap-1.5 rounded-[14px] bg-canvas px-[18px] py-4" aria-live="polite">
               <p className="m-0 font-semibold">
                 {rent
-                  ? `Guests see ${formatTHB(rent)} a month. You get ${formatTHB(rent - monthlyHostFee(rent))} a month after the ${fee}% host fee, plus all of the electricity and water.`
+                  ? `Guests see ${formatTHB(rent)} a month. You get ${formatTHB(rent - monthlyHostFee(rent))} a month after the ${fee}% host fee. Electricity and water are paid to you directly.`
                   : 'Enter the monthly rent to see what you get.'}
               </p>
               <p className="m-0 text-sm text-muted">
@@ -192,8 +192,8 @@ export function MonthlySection(props: SectionProps) {
               ))}
             </div>
             <p className="m-0 text-sm text-muted">
-              Guests pay it with the first month. Hongwang holds it and returns it within 7 days of move-out, less the last electricity
-              and water and any damage you show with photos.
+              Guests pay it with the first month. Hongwang holds it and returns it within 7 days of move-out, less any damage you show
+              with photos. If a month’s rent goes unpaid, the days stayed come off it.
             </p>
           </fieldset>
 
@@ -234,9 +234,8 @@ export function MonthlySection(props: SectionProps) {
                 : 'The government rate is about ฿4 per kWh and ฿18 per m³; most Bangkok buildings charge ฿6–9 per kWh. Guests see your rates before they book.'}
             </p>
             <p className="m-0 text-sm text-muted">
-              You read both meters 7 days before each new month and add a photo of each. The bill goes to the guest straight away: next
-              month’s rent plus what they used, due when the month starts. Rates are locked for each stay, so a change here only applies
-              to new bookings.
+              Guests see these rates before they book and pay electricity and water to you directly; Hongwang charges only the rent.
+              A booking keeps the rates it was made with, so a change here only applies to new bookings.
             </p>
           </fieldset>
 

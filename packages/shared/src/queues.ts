@@ -16,6 +16,8 @@ export const QUEUES = {
   identity: 'identity',
   /** Payout release 24 h after check-in. Producer: Payouts module. Consumer: payouts worker. */
   payouts: 'payouts',
+  /** Monthly rent: notices, autopay, demands and ending stays. Consumer: rent worker (a sweep). */
+  rent: 'rent',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -55,6 +57,11 @@ export const PAYOUT_JOBS = {
   release: 'payout-release',
   /** Repeatable safety net for missed releases. */
   sweep: 'payout-sweep',
+} as const;
+
+export const RENT_JOBS = {
+  /** Repeatable (every 5 minutes): runs each month's next step (rent.ts nextRentStep). */
+  sweep: 'rent-sweep',
 } as const;
 
 export interface PayoutJob {
@@ -98,6 +105,11 @@ export const EMAIL_TEMPLATES = [
   'payout-problem',
   'dispute-opened',
   'dispute-decided',
+  'rent-notice',
+  'rent-paid',
+  'rent-demand',
+  'rent-reminder',
+  'stay-ended-unpaid',
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
@@ -242,6 +254,46 @@ export interface EmailTemplateData {
     note: string | null;
     url: string;
   };
+  /** To the guest, 7 days before a month: what's due and how it's paid. `card` like 'Visa ending 4242' when autopay is on. */
+  'rent-notice': RentEmailBase & { hostName: string; dueOn: string; card: string | null; payUrl: string };
+  /** To the guest: a month's rent was paid (`autopaid`: charged to the saved card). */
+  'rent-paid': RentEmailBase & { paidWith: string; autopaid: boolean; tripUrl: string };
+  /** Unpaid on the due day: the demand to the guest, with a copy to the host (`role`). */
+  'rent-demand': RentEmailBase & {
+    role: 'guest' | 'host';
+    otherName: string;
+    /** The saved card was declined. */
+    declined: boolean;
+    /** Last day to pay and the day the stay ends, e.g. 'Sun, Feb 21' and 'Mon, Feb 22'. */
+    payBy: string;
+    endsOn: string;
+    url: string;
+  };
+  /** To the guest on day 5: the same deadline, 2 days left. */
+  'rent-reminder': RentEmailBase & { payBy: string; endsOn: string; payUrl: string };
+  /** The stay ended for unpaid rent. To the guest, the host and admins. */
+  'stay-ended-unpaid': RentEmailBase & {
+    role: 'guest' | 'host' | 'admin';
+    guestName: string;
+    hostName: string;
+    endsOn: string;
+    daysStayed: number;
+    /** Rent for the days stayed, taken from the deposit. */
+    fromDeposit: string;
+    /** Not covered by the deposit, else null. */
+    stillOwed: string | null;
+    /** The host's payout from the deposit. */
+    hostAmount: string;
+    url: string;
+  };
+}
+
+/** Fields every rent email gets. `period` like 'Feb 15 – Mar 15'; money like '฿18,000'. */
+interface RentEmailBase {
+  firstName: string;
+  listingTitle: string;
+  period: string;
+  amount: string;
 }
 
 export interface EmailJob<T extends EmailTemplate = EmailTemplate> {

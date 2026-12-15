@@ -32,4 +32,9 @@ export const EMAIL_TEMPLATE_EVENT: { readonly [T in EmailTemplate]: Notification
   'payout-problem': null,
   'dispute-opened': 'booking_updates',
   'dispute-decided': 'booking_updates',
+  'rent-notice': 'booking_updates',
+  'rent-paid': 'booking_updates',
+  'rent-demand': 'booking_updates',
+  'rent-reminder': 'booking_updates',
+  'stay-ended-unpaid': 'booking_updates',
 };
