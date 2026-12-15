@@ -12,6 +12,7 @@ import { Banner } from '@/components/ui/feedback';
 import { Avatar, PageTitle } from '@/components/ui/surfaces';
 import { CancelReservationDialog } from './cancel-reservation-dialog';
 import { PageSkeleton, QueryError } from './query-state';
+import { RentTable } from './rent-table';
 import { RequestActions } from './request-actions';
 import { BookingStatusBadge } from './status-badge';
 import { leftUntil, useNow } from './use-now';
@@ -341,6 +342,7 @@ export function ReservationView({ id }: { id: string }) {
                 </dl>
               </section>
 
+              {b.monthly && (b.status === 'confirmed' || b.status === 'completed') && <RentTable booking={b} />}
               <Manage b={b} />
             </div>
             <Payout b={b} />

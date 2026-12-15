@@ -2,11 +2,12 @@ import type { RefundQuote } from './cancellation';
 import { addDays, addMonths, daysBetween, type IsoDate } from './dates';
 import { roundToBaht, type Satang } from './money';
 import { HOST_CANCELLATION_FEE_RATE, HOST_FEE_RATE } from './pricing';
+import { rentNoticeOn } from './rent';
 
 /**
  * Monthly stays (M5, docs/implementation-plan.md "M5 rules"). Rent by the calendar month from the
- * move-in day, a deposit Hongwang holds, and electricity and water at the host's locked rates.
- * No guest service fee; the host fee is 5% of the rent only.
+ * move-in day and a deposit Hongwang holds; electricity and water are paid to the host directly at
+ * the listing's rates. No guest service fee; the host fee is 5% of the rent only.
  */
 
 export const STAY_TYPES = ['nightly', 'monthly'] as const;
@@ -30,10 +31,6 @@ export const HIGH_ELECTRICITY_RATE: Satang = 900;
 export const MONTHLY_NOTICE_DAYS = 30;
 /** Once the host accepts, the guest has this long to pay the first month and the deposit. */
 export const MONTHLY_PAY_TTL_MS = 24 * 60 * 60 * 1000;
-/** The host reads the meters this many days before each new month of the stay. */
-export const METER_READ_DAYS_BEFORE = 7;
-/** A typical month for one person in a 1-bed, for the estimate shown before booking. */
-export const TYPICAL_MONTH_USE = { kwh: 220, m3: 6 } as const;
 
 /** What a listing offers monthly guests (money in satang; rates per kWh and per m³). */
 export interface MonthlyTerms {
@@ -45,12 +42,12 @@ export interface MonthlyTerms {
   waterRate: Satang;
 }
 
-/** One month of the stay. Month 1 is paid at checkout; each later one is billed `issueOn` and due `dueOn`. */
+/** One month of the stay. Month 1 is paid at checkout; each later one gets a notice `noticeOn` and is due `dueOn`. */
 export interface MonthlyPeriod {
   seq: number;
   start: IsoDate;
   end: IsoDate;
-  issueOn: IsoDate;
+  noticeOn: IsoDate;
   dueOn: IsoDate;
 }
 
@@ -64,12 +61,11 @@ export interface MonthlyQuote {
   /** Paid when the host accepts: the first month and the deposit. */
   firstPayment: Satang;
   hostFee: Satang;
-  /** The host's share of each month's rent: rent - hostFee (utilities pass through in full). */
+  /** The host's share of each month's rent: rent - hostFee. */
   hostPayout: Satang;
+  /** Paid to the host directly; shown for information. */
   electricityRate: Satang;
   waterRate: Satang;
-  /** Electricity and water for a typical month (TYPICAL_MONTH_USE), as an estimate. */
-  typicalUtilities: Satang;
   periods: MonthlyPeriod[];
   currency: 'THB';
 }
@@ -85,7 +81,7 @@ export function monthlyPeriods(moveIn: IsoDate, months: number): MonthlyPeriod[]
       seq: i + 1,
       start,
       end: addMonths(moveIn, i + 1),
-      issueOn: i === 0 ? start : addDays(start, -METER_READ_DAYS_BEFORE),
+      noticeOn: i === 0 ? start : rentNoticeOn(start),
       dueOn: start,
     };
   });
@@ -109,7 +105,6 @@ export function quoteMonthlyStay(terms: MonthlyTerms, moveIn: IsoDate, months: n
     hostPayout: rent - hostFee,
     electricityRate: terms.electricityRate,
     waterRate: terms.waterRate,
-    typicalUtilities: TYPICAL_MONTH_USE.kwh * terms.electricityRate + TYPICAL_MONTH_USE.m3 * terms.waterRate,
     periods: monthlyPeriods(moveIn, months),
     currency: 'THB',
   };

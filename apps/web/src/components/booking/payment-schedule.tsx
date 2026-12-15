@@ -1,16 +1,13 @@
-import { monthlyPeriods, TYPICAL_MONTH_USE, type BookingDto, type BookingMonthlyDto } from '@hongwang/shared';
+import { monthlyPeriods, type BookingDto, type BookingMonthlyDto } from '@hongwang/shared';
 import { formatDay, formatShortDay, formatTHB } from '@/lib/format';
 
 type MonthlyBooking = Pick<BookingDto, 'checkIn' | 'checkOut' | 'pricing' | 'host'> & { monthly: BookingMonthlyDto };
 
-/** A typical month's electricity and water at the locked rates (an estimate; bills use the meters). */
-const typicalUtilities = (m: BookingMonthlyDto) => TYPICAL_MONTH_USE.kwh * m.electricityRate + TYPICAL_MONTH_USE.m3 * m.waterRate;
-
-/** "Your payment schedule" on checkout (design E2): today, each later bill, and the deposit back. */
+/** "Your payment schedule" on checkout (design E2): today, each later month's rent, and the deposit back. */
 export function PaymentSchedule({ booking: b }: { booking: MonthlyBooking }) {
   const m = b.monthly;
+  const host = b.host.firstName;
   const periods = monthlyPeriods(b.checkIn, m.months);
-  const utilities = typicalUtilities(m);
   const rows = [
     {
       when: 'Today',
@@ -18,16 +15,14 @@ export function PaymentSchedule({ booking: b }: { booking: MonthlyBooking }) {
       amount: formatTHB(b.pricing.total),
     },
     ...periods.slice(1).map((p) => ({
-      when: formatDay(p.issueOn),
-      what: `Rent for ${formatShortDay(p.start)} – ${formatShortDay(p.end)}, plus last month’s electricity and water`,
-      amount: `about ${formatTHB(m.rent + utilities)}`,
+      when: formatDay(p.dueOn),
+      what: `Rent for ${formatShortDay(p.start)} – ${formatShortDay(p.end)}, charged to your card on the day (or pay from the link)`,
+      amount: formatTHB(m.rent),
     })),
     {
       when: formatDay(b.checkOut),
-      what: m.deposit
-        ? 'Move out. The last electricity and water come off the deposit; the rest is back within 7 days.'
-        : 'Move out. The last electricity and water are billed after the final meter reading.',
-      amount: m.deposit ? `about ${formatTHB(Math.max(0, m.deposit - utilities))} back` : `about ${formatTHB(utilities)}`,
+      what: m.deposit ? `Move out. The deposit is back within 7 days, less any damage ${host} shows with photos.` : 'Move out.',
+      amount: m.deposit ? `${formatTHB(m.deposit)} back` : '–',
     },
   ];
 
@@ -63,8 +58,8 @@ export function PaymentSchedule({ booking: b }: { booking: MonthlyBooking }) {
         </table>
       </div>
       <p className="m-0 text-sm text-muted">
-        Utilities are estimates from a typical month here. Your bills use the meter readings {b.host.firstName} enters, with a photo of
-        each meter.
+        We remind you 7 days before each month. Electricity and water are paid to {host} directly, at {formatTHB(m.electricityRate)}{' '}
+        per kWh and {formatTHB(m.waterRate)} per m³.
       </p>
     </section>
   );

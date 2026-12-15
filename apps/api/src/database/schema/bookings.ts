@@ -1,6 +1,6 @@
-import type { MonthlyDepositMonths, NightPrice } from '@hongwang/shared';
+import type { MonthlyDepositMonths, NightPrice, RentPaymentStatus } from '@hongwang/shared';
 import { sql } from 'drizzle-orm';
-import { boolean, check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { boolean, check, date, index, integer, jsonb, pgTable, text, uniqueIndex, uuid, varchar, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   bookingActorEnum,
   bookingStatusEnum,
@@ -63,6 +63,13 @@ export const bookings = pgTable(
     depositMonths: integer('deposit_months').$type<MonthlyDepositMonths>(),
     electricityRate: integer('electricity_rate'),
     waterRate: integer('water_rate'),
+    // monthly rent: the guest's autopay setting and the card saved for it
+    rentAutopay: boolean('rent_autopay').notNull().default(true),
+    rentCardPm: text('rent_card_pm'),
+    rentCardBrand: varchar('rent_card_brand', { length: 20 }),
+    rentCardLast4: varchar('rent_card_last4', { length: 4 }),
+    /** Ended early for unpaid rent; check_out moved to this day. */
+    terminatedOn: date('terminated_on', { mode: 'string' }),
     cancellationPolicy: cancellationPolicyEnum('cancellation_policy').notNull(),
     instant: boolean('instant').notNull(),
     message: text('message'),
@@ -141,10 +148,54 @@ export const payments = pgTable(
     currency: varchar('currency', { length: 3 }).notNull().default('THB'),
     last4: varchar('last4', { length: 4 }),
     paidAt: tstz('paid_at'),
+    /** A later month's rent; null for the checkout payment. */
+    rentPaymentId: uuid('rent_payment_id').references((): AnyPgColumn => rentPayments.id, { onDelete: 'restrict' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index('payments_booking_idx').on(t.bookingId)],
+  (t) => [index('payments_booking_idx').on(t.bookingId), index('payments_rent_idx').on(t.rentPaymentId)],
+);
+
+/**
+ * One row per month of a monthly stay (M5 batch 2). Month 1 is the checkout payment; later months
+ * are charged on `due_on` (autopay) or paid from the link. The *_at columns make each step once-only.
+ */
+export const rentPayments = pgTable(
+  'rent_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    bookingId: uuid('booking_id')
+      .notNull()
+      .references(() => bookings.id, { onDelete: 'restrict' }),
+    seq: integer('seq').notNull(),
+    periodStart: date('period_start', { mode: 'string' }).notNull(),
+    periodEnd: date('period_end', { mode: 'string' }).notNull(),
+    dueOn: date('due_on', { mode: 'string' }).notNull(),
+    amount: integer('amount').notNull(),
+    status: varchar('status', { length: 12 }).$type<RentPaymentStatus>().notNull().default('due'),
+    noticeSentAt: tstz('notice_sent_at'),
+    chargeTriedAt: tstz('charge_tried_at'),
+    declinedAt: tstz('declined_at'),
+    demandSentAt: tstz('demand_sent_at'),
+    reminderSentAt: tstz('reminder_sent_at'),
+    paidAt: tstz('paid_at'),
+    method: paymentMethodEnum('method'),
+    last4: varchar('last4', { length: 4 }),
+    autopaid: boolean('autopaid').notNull().default(false),
+    // ended for unpaid rent: the days stayed and what came off the deposit
+    daysStayed: integer('days_stayed'),
+    rentOwed: integer('rent_owed'),
+    depositUsed: integer('deposit_used').notNull().default(0),
+    stillOwed: integer('still_owed'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex('rent_payments_booking_seq').on(t.bookingId, t.seq),
+    index('rent_payments_open_idx').on(t.dueOn).where(sql`${t.status} in ('due', 'late')`),
+    check('rent_payments_status', sql`${t.status} in ('due', 'paid', 'late', 'terminated', 'void')`),
+    check('rent_payments_amounts', sql`${t.amount} > 0 AND ${t.depositUsed} >= 0 AND ${t.seq} >= 1`),
+  ],
 );
 
 /** Stripe webhook idempotency: an event id is processed once. */

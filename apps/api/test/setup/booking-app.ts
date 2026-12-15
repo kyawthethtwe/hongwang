@@ -12,6 +12,9 @@ import { BookingsService } from '../../src/modules/bookings/bookings.service';
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { PaymentsModule } from '../../src/modules/payments/payments.module';
 import { PaymentsService } from '../../src/modules/payments/payments.service';
+import { RentPayments } from '../../src/modules/rent/rent-payments.service';
+import { RentModule } from '../../src/modules/rent/rent.module';
+import { RentService } from '../../src/modules/rent/rent.service';
 
 /** Real DB; queues and email are jest mocks so no Redis is needed. */
 @Global()
@@ -36,13 +39,15 @@ export interface BookingTestApp {
   pool: Pool;
   bookings: BookingsService;
   payments: PaymentsService;
+  rent: RentService;
+  rentPayments: RentPayments;
   queue: { add: jest.Mock };
   notifications: { sendEmail: jest.Mock };
   close(): Promise<void>;
 }
 
 /**
- * BookingsModule + PaymentsModule wired to the real test database. The pool is big enough for 50
+ * BookingsModule, PaymentsModule and RentModule wired to the real test database. The pool is big enough for 50
  * truly concurrent transactions (Postgres' default max_connections is 100).
  * Payments are simulated unless `stripe` is given: then the real Stripe SDK verifies webhook
  * signatures (no network calls as long as the test events carry their charge inline).
@@ -64,7 +69,7 @@ export async function createBookingTestApp(
   const notifications = { sendEmail: jest.fn(async () => undefined) };
 
   const moduleRef = await Test.createTestingModule({
-    imports: [TestInfraModule.register({ env, db, queue, notifications }), ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule],
+    imports: [TestInfraModule.register({ env, db, queue, notifications }), ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule, RentModule],
   }).compile();
   await moduleRef.init();
 
@@ -74,6 +79,8 @@ export async function createBookingTestApp(
     pool,
     bookings: moduleRef.get(BookingsService),
     payments: moduleRef.get(PaymentsService),
+    rent: moduleRef.get(RentService),
+    rentPayments: moduleRef.get(RentPayments),
     queue,
     notifications,
     close: async () => {

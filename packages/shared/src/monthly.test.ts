@@ -27,14 +27,13 @@ describe('quoteMonthlyStay', () => {
     expect(q.hostFee).toBe(90_000);
     expect(q.hostPayout).toBe(1_710_000);
     // 220 kWh x ฿7 + 6 m³ x ฿20 = ฿1,660
-    expect(q.typicalUtilities).toBe(166_000);
   });
 
   it('bills each later month 7 days before it starts, due on its first day', () => {
     expect(monthlyPeriods('2027-01-15', 3)).toEqual([
-      { seq: 1, start: '2027-01-15', end: '2027-02-15', issueOn: '2027-01-15', dueOn: '2027-01-15' },
-      { seq: 2, start: '2027-02-15', end: '2027-03-15', issueOn: '2027-02-08', dueOn: '2027-02-15' },
-      { seq: 3, start: '2027-03-15', end: '2027-04-15', issueOn: '2027-03-08', dueOn: '2027-03-15' },
+      { seq: 1, start: '2027-01-15', end: '2027-02-15', noticeOn: '2027-01-15', dueOn: '2027-01-15' },
+      { seq: 2, start: '2027-02-15', end: '2027-03-15', noticeOn: '2027-02-08', dueOn: '2027-02-15' },
+      { seq: 3, start: '2027-03-15', end: '2027-04-15', noticeOn: '2027-03-08', dueOn: '2027-03-15' },
     ]);
   });
 

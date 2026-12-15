@@ -1,12 +1,12 @@
 import { ERROR_CODES, type Satang } from '@hongwang/shared';
 import { Injectable, Logger } from '@nestjs/common';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { AppException } from '../../common/errors';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
 import { payments } from '../../database/schema';
 import { StripeService } from './stripe.service';
 
-export type RefundPurpose = 'cancel' | 'late-payment' | 'dispute';
+export type RefundPurpose = 'cancel' | 'late-payment' | 'dispute' | 'rent-late' | 'rent-duplicate';
 
 /**
  * Owner: Bookings & Payments module. Money going back to the guest, and PaymentIntents that should
@@ -35,11 +35,32 @@ export class RefundsService {
     const [pay] = await tx
       .select()
       .from(payments)
-      .where(and(eq(payments.bookingId, bookingId), inArray(payments.status, ['succeeded', 'partially_refunded'])))
+      .where(
+        and(eq(payments.bookingId, bookingId), isNull(payments.rentPaymentId), inArray(payments.status, ['succeeded', 'partially_refunded'])),
+      )
       .orderBy(desc(payments.createdAt))
       .limit(1)
       .for('update');
     if (!pay) return 0;
+    return this.refundRow(tx, pay, bookingId, amount, purpose, `refund-${purpose}-${bookingId}`);
+  }
+
+  /** Refunds up to `amount` of one payment (a month's rent), idempotent per payment and purpose. */
+  async refundPayment(tx: DbOrTx, paymentId: string, amount: Satang, purpose: RefundPurpose): Promise<Satang> {
+    if (amount <= 0) return 0;
+    const [pay] = await tx.select().from(payments).where(eq(payments.id, paymentId)).limit(1).for('update');
+    if (!pay || (pay.status !== 'succeeded' && pay.status !== 'partially_refunded')) return 0;
+    return this.refundRow(tx, pay, pay.bookingId, amount, purpose, `refund-${purpose}-${pay.id}`);
+  }
+
+  private async refundRow(
+    tx: DbOrTx,
+    pay: typeof payments.$inferSelect,
+    bookingId: string,
+    amount: Satang,
+    purpose: RefundPurpose,
+    idempotencyKey: string,
+  ) {
     const value = Math.min(amount, pay.amount - pay.refundedAmount);
     if (value <= 0) return 0;
 
@@ -51,7 +72,7 @@ export class RefundsService {
       try {
         await stripe.refunds.create(
           { payment_intent: pay.stripePaymentIntentId, amount: value, metadata: { bookingId, purpose } },
-          { idempotencyKey: `refund-${purpose}-${bookingId}` },
+          { idempotencyKey },
         );
       } catch (err) {
         this.logger.error({ err, bookingId, purpose, paymentIntent: pay.stripePaymentIntentId }, 'Stripe refused the refund');
@@ -76,12 +97,18 @@ export class RefundsService {
    * Best effort: if Stripe says the intent already succeeded, the webhook arrives and
    * PaymentsService.confirmPayment refunds the late payment in full.
    */
-  async cancelPending(bookingId: string): Promise<void> {
+  async cancelPending(bookingId: string, rentPaymentId?: string): Promise<void> {
     try {
       const rows = await this.db
         .select()
         .from(payments)
-        .where(and(eq(payments.bookingId, bookingId), inArray(payments.status, ['pending', 'failed'])));
+        .where(
+          and(
+            eq(payments.bookingId, bookingId),
+            rentPaymentId ? eq(payments.rentPaymentId, rentPaymentId) : isNull(payments.rentPaymentId),
+            inArray(payments.status, ['pending', 'failed']),
+          ),
+        );
       for (const p of rows) {
         if (p.stripePaymentIntentId && this.stripe.client) {
           try {

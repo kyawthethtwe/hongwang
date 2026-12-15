@@ -6,7 +6,6 @@ import {
   moveOutDate,
   quoteMonthlyStay,
   todayInBangkok,
-  TYPICAL_MONTH_USE,
   type IsoDate,
   type ListingDetailDto,
   type MonthlyQuoteInput,
@@ -65,7 +64,7 @@ export function MonthlyReserveCard({ listing, initialMoveIn, initialMonths, init
         <MonthlyForm form={form} where="card" />
       </div>
       <p className="m-0 mx-1 mt-3.5 text-[13px] text-muted">
-        The rent and the electricity and water rates are locked for your whole stay.
+        The rent is locked for your whole stay. Electricity and water are paid to {listing.host.firstName} directly.
       </p>
 
       {!cardInView && !sheetOpen && (
@@ -310,9 +309,8 @@ function MonthlyForm({ form, where }: { form: MonthlyFormState; where: FormPlace
         <Line label="Due when accepted" value={formatTHB(quote.firstPayment)} strong />
       </dl>
       <p className="m-0 text-sm text-muted">
-        {later > 0 ? `Then ${pluralize(later, 'more bill')} of ${formatTHB(quote.rent)} rent plus electricity and water. ` : ''}A
-        typical month here uses about {TYPICAL_MONTH_USE.kwh} kWh and {TYPICAL_MONTH_USE.m3} m³, around{' '}
-        {formatTHB(quote.typicalUtilities)}.
+        {later > 0 ? `Then ${pluralize(later, 'more month')} of ${formatTHB(quote.rent)}, due the day each month starts. ` : ''}
+        Electricity and water are paid to the host directly.
       </p>
     </>
   );

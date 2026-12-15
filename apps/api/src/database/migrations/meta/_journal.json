@@ -134,6 +134,13 @@
       "when": 1797109399872,
       "tag": "0018_monthly_stays",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797349573868,
+      "tag": "0019_monthly_rent",
+      "breakpoints": true
     }
   ]
 }

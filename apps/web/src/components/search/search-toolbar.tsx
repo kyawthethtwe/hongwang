@@ -110,8 +110,8 @@ export function SearchToolbar({
       </div>
       {monthly && (
         <p className="m-0 max-w-[880px] rounded-card bg-canvas px-4 py-3 text-sm text-ink-2">
-          Monthly prices are rent only. Electricity and water are billed each month at the host’s rate per unit, read from the
-          meters. Each host sets their deposit, up to 2 months’ rent, and you get it back within 7 days of moving out.
+          Monthly prices are rent only. Electricity and water are paid to the host directly, at their rate per unit. Each host
+          sets their deposit, up to 2 months’ rent, and you get it back within 7 days of moving out.
         </p>
       )}
     </section>

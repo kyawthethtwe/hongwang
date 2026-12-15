@@ -221,7 +221,16 @@ function PayoutTable({ rows, paid }: { rows: HostPayoutDto[]; paid: boolean }) {
                 <Link href={`/host/reservations/${p.booking.id}`}>{p.booking.guestName}</Link>
               </td>
               <td className={td}>{p.booking.listingTitle}</td>
-              <td className={td}>{formatStayShort(p.booking.checkIn, p.booking.checkOut)}</td>
+              <td className={td}>
+                {p.rentMonth ? (
+                  <>
+                    Rent, {formatStayShort(p.rentMonth.start, p.rentMonth.end)}
+                    <span className="block text-[13px] text-muted">Month {p.rentMonth.seq}</span>
+                  </>
+                ) : (
+                  formatStayShort(p.booking.checkIn, p.booking.checkOut)
+                )}
+              </td>
               <td className={td}>
                 <Badge tone={TONE[p.status]} className="text-[13px]">
                   {PAYOUT_STATUS_LABELS[p.status]}

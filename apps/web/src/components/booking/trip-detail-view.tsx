@@ -18,6 +18,7 @@ import { formatMoment, hoursBefore, hoursLeft, listingHref, paidWith, payWindowL
 import { guestCanCancel, GuestStatusBadge } from './booking-status';
 import { CancelBookingDialog } from './cancel-booking-dialog';
 import { BookingPriceLines, PriceRow } from './price-lines';
+import { RentSection } from './rent-section';
 import { ReportProblem } from './report-problem';
 import { StayTimeline, stayTimeline } from './stay-timeline';
 import { useNow } from './use-now';
@@ -83,6 +84,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
       <div className="flex flex-wrap items-start gap-12">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-7">
           <StayTimeline steps={stayTimeline(b, now, today)} />
+          {b.monthly && (b.status === 'confirmed' || b.status === 'completed') && <RentSection booking={b} />}
           <GettingIn booking={b} />
 
           <section aria-labelledby="host-title" className="flex flex-wrap items-center gap-4 border-b border-line pb-6">

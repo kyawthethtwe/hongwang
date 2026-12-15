@@ -38,9 +38,9 @@ export class BookingReadService {
         },
         guest: true,
         host: true,
-        payments: { orderBy: (p, { desc }) => [desc(p.createdAt)], limit: 1 },
+        payments: { where: (p, { isNull }) => isNull(p.rentPaymentId), orderBy: (p, { desc }) => [desc(p.createdAt)], limit: 1 },
         reviews: true,
-        payout: true,
+        payouts: { where: (p, { isNull }) => isNull(p.rentPaymentId), limit: 1 },
         disputes: { orderBy: (d, { desc }) => [desc(d.createdAt)] },
       },
     });
@@ -81,6 +81,7 @@ export class BookingReadService {
         }
       : null;
     const pay = r.payments[0];
+    const payout = r.payouts[0];
     return {
       id: r.id,
       ref: r.ref,
@@ -136,14 +137,14 @@ export class BookingReadService {
       review: bookingReviewSummary(r, viewerRole === 'admin' ? null : viewerRole, r.reviews, now),
       guestRating: viewerRole === 'host' ? (ratings.get(r.guestId) ?? null) : null,
       payout:
-        viewerRole !== 'guest' && r.payout
-          ? { status: r.payout.status, amount: r.payout.amount, net: r.payout.amount - r.payout.deducted, releaseAt: r.payout.releaseAt.toISOString(), paidAt: iso(r.payout.paidAt) }
+        viewerRole !== 'guest' && payout
+          ? { status: payout.status, amount: payout.amount, net: payout.amount - payout.deducted, releaseAt: payout.releaseAt.toISOString(), paidAt: iso(payout.paidAt) }
           : null,
       dispute: r.disputes[0] ? toBookingDisputeDto(r.disputes[0]) : null,
       reportWindow:
         viewerRole === 'guest'
           ? reportWindowFor(
-              { status: r.status, checkIn: r.checkIn, checkInFrom: l.checkInFrom, paid: !!r.confirmedAt, payoutStatus: r.payout?.status ?? null, hasDispute: r.disputes.length > 0 },
+              { status: r.status, checkIn: r.checkIn, checkInFrom: l.checkInFrom, paid: !!r.confirmedAt, payoutStatus: payout?.status ?? null, hasDispute: r.disputes.length > 0 },
               now,
             )
           : null,
@@ -168,5 +169,5 @@ type Schema = ExtractTablesWithRelations<typeof schema>;
 type BookingRowWithRelations = BuildQueryResult<
   Schema,
   Schema['bookings'],
-  { with: { listing: { with: { photos: true } }; guest: true; host: true; payments: true; reviews: true; payout: true; disputes: true } }
+  { with: { listing: { with: { photos: true } }; guest: true; host: true; payments: true; reviews: true; payouts: true; disputes: true } }
 >;

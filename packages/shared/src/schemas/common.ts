@@ -61,6 +61,7 @@ export const ERROR_CODES = {
   idempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
   refundFailed: 'REFUND_FAILED',
   reviewClosed: 'REVIEW_CLOSED',
+  rentNotPayable: 'RENT_NOT_PAYABLE',
   rateLimited: 'RATE_LIMITED',
   unsupportedMediaType: 'UNSUPPORTED_MEDIA_TYPE',
   invalidCredentials: 'INVALID_CREDENTIALS',

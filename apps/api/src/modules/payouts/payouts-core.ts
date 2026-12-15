@@ -4,7 +4,7 @@ import { eq } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { iso, shortName } from '../../common/mappers';
 import type { DbOrTx } from '../../database/database.module';
-import { bookings, hostPayoutAccounts, listings, payouts, users } from '../../database/schema';
+import { bookings, hostPayoutAccounts, listings, payouts, rentPayments, users } from '../../database/schema';
 
 export type PayoutAccountRow = typeof hostPayoutAccounts.$inferSelect;
 
@@ -29,6 +29,7 @@ export function selectPayouts(db: DbOrTx) {
     .select({
       p: payouts,
       booking: { id: bookings.id, ref: bookings.ref, checkIn: bookings.checkIn, checkOut: bookings.checkOut },
+      rent: { seq: rentPayments.seq, start: rentPayments.periodStart, end: rentPayments.periodEnd },
       listingTitle: listings.title,
       guestFirst: guest.firstName,
       guestLast: guest.lastName,
@@ -39,6 +40,7 @@ export function selectPayouts(db: DbOrTx) {
     })
     .from(payouts)
     .innerJoin(bookings, eq(bookings.id, payouts.bookingId))
+    .leftJoin(rentPayments, eq(rentPayments.id, payouts.rentPaymentId))
     .innerJoin(listings, eq(listings.id, bookings.listingId))
     .innerJoin(guest, eq(guest.id, bookings.guestId))
     .innerJoin(host, eq(host.id, payouts.hostId))
@@ -53,6 +55,7 @@ export function toHostPayoutDto(r: PayoutListRow): HostPayoutDto {
     id: p.id,
     status: p.status,
     booking: { ...r.booking, listingTitle: r.listingTitle, guestName: shortName(r.guestFirst, r.guestLast) },
+    rentMonth: r.rent?.seq ? { seq: r.rent.seq, start: r.rent.start, end: r.rent.end } : null,
     amount: p.amount,
     deducted: p.deducted,
     net: p.amount - p.deducted,
@@ -84,8 +87,8 @@ export function earningsCsv(rows: HostPayoutDto[]): string {
       p.booking.ref,
       p.booking.guestName,
       p.booking.listingTitle,
-      p.booking.checkIn,
-      p.booking.checkOut,
+      p.rentMonth?.start ?? p.booking.checkIn,
+      p.rentMonth?.end ?? p.booking.checkOut,
       csvBaht(p.amount),
       csvBaht(p.deducted),
       csvBaht(p.net),

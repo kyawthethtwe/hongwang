@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { RefundsService } from './refunds.service';
+import { StripeCustomers } from './stripe-customers.service';
 import { StripeService } from './stripe.service';
 
 /**
@@ -7,7 +8,7 @@ import { StripeService } from './stripe.service';
  * module, so BookingsModule, PaymentsModule and the worker can all import it without cycles.
  */
 @Module({
-  providers: [StripeService, RefundsService],
-  exports: [StripeService, RefundsService],
+  providers: [StripeService, StripeCustomers, RefundsService],
+  exports: [StripeService, StripeCustomers, RefundsService],
 })
 export class PaymentsCoreModule {}
