@@ -1,9 +1,7 @@
 /* eslint-disable no-console */
 /**
- * Development seed, based on the people and rooms in the design. Usage: pnpm db:seed
- * Every seeded account signs in with the password in SEED_PASSWORD (dev only).
- * Dates are relative to today so the dashboards always have something to show.
- * Published listings get five sample photos (seed-photos.ts) in the configured storage.
+ * Demo data from the design's people and rooms, with dates relative to today. Usage: pnpm db:seed
+ * Every account signs in with SEED_PASSWORD; on a hosted site (pnpm db:seed:if-empty) the admin has SEED_ADMIN_PASSWORD.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -28,10 +26,11 @@ import { encryptField } from '../common/crypto';
 import { StorageService } from '../infra/storage/storage.service';
 import { hashDocumentNumber, identityKeyPrefix } from '../modules/identity/identity-core';
 import { photoPrefix } from '../modules/listings/photo-keys';
-import { createDatabase } from './database.module';
+import { createDatabase, type Database } from './database.module';
 import * as s from './schema';
 import { cardPlaceholder, selfiePlaceholder } from './seed-id-placeholders';
 import { photosForListing } from './seed-photos';
+import { seedTarget } from './seed-target';
 
 export const SEED_PASSWORD = 'hongwang-dev-2026';
 
@@ -132,16 +131,24 @@ const ref = (i: number) => {
 const demoAddress = (i: number, type: string | undefined) =>
   `${12 + i * 7}/${(i % 5) + 1} Soi Hongwang ${i + 1}${type === 'house' || type === 'townhouse' ? '' : `, Room ${3 + i}0${(i % 6) + 1}`}`;
 
+const emptyTables = (db: Database) =>
+  db.execute(sql`
+    TRUNCATE disputes, host_ledger_entries, payouts, host_payout_accounts, admin_audit_log, kyc_submissions, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
+      listing_blocks, listing_photos, listings, notification_preferences, email_log, verification_tokens,
+      sessions, users RESTART IDENTITY CASCADE`);
+
 async function main() {
   if (existsSync('.env')) process.loadEnvFile('.env');
-  if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed in production');
-  const url = process.argv[2] ?? process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is not set');
+  const { url, ifEmpty, adminPassword } = seedTarget(process.argv.slice(2), process.env);
   const { pool, db } = createDatabase(url, 2);
+  let started = false;
   const env = loadEnv();
   const storage = new StorageService(env);
 
   try {
+    if (ifEmpty && (await db.$count(s.users)) > 0) return void console.log('The database has accounts already, so no demo data was added.');
+    started = true;
+
     // Delete this database's old photo files (other databases may share the uploads folder).
     const oldPhotos = await db.select({ key: s.listingPhotos.storageKey }).from(s.listingPhotos);
     await Promise.all(oldPhotos.map((p) => storage.delete(p.key).catch(() => undefined)));
@@ -149,12 +156,10 @@ async function main() {
     const oldKeys = oldIds.flatMap((r) => [r.a, r.b, r.c]).filter((k): k is string => !!k);
     await Promise.all(oldKeys.map((k) => storage.deletePrivate(k).catch(() => undefined)));
 
-    await db.execute(sql`
-      TRUNCATE disputes, host_ledger_entries, payouts, host_payout_accounts, admin_audit_log, kyc_submissions, reviews, messages, message_threads, booking_events, payments, stripe_events, bookings, saved_listings, listing_price_overrides,
-        listing_blocks, listing_photos, listings, notification_preferences, email_log, verification_tokens,
-        sessions, users RESTART IDENTITY CASCADE`);
+    await emptyTables(db);
 
     const passwordHash = await hash(SEED_PASSWORD);
+    const adminHash = adminPassword ? await hash(adminPassword) : passwordHash;
     const now = new Date();
     const userIds: Record<string, string> = {};
     for (const [key, u] of Object.entries(USERS)) {
@@ -164,7 +169,7 @@ async function main() {
           firstName: u.firstName,
           lastName: u.lastName,
           email: u.email,
-          passwordHash,
+          passwordHash: 'role' in u ? adminHash : passwordHash,
           emailVerifiedAt: now,
           kycStatus: u.kyc,
           about: u.about,
@@ -668,7 +673,11 @@ async function main() {
     console.log(`Seeded ${Object.keys(USERS).length} users, ${LISTINGS.length} listings, ${photoCount} photos, ${BOOKINGS.length} bookings, ${reviewCount} reviews, ${messageCount} messages.`);
     console.log(`Sign in as daniel@hongwang.local (guest), ploy@hongwang.local (host) or fern@hongwang.local (admin).`);
     console.log(`Seeded ${payoutCount} payouts and ${disputeCount} disputes.`);
-    console.log(`Password for every seeded account: ${SEED_PASSWORD}`);
+    console.log(`Password for every seeded account: ${SEED_PASSWORD}${adminPassword ? ' (the admin has SEED_ADMIN_PASSWORD instead)' : ''}`);
+  } catch (err) {
+    // Half the demo data would make the next --if-empty run skip the rest.
+    if (started && ifEmpty) await emptyTables(db);
+    throw err;
   } finally {
     await pool.end();
   }

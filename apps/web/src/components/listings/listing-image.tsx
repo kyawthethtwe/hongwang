@@ -12,11 +12,11 @@ export function tintFor(id: string, offset = 0): Tint {
 }
 
 /** Hosts next.config.ts `images.remotePatterns` allows; anything else is shown unoptimized. */
-function isOptimizable(src: string): boolean {
+export function isOptimizable(src: string, photoHosts = process.env.PHOTO_HOSTS ?? ''): boolean {
   try {
     const u = new URL(src);
     if (u.hostname === 'localhost') return (u.port === '4000' && u.pathname.startsWith('/uploads/')) || u.port === '9000';
-    return u.protocol === 'https:' && (u.hostname.endsWith('.r2.dev') || u.hostname === 'images.unsplash.com');
+    return u.protocol === 'https:' && (photoHosts.split(' ').includes(u.hostname) || u.hostname === 'images.unsplash.com');
   } catch {
     return false;
   }

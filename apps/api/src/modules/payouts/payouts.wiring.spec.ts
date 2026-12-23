@@ -13,7 +13,7 @@ import { PAYOUT_SWEEP_EVERY_MS, PayoutsProcessor } from './payouts.processor';
 import { PayoutsModule } from './payouts.module';
 import { PayoutsWorkerModule } from './payouts.worker.module';
 
-const queue = { add: jest.fn(), upsertJobScheduler: jest.fn() };
+const queue = { add: jest.fn(), upsertJobScheduler: jest.fn(), client: Promise.resolve({ on: jest.fn() }) };
 const infra = [
   { provide: ENV, useValue: { NODE_ENV: 'test', WEB_ORIGIN: 'http://localhost:3000', PAYOUT_ENCRYPTION_KEY: 'k'.repeat(32) } },
   { provide: DB, useValue: createMockDb().db },

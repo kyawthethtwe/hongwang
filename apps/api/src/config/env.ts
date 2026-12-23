@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 const bool = z.preprocess((v) => (v === 'true' || v === '1' ? true : v === 'false' || v === '0' || v === '' ? false : v), z.boolean());
-const optional = z.preprocess((v) => (v === '' ? undefined : v), z.string().optional());
+const blankAsUnset = (v: unknown) => (v === '' ? undefined : v);
+const optional = z.preprocess(blankAsUnset, z.string().optional());
 
 const S3_SETTINGS = ['S3_ENDPOINT', 'S3_BUCKET', 'S3_PRIVATE_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY', 'S3_PUBLIC_URL'] as const;
 const DEV_KYC_HASH_SECRET = 'dev-only-kyc-hash-secret-change-me-000000';
@@ -10,6 +11,8 @@ const DEV_PAYOUT_ENCRYPTION_KEY = 'dev-only-payout-encryption-key-change-me-00';
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().default(4000),
+  /** Proxies in front of the API that add to X-Forwarded-For; rate limits count per visitor address. */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
   WEB_ORIGIN: z.url().default('http://localhost:3000'),
   API_PUBLIC_URL: z.url().default('http://localhost:4000'),
 
@@ -29,8 +32,8 @@ export const envSchema = z.object({
   STRIPE_PUBLISHABLE_KEY: optional,
   STRIPE_WEBHOOK_SECRET: optional,
 
-  SMTP_URL: z.string().default('smtp://localhost:1025'),
-  MAIL_FROM: z.string().default('Hongwang <no-reply@hongwang.local>'),
+  SMTP_URL: z.preprocess(blankAsUnset, z.string().default('smtp://localhost:1025')),
+  MAIL_FROM: z.preprocess(blankAsUnset, z.string().default('Hongwang <no-reply@hongwang.local>')),
 
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   S3_ENDPOINT: optional,

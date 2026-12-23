@@ -100,7 +100,7 @@ Stripe and Google sign-in are optional: without keys, payments are simulated and
 hidden. To use them, add your test keys to `apps/api/.env`.
 
 Uploaded photos stay on local disk in development (`STORAGE_DRIVER=local`, files in
-`apps/api/uploads`); staging and production use S3 (Cloudflare R2), set up as in the storage block of
+`apps/api/uploads`); a hosted site uses S3 storage (Supabase or Cloudflare R2), set up as in the storage block of
 `apps/api/.env.example`. On Apple Silicon, Docker runs the PostGIS image under emulation, since it's
 published for amd64 only.
 
@@ -144,6 +144,6 @@ Good to know:
 
 ```
 apps/web        Next.js 16 app (guest, host and admin UI)
-apps/api        NestJS 11 modular monolith: src/main.ts (HTTP) and src/worker.ts (BullMQ workers)
+apps/api        NestJS 11 modular monolith: src/main.ts (HTTP), src/worker.ts (BullMQ workers), src/combined.ts (both)
 packages/shared API contract: zod schemas, DTO types, pricing, booking state machine, queues
 ```
