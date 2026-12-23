@@ -5,7 +5,10 @@ export function siteSettings(env: Record<string, string | undefined>) {
   if (indexing && url.protocol !== 'https:') {
     throw new Error('SITE_INDEXING=on needs SITE_URL set to the public address, e.g. https://hongwang.example');
   }
-  return { url: url.origin, indexing };
+  // Google Search Console's proof of ownership: its code, or the whole <meta> tag it offers to copy.
+  const tag = env.GOOGLE_SITE_VERIFICATION?.trim();
+  const googleVerification = tag?.match(/content="([^"]+)"/)?.[1] ?? (tag || undefined);
+  return { url: url.origin, indexing, googleVerification };
 }
 
 export const SITE = siteSettings(process.env);
