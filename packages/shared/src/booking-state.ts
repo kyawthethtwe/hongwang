@@ -8,6 +8,7 @@ import type { BookingActor, BookingStatus } from './enums';
  *       ├─reject/24h──▶ rejected / expired           └─cancel──▶ cancelled (refund per policy)
  *       └─guest cancel─▶ cancelled                   (payment_hold: 15 min TTL ─▶ expired)
  *
+ * A guest can also move a request to `payment_hold` by accepting the host's special offer.
  * Instant book skips `requested` and starts at `payment_hold`.
  * Statuses in DATE_HOLDING_STATUSES occupy the calendar: the Postgres EXCLUDE constraint on
  * (listing_id, stay) applies only to rows in these statuses, so two can never overlap.
@@ -18,11 +19,14 @@ export const TERMINAL_STATUSES = ['completed', 'rejected', 'expired', 'cancelled
 
 /** How long a host has to answer a request. */
 export const REQUEST_TTL_MS = 24 * 60 * 60 * 1000;
+/** How long a guest has to accept a special offer; each new offer starts it again. */
+export const OFFER_TTL_MS = 24 * 60 * 60 * 1000;
 /** How long dates are held while the guest pays. */
 export const PAYMENT_HOLD_TTL_MS = 15 * 60 * 1000;
 
 export type BookingTransition =
   | 'approve'
+  | 'accept_offer'
   | 'reject'
   | 'expire'
   | 'pay'
@@ -33,6 +37,7 @@ type Rule = { from: BookingStatus; to: BookingStatus; by: readonly BookingActor[
 
 export const BOOKING_TRANSITIONS: Record<BookingTransition, readonly Rule[]> = {
   approve: [{ from: 'requested', to: 'payment_hold', by: ['host'] }],
+  accept_offer: [{ from: 'requested', to: 'payment_hold', by: ['guest'] }],
   reject: [{ from: 'requested', to: 'rejected', by: ['host'] }],
   expire: [
     { from: 'requested', to: 'expired', by: ['system'] },

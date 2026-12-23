@@ -1,5 +1,5 @@
 /**
- * Email + password auth against real Postgres (implementation plan, M0 5.4): register, login,
+ * Email + password auth against real Postgres: register, login,
  * refresh-token rotation, reuse detection, logout and password reset, through AuthService with
  * the real SessionsService and TokenService. Email is a jest mock (it captures the reset link).
  *
@@ -15,6 +15,7 @@ import { createDatabase, type Database } from '../src/database/database.module';
 import { sessions, users } from '../src/database/schema';
 import type { StorageService } from '../src/infra/storage/storage.service';
 import { AuthService } from '../src/modules/auth/auth.service';
+import type { GoogleProfile } from '../src/modules/auth/google';
 import { GoogleOAuthService } from '../src/modules/auth/google-oauth.service';
 import { TokenService } from '../src/modules/auth/token.service';
 import { REFRESH_REUSE_GRACE_MS } from '../src/modules/auth/tokens';
@@ -156,6 +157,53 @@ describeDb('AuthService (real Postgres)', () => {
     const [row] = await db.select().from(users).where(eq(users.id, response.user.id));
     expect(row!.emailVerifiedAt).toBeInstanceOf(Date);
     expect(sendEmail.mock.calls.filter((c) => (c[0] as { template: string }).template === 'password-reset')).toHaveLength(1);
+  });
+
+  const googleAnn: GoogleProfile = {
+    sub: 'g-ann',
+    email: 'ann@e2e.test',
+    emailVerified: true,
+    givenName: 'Ann',
+    familyName: 'Lee',
+    name: 'Ann Lee',
+    picture: 'https://lh3.googleusercontent.com/a/ann',
+  };
+
+  it('Google sign-in: creates the account once, then signs in to the same one', async () => {
+    const first = await auth.googleSignIn(googleAnn, META);
+    const second = await auth.googleSignIn(googleAnn, META);
+    expect([first.ok, second.ok]).toEqual([true, true]);
+    const rows = await db.select().from(users);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ email: 'ann@e2e.test', googleId: 'g-ann', passwordHash: null, avatarUrl: googleAnn.picture });
+    expect(rows[0]!.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(await liveSessions(rows[0]!.id)).toHaveLength(2);
+  });
+
+  it('Google sign-in to a verified account keeps its password and devices', async () => {
+    const { response } = await auth.register(ANN, META);
+    await db.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.id, response.user.id));
+    expect((await auth.googleSignIn(googleAnn, META)).ok).toBe(true);
+    await expect(auth.login({ email: 'ann@e2e.test', password: PASSWORD }, META)).resolves.toBeDefined();
+    expect(await liveSessions(response.user.id)).toHaveLength(3);
+  });
+
+  it('Google sign-in to a never-verified account drops the old password and signs out its devices', async () => {
+    const { response } = await auth.register(ANN, META);
+    expect((await auth.googleSignIn(googleAnn, META)).ok).toBe(true);
+    const [row] = await db.select().from(users).where(eq(users.id, response.user.id));
+    expect(row).toMatchObject({ googleId: 'g-ann', passwordHash: null });
+    expect(row!.emailVerifiedAt).toBeInstanceOf(Date);
+    // Only the Google session is left; the password from sign-up no longer works.
+    expect(await liveSessions(response.user.id)).toHaveLength(1);
+    await expect(auth.login({ email: 'ann@e2e.test', password: PASSWORD }, META)).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('an unverified Google email can’t open an existing account', async () => {
+    const { response } = await auth.register(ANN, META);
+    const outcome = await auth.googleSignIn({ ...googleAnn, emailVerified: false }, META);
+    expect(outcome).toEqual({ ok: false, error: 'google_email_unverified' });
+    expect((await db.select().from(users).where(eq(users.id, response.user.id)))[0]!.googleId).toBeNull();
   });
 
   it('disconnecting Google needs a password first', async () => {

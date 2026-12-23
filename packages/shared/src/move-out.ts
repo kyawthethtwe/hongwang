@@ -4,7 +4,7 @@ import type { Satang } from './money';
 import { MAX_STAY_MONTHS, MONTHLY_NOTICE_DAYS } from './monthly';
 import { RENT_NOTICE_DAYS, rentForDays } from './rent';
 
-/** Moving out of a monthly stay (docs/implementation-plan.md "M5 rules"). Day counts are Bangkok calendar days. */
+/** Moving out of a monthly stay (rules: docs/architecture.md, "Monthly stays"). Day counts are Bangkok calendar days. */
 
 /** Ask to stay longer at least this long before move-out, so the next rent notice is on time. */
 export const EXTENSION_ASK_DAYS = RENT_NOTICE_DAYS;

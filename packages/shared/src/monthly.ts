@@ -5,7 +5,7 @@ import { HOST_CANCELLATION_FEE_RATE, HOST_FEE_RATE } from './pricing';
 import { rentNoticeOn } from './rent';
 
 /**
- * Monthly stays (M5, docs/implementation-plan.md "M5 rules"). Rent by the calendar month from the
+ * Monthly stays (rules: docs/architecture.md, "Monthly stays"). Rent by the calendar month from the
  * move-in day and a deposit Hongwang holds; electricity and water are paid to the host directly at
  * the listing's rates. No guest service fee; the host fee is 5% of the rent only.
  */

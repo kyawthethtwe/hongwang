@@ -16,6 +16,7 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { IdentityModule } from './modules/identity/identity.module';
 import { PayoutsModule } from './modules/payouts/payouts.module';
+import { DataExportModule } from './modules/data-export/data-export.module';
 import { DisputesModule } from './modules/disputes/disputes.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MoveOutModule } from './modules/move-out/move-out.module';
@@ -31,6 +32,7 @@ import { UsersModule } from './modules/users/users.module';
     CoreModule,
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }]),
     AuthModule,
+    DataExportModule,
     UsersModule,
     ListingsModule,
     SearchModule,

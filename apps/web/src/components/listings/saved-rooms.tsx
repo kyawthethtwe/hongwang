@@ -1,6 +1,7 @@
 'use client';
 
 import type { SavedListingDto } from '@hongwang/shared';
+import { TrendingDown } from 'lucide-react';
 import Link from 'next/link';
 import { useQueryStates } from 'nuqs';
 import { toast } from 'sonner';
@@ -9,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Banner, EmptyState } from '@/components/ui/feedback';
 import { PageTitle } from '@/components/ui/surfaces';
 import { useSession } from '@/lib/auth/session';
-import { formatStayShort, pluralize } from '@/lib/format';
+import { formatStayShort, formatTHB, pluralize } from '@/lib/format';
 import { loginHref, useSavedListings, useToggleSaved } from '@/lib/queries/saved';
 import { cn } from '@/lib/utils';
 import { ListingCard, ListingCardSkeleton } from './listing-card';
@@ -55,7 +56,7 @@ export function SavedRooms() {
           </Button>
         }
       >
-        Tap the heart on any room to keep it here.
+        Tap the heart on any room to keep it here. We’ll tell you if its price drops.
       </EmptyState>
     );
   } else if (sessionLoading || query.isPending) {
@@ -89,7 +90,7 @@ export function SavedRooms() {
           </Button>
         }
       >
-        Tap the heart on any room to keep it here.
+        Tap the heart on any room to keep it here. We’ll tell you if its price drops.
       </EmptyState>
     );
   } else {
@@ -112,11 +113,19 @@ export function SavedRooms() {
               </button>
             }
             footer={
-              item.available !== null && stay ? (
-                <p className={cn('m-0 text-sm font-medium', item.available ? 'text-brand-hover' : 'text-muted')}>
-                  {item.available ? 'Available for your dates' : `Booked for ${formatStayShort(stay.checkIn, stay.checkOut)}`}
-                </p>
-              ) : null
+              <>
+                {item.priceDrop !== null && (
+                  <p className="m-0 inline-flex items-center gap-1.5 text-sm font-semibold text-brand-hover">
+                    <TrendingDown aria-hidden className="size-4" />
+                    Price dropped {formatTHB(item.priceDrop)} a night
+                  </p>
+                )}
+                {item.available !== null && stay && (
+                  <p className={cn('m-0 text-sm font-medium', item.available ? 'text-brand-hover' : 'text-muted')}>
+                    {item.available ? 'Available for your dates' : `Booked for ${formatStayShort(stay.checkIn, stay.checkOut)}`}
+                  </p>
+                )}
+              </>
             }
           />
         ))}

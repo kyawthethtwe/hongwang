@@ -49,7 +49,7 @@ export class BookingLifecycleService {
     return true;
   }
 
-  /** requested -> expired once request_expires_at has passed (the host didn't answer). */
+  /** requested -> expired once request_expires_at has passed: the host didn't answer, or the guest didn't take the offer. */
   async expireRequest(bookingId: string, now = new Date()): Promise<boolean> {
     const row = await applyTransition(this.db, {
       booking: { id: bookingId, status: 'requested' },
@@ -57,10 +57,10 @@ export class BookingLifecycleService {
       actor: 'system',
       set: { expiredAt: now },
       where: lte(bookings.requestExpiresAt, now),
-      note: 'Host didn’t answer in time',
+      note: 'No answer in time',
     });
     if (!row) return false;
-    await this.emails.expired(bookingId, 'request');
+    await this.emails.expired(bookingId, row.offerSentAt ? 'offer' : 'request');
     return true;
   }
 

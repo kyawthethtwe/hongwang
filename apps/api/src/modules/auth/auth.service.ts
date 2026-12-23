@@ -327,15 +327,23 @@ export class AuthService {
         if (target.suspendedAt) return { ok: false, error: 'suspended' };
         const verifies =
           !target.emailVerifiedAt && profile.emailVerified && !!target.email && target.email.toLowerCase() === profile.email;
-        const [linked] = await this.db
-          .update(users)
-          .set({
-            googleId: profile.sub,
-            ...(verifies ? { emailVerifiedAt: now } : {}),
-            ...(!target.avatarUrl && profile.picture ? { avatarUrl: profile.picture } : {}),
-          })
-          .where(eq(users.id, target.id))
-          .returning();
+        // Nobody proved they own this email before, so whoever set the password may be someone else:
+        // drop it and sign out their devices.
+        const takeOver = verifies && !connectFor;
+        const linked = await this.db.transaction(async (tx) => {
+          const [row] = await tx
+            .update(users)
+            .set({
+              googleId: profile.sub,
+              ...(verifies ? { emailVerifiedAt: now } : {}),
+              ...(takeOver ? { passwordHash: null } : {}),
+              ...(!target.avatarUrl && profile.picture ? { avatarUrl: profile.picture } : {}),
+            })
+            .where(eq(users.id, target.id))
+            .returning();
+          if (takeOver) await this.sessions.revokeAll(target.id, {}, tx);
+          return row;
+        });
         if (connectFor) return { ok: true, result: null };
         return { ok: true, result: await this.signIn(linked!, meta, false) };
       }

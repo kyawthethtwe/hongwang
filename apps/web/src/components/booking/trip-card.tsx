@@ -19,6 +19,13 @@ export function tripCardContent(b: BookingDto, now: number, today = todayInBangk
   switch (b.status) {
     case 'requested': {
       const left = b.requestExpiresAt ? hoursLeft(b.requestExpiresAt, now) : null;
+      if (b.offer) {
+        return {
+          note: `${host} offers you ${formatTHB(b.offer.total)} instead of ${formatTHB(b.pricing.total)}.${left ? ` You have ${left} to accept.` : ''}`,
+          primary: { label: 'See the offer', href: trip, solid: true },
+          secondary: { label: 'Cancel request', href: cancel },
+        };
+      }
       return {
         note: `${left ? `${host} has ${left} to respond.` : `Waiting for ${host}.`} You have not been charged.`,
         primary: { label: 'View request', href: trip },
@@ -86,7 +93,9 @@ export function tripCardContent(b: BookingDto, now: number, today = todayInBangk
       return {
         note: b.holdExpiresAt
           ? 'The payment hold ran out before payment. You were not charged.'
-          : `${host} didn’t respond in time. You were not charged.`,
+          : b.offer
+            ? 'The special offer ran out. You were not charged.'
+            : `${host} didn’t respond in time. You were not charged.`,
         primary: { label: 'Check the dates again', href: listingHref(b) },
       };
   }

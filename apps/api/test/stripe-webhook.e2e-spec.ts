@@ -1,5 +1,5 @@
 /**
- * Stripe webhook replay (implementation plan, M0 5.3): Stripe delivers at least once, sometimes the
+ * Stripe webhook replay: Stripe delivers at least once, sometimes the
  * same event twice and even at the same time. The second delivery must change nothing: one
  * confirmation, one payment row, one booking event, one set of emails (stripe_events + the
  * conditional status update). The real Stripe SDK checks the signatures; nothing calls Stripe.

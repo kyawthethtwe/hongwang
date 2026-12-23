@@ -49,6 +49,8 @@ export const bookings = pgTable(
     nightlyPrices: jsonb('nightly_prices').$type<NightPrice[]>().notNull(),
     nightsSubtotal: integer('nights_subtotal').notNull(),
     weeklyDiscount: integer('weekly_discount').notNull().default(0),
+    /** Taken off by an accepted special offer; nights_total is what's left. */
+    offerDiscount: integer('offer_discount').notNull().default(0),
     nightsTotal: integer('nights_total').notNull(),
     cleaningFee: integer('cleaning_fee').notNull(),
     serviceFee: integer('service_fee').notNull(),
@@ -56,6 +58,9 @@ export const bookings = pgTable(
     hostFee: integer('host_fee').notNull(),
     hostPayout: integer('host_payout').notNull(),
     currency: varchar('currency', { length: 3 }).notNull().default('THB'),
+    /** The host's latest special offer for all the nights. The price above changes when the guest accepts. */
+    offerNightsTotal: integer('offer_nights_total'),
+    offerSentAt: tstz('offer_sent_at'),
     // monthly stays: locked terms (null for nightly stays, deposit 0)
     months: integer('months'),
     monthlyRent: integer('monthly_rent'),

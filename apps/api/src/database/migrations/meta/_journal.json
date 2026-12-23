@@ -162,6 +162,13 @@
       "when": 1798030432876,
       "tag": "0022_remove_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798031913470,
+      "tag": "0023_offers_alerts_export",
+      "breakpoints": true
     }
   ]
 }

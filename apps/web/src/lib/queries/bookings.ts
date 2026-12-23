@@ -9,6 +9,7 @@ import {
   type MonthlyQuoteDto,
   type MonthlyQuoteInput,
   type MyBookingsQuery,
+  type OfferInput,
   type PaymentIntentDto,
   type CheckoutPaymentMethod,
   type QuoteDto,
@@ -121,6 +122,16 @@ export function useCancelBooking(id: string) {
   return useMutation({
     mutationFn: (input: CancelBookingInput) => apiFetch<BookingDto>(`/bookings/${id}/cancel`, { method: 'POST', body: input }),
     onSuccess: (dto) => afterBookingChange(qc, dto),
+  });
+}
+
+/** Accepts the host's special offer. A 409 means the price or the dates changed, so the trip is loaded again. */
+export function useAcceptOffer(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: OfferInput) => apiFetch<BookingDto>(`/bookings/${id}/offer/accept`, { method: 'POST', body: input }),
+    onSuccess: (dto) => afterBookingChange(qc, dto),
+    onError: () => qc.invalidateQueries({ queryKey: bookingKeys.detail(id) }),
   });
 }
 

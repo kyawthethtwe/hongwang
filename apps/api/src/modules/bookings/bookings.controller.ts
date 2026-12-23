@@ -12,6 +12,7 @@ import {
   CreateMonthlyBookingBody,
   MonthlyQuoteBody,
   MyBookingsQueryDto,
+  OfferBody,
   QuoteBody,
 } from './bookings.dto';
 
@@ -82,6 +83,18 @@ export class BookingsController {
   @HttpCode(200)
   approve(@CurrentUser() user: AuthUser, @Param() params: BookingIdParams): Promise<BookingDto> {
     return this.bookings.approve(user, params.id);
+  }
+
+  @Post(':id/offer')
+  @HttpCode(200)
+  offer(@CurrentUser() user: AuthUser, @Param() params: BookingIdParams, @Body() body: OfferBody): Promise<BookingDto> {
+    return this.bookings.sendOffer(user, params.id, body);
+  }
+
+  @Post(':id/offer/accept')
+  @HttpCode(200)
+  acceptOffer(@CurrentUser() user: AuthUser, @Param() params: BookingIdParams, @Body() body: OfferBody): Promise<BookingDto> {
+    return this.bookings.acceptOffer(user, params.id, body);
   }
 
   /** The body is optional (`{ reason? }`), so it's parsed here instead of by a DTO class. */

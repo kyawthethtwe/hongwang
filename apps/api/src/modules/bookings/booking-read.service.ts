@@ -1,4 +1,4 @@
-import { freeCancellationUntil, monthlyFreeCancellationUntil, type BookingDto, type BookingMonthlyDto } from '@hongwang/shared';
+import { freeCancellationUntil, monthlyFreeCancellationUntil, stayFees, type BookingDto, type BookingMonthlyDto, type BookingOfferDto } from '@hongwang/shared';
 import { Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNotNull, isNull, sql, type BuildQueryResult, type ExtractTablesWithRelations, type SQL } from 'drizzle-orm';
 import type { AuthUser } from '../../common/auth';
@@ -108,6 +108,7 @@ export class BookingReadService {
         nightly: r.nightlyPrices,
         nightsSubtotal: r.nightsSubtotal,
         weeklyDiscount: r.weeklyDiscount,
+        offerDiscount: r.offerDiscount,
         nightsTotal: r.nightsTotal,
         cleaningFee: r.cleaningFee,
         serviceFee: r.serviceFee,
@@ -116,6 +117,7 @@ export class BookingReadService {
         hostPayout: r.hostPayout,
         currency: 'THB',
       },
+      offer: unacceptedOffer(r),
       cancellationPolicy: r.cancellationPolicy,
       freeCancellationUntil:
         r.stayType === 'monthly' ? monthlyFreeCancellationUntil(r.checkIn) : freeCancellationUntil(r.cancellationPolicy, r.checkIn),
@@ -150,6 +152,12 @@ export class BookingReadService {
           : null,
     };
   }
+}
+
+/** An offer that wasn't accepted: still open, or it ran out with the request. */
+function unacceptedOffer(r: typeof bookings.$inferSelect): BookingOfferDto | null {
+  if ((r.status !== 'requested' && r.status !== 'expired') || r.offerDiscount > 0 || r.offerNightsTotal === null || !r.offerSentAt) return null;
+  return { nightsTotal: r.offerNightsTotal, ...stayFees(r.offerNightsTotal, r.cleaningFee), sentAt: r.offerSentAt.toISOString() };
 }
 
 /** The locked terms of a monthly booking (the DB check guarantees them when stay_type is monthly). */

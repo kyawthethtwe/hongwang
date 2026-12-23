@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasFilters, loadSearchParams, serializeSearch, stayOf, toApiSearchQuery, type SearchState } from './search-params';
+import { hasFilters, loadSearchParams, searchSummary, serializeSearch, stayOf, toApiSearchQuery, type SearchState } from './search-params';
 
 const state = (over: Partial<SearchState> = {}): SearchState => ({
   place: null,
@@ -20,6 +20,15 @@ const state = (over: Partial<SearchState> = {}): SearchState => ({
   sort: null,
   bbox: null,
   ...over,
+});
+
+describe('searchSummary', () => {
+  it('says where, when and how many', () => {
+    expect(searchSummary(state({ checkIn: '2026-12-12', checkOut: '2026-12-15', guests: 2 }), 'Ari, Bangkok')).toEqual(['Ari, Bangkok', 'Dec 12 – 15', '2 guests']);
+    expect(searchSummary(state(), 'Bangkok')).toEqual(['Bangkok', 'Any dates', '1 guest']);
+    expect(searchSummary(state({ stay: 'monthly', moveIn: '2027-01-05', months: 3 }), 'Bangkok')).toEqual(['Bangkok', 'From Jan 5', '3 months', '1 guest']);
+    expect(searchSummary(state({ stay: 'monthly', months: 99 }), 'Bangkok')).toEqual(['Bangkok', 'Monthly stay', '1 guest']);
+  });
 });
 
 describe('search URL params', () => {

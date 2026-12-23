@@ -108,6 +108,8 @@ export interface HostDashboardDto {
   pendingRequests: BookingDto[];
   /** Oldest request's expiry, to show "Oldest expires in 19 h". */
   oldestRequestExpiresAt: string | null;
+  /** Requests with a special offer the guest hasn't answered yet; not in `pendingRequests`. */
+  openOffers: BookingDto[];
   arrivingSoon: { count: number; bookings: BookingDto[] };
   /** The next scheduled payout; `date` is the Bangkok day it releases. */
   nextPayout: { amount: Satang; date: IsoDate; guestName: string } | null;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { guestRefund, hostCancellationRefund } from './cancellation';
 import { nextStatus } from './booking-state';
-import { nightsPriceLabel, quoteStay } from './pricing';
+import { nightsPriceLabel, offerPriceError, quoteStay, stayFees } from './pricing';
 
 // Numbers from the design: Sunny studio, ฿1,200 x 3 nights, ฿300 cleaning.
 const studio = { checkIn: '2026-12-12', checkOut: '2026-12-15', basePrice: 120000, cleaningFee: 30000 };
@@ -65,5 +65,27 @@ describe('state machine', () => {
     expect(nextStatus('payment_hold', 'pay', 'system')).toBe('confirmed');
     expect(nextStatus('confirmed', 'cancel', 'host')).toBe('cancelled');
     expect(nextStatus('completed', 'cancel', 'admin')).toBeNull();
+  });
+});
+
+describe('special offers', () => {
+  it('works the fees out from the offered price, like a normal quote', () => {
+    const q = quoteStay(studio);
+    expect(stayFees(q.nightsTotal, q.cleaningFee)).toEqual({ serviceFee: q.serviceFee, total: q.total, hostFee: q.hostFee, hostPayout: q.hostPayout });
+    // ฿3,000 instead of ฿3,600 for the nights, ฿300 cleaning.
+    expect(stayFees(300000, 30000)).toEqual({ serviceFee: 33000, total: 363000, hostFee: 15000, hostPayout: 315000 });
+  });
+
+  it('takes a lower price, down to ฿100 a night', () => {
+    expect(offerPriceError(300000, 360000, 3)).toBeNull();
+    expect(offerPriceError(30000, 360000, 3)).toBeNull();
+    expect(offerPriceError(360000, 360000, 3)).toBe('Offer less than ฿3,600, the price now');
+    expect(offerPriceError(29900, 360000, 3)).toBe('Offer at least ฿300 (฿100 a night)');
+  });
+
+  it('lets only the guest accept, and only a request', () => {
+    expect(nextStatus('requested', 'accept_offer', 'guest')).toBe('payment_hold');
+    expect(nextStatus('requested', 'accept_offer', 'host')).toBeNull();
+    expect(nextStatus('payment_hold', 'accept_offer', 'guest')).toBeNull();
   });
 });

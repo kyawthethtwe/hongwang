@@ -2,6 +2,7 @@ import {
   AMENITY_LABELS,
   CANCELLATION_POLICY_INFO,
   PROPERTY_TYPE_LABELS,
+  REPLY_TIME_LABELS,
   ROOM_TYPE_LABELS,
   type ListingDetailDto,
 } from '@hongwang/shared';
@@ -31,7 +32,7 @@ export function floorLabel(floor: number | null) {
 export function HostSummary({ listing }: { listing: ListingDetailDto }) {
   const { host } = listing;
   const since = new Date(host.hostingSince).getUTCFullYear();
-  const meta = [host.identityVerified ? 'ID verified' : null, `Hosting since ${since}`].filter(Boolean).join(' · ');
+  const meta = [host.identityVerified ? 'ID verified' : null, `Hosting since ${since}`, host.replyTime && REPLY_TIME_LABELS[host.replyTime]].filter(Boolean).join(' · ');
   return (
     <section aria-label="Host" className="flex flex-wrap items-center gap-4 border-b border-line pb-7">
       <Avatar name={host.displayName} initials={host.initials} src={host.avatarUrl} size={56} />

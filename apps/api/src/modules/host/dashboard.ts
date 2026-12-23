@@ -54,10 +54,11 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
   const arrivingUntil = addDays(today, ARRIVING_WINDOW_DAYS);
 
   // Requests still open, the one expiring first on top. Rows past their expiry are waiting for
-  // the sweep and can't be approved any more, so they're left out.
-  const pendingRequests = bookings
+  // the sweep and can't be approved any more, so they're left out. With an offer it's the guest's turn.
+  const open = bookings
     .filter((b) => b.status === 'requested' && time(b.requestExpiresAt) > nowMs)
     .sort((a, b) => time(a.requestExpiresAt) - time(b.requestExpiresAt));
+  const pendingRequests = open.filter((b) => !b.offer);
 
   const live = bookings.filter((b) => b.status === 'confirmed' || b.status === 'payment_hold');
   const arriving = live.filter((b) => b.checkIn >= today && b.checkIn < arrivingUntil).sort(byCheckIn);
@@ -91,6 +92,7 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
     greetingName: input.greetingName,
     pendingRequests,
     oldestRequestExpiresAt: pendingRequests[0]?.requestExpiresAt ?? null,
+    openOffers: open.filter((b) => b.offer),
     arrivingSoon: { count: arriving.length, bookings: arriving },
     nextPayout: nextPayout
       ? { amount: nextPayout.payout!.net, date: todayInBangkok(new Date(nextPayout.payout!.releaseAt)), guestName: nextPayout.guest.firstName }

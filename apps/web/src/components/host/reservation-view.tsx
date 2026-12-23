@@ -15,6 +15,7 @@ import { MoveOutPanel } from './move-out-panel';
 import { PageSkeleton, QueryError } from './query-state';
 import { RentTable } from './rent-table';
 import { RequestActions } from './request-actions';
+import { SpecialOfferDialog } from './special-offer-dialog';
 import { BookingStatusBadge } from './status-badge';
 import { leftUntil, useNow } from './use-now';
 import { stayLength } from '@/components/booking/booking-format';
@@ -51,7 +52,9 @@ function StatusBanner({ b }: { b: BookingDto }) {
   if (b.status === 'expired') {
     return (
       <Banner tone="info" className="mb-6">
-        {b.requestExpiresAt && !b.holdExpiresAt
+        {b.offer
+          ? `${first} didn’t accept your offer in time, so the request expired. ${first} wasn’t charged.`
+          : b.requestExpiresAt && !b.holdExpiresAt
           ? `This request expired before it was answered. ${first} wasn’t charged.`
           : `${first} didn’t pay in time, so the dates were released. Nobody was charged.`}
       </Banner>
@@ -109,10 +112,12 @@ function Manage({ b }: { b: BookingDto }) {
     body = (
       <>
         <p className="m-0 text-ink-2">
-          {first} is waiting for your answer
-          {b.requestExpiresAt ? `. Respond within ${leftUntil(b.requestExpiresAt, now)} or the request expires.` : '.'}
+          {b.offer
+            ? `You offered ${formatTHB(b.offer.nightsTotal)} for the nights, so ${first} pays ${formatTHB(b.offer.total)} in total.${b.requestExpiresAt ? ` ${first} has ${leftUntil(b.requestExpiresAt, now)} to accept.` : ''} The dates aren’t held until then.`
+            : `${first} is waiting for your answer${b.requestExpiresAt ? `. Respond within ${leftUntil(b.requestExpiresAt, now)} or the request expires.` : '.'}`}
         </p>
         <RequestActions booking={b} className="max-w-md" />
+        {!b.monthly && <SpecialOfferDialog booking={b} />}
       </>
     );
   } else if (b.status === 'payment_hold') {
@@ -181,6 +186,12 @@ function Payout({ b }: { b: BookingDto }) {
               <dd className="m-0 font-tabular">{formatTHB(-p.weeklyDiscount)}</dd>
             </div>
           )}
+          {p.offerDiscount > 0 && (
+            <div className={row}>
+              <dt className="text-ink-2">Special offer</dt>
+              <dd className="m-0 font-tabular">{formatTHB(-p.offerDiscount)}</dd>
+            </div>
+          )}
           {!b.monthly && (
             <div className={row}>
               <dt className="text-ink-2">Cleaning fee</dt>
@@ -222,6 +233,7 @@ const bangkokDay = (iso: string) => formatDay(todayInBangkok(new Date(iso)));
 function payoutNote(b: BookingDto): string {
   const p = b.payout;
   if (!p) {
+    if (b.status === 'requested' && b.offer) return `If ${b.guest.firstName} accepts your offer, you get ${formatTHB(b.offer.hostPayout)} instead.`;
     if (b.status === 'requested' || b.status === 'payment_hold') return 'Paid out 24 hours after check-in, once the guest has paid.';
     return 'No payout: this booking didn’t go ahead.';
   }

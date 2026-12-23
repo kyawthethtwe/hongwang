@@ -25,6 +25,10 @@ export const nightsLabel = (checkIn: IsoDate, checkOut: IsoDate) => {
   return `${n} night${n === 1 ? '' : 's'}`;
 };
 
+/** '12 KB', '1.4 MB' */
+export const formatFileSize = (bytes: number) =>
+  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
 export const pluralize = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** '2 days ago', 'in 19 hours' */

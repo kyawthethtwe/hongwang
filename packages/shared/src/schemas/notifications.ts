@@ -33,7 +33,7 @@ export const NOTIFICATION_EVENT_INFO: Record<
   },
   messages: { label: 'Messages', sub: 'New messages from hosts or guests', lockedChannels: [], defaults: ['email'] },
   reminders: { label: 'Trip reminders', sub: 'Check-in details and reviews to write', lockedChannels: [], defaults: ['email'] },
-  price_drops: { label: 'Saved rooms', sub: 'Price drops and availability', lockedChannels: [], defaults: ['email'] },
+  price_drops: { label: 'Saved rooms', sub: 'When a room you saved gets cheaper', lockedChannels: [], defaults: ['email'] },
   news: { label: 'Tips and offers', sub: 'Occasional news from Hongwang', lockedChannels: [], defaults: [] },
 };
 

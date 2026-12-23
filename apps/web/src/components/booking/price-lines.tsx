@@ -2,7 +2,7 @@ import { addMonths, nightsPriceLabel, type BookingDto, type BookingMonthlyDto, t
 import { formatShortDay, formatTHB, pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-type Pricing = Pick<PriceQuote, 'nightly' | 'nightsSubtotal' | 'weeklyDiscount' | 'cleaningFee' | 'serviceFee' | 'total'>;
+type Pricing = Pick<PriceQuote, 'nightly' | 'nightsSubtotal' | 'weeklyDiscount' | 'cleaningFee' | 'serviceFee' | 'total'> & { offerDiscount?: number };
 
 function Row({ label, value, strong, className }: { label: React.ReactNode; value: React.ReactNode; strong?: boolean; className?: string }) {
   return (
@@ -15,7 +15,7 @@ function Row({ label, value, strong, className }: { label: React.ReactNode; valu
 
 /**
  * Price breakdown used by the reserve card, checkout summary and trip receipt:
- * nights, weekly discount, cleaning fee, service fee, total.
+ * nights, discounts, cleaning fee, service fee, total.
  */
 export function PriceLines({
   pricing,
@@ -33,6 +33,7 @@ export function PriceLines({
     <dl className={cn('m-0 flex flex-col gap-2.5', className)}>
       <Row label={nightsPriceLabel(pricing.nightly, pricing.nightsSubtotal)} value={formatTHB(pricing.nightsSubtotal)} />
       {pricing.weeklyDiscount > 0 && <Row label="Weekly discount" value={formatTHB(-pricing.weeklyDiscount)} />}
+      {!!pricing.offerDiscount && <Row label="Special offer" value={formatTHB(-pricing.offerDiscount)} />}
       {pricing.cleaningFee > 0 && <Row label="Cleaning fee" value={formatTHB(pricing.cleaningFee)} />}
       <Row label="Service fee" value={formatTHB(pricing.serviceFee)} />
       <Row label={totalLabel} value={formatTHB(pricing.total)} strong className="border-t border-line pt-3" />

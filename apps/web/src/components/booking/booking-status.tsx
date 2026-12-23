@@ -6,10 +6,10 @@ import { Badge } from '@/components/ui/feedback';
 type Tone = 'neutral' | 'brand' | 'warn' | 'danger' | 'info';
 
 /** Guest wording for a booking's status (design B1/B2): "Request sent", "Cancelled by you" ... */
-export function guestStatus(b: Pick<BookingDto, 'status' | 'cancelledBy' | 'holdExpiresAt'>, now: number): { label: string; tone: Tone } {
+export function guestStatus(b: Pick<BookingDto, 'status' | 'cancelledBy' | 'holdExpiresAt' | 'offer'>, now: number): { label: string; tone: Tone } {
   switch (b.status) {
     case 'requested':
-      return { label: 'Request sent', tone: 'neutral' };
+      return b.offer ? { label: 'Special offer', tone: 'brand' } : { label: 'Request sent', tone: 'neutral' };
     case 'payment_hold':
       return b.holdExpiresAt && Date.parse(b.holdExpiresAt) <= now
         ? { label: 'Hold expired', tone: 'neutral' }

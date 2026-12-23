@@ -42,6 +42,16 @@ export function stayTimeline(b: BookingDto, now: number, today: IsoDate): Timeli
   switch (b.status) {
     case 'requested': {
       const left = b.requestExpiresAt ? hoursLeft(b.requestExpiresAt, now) : null;
+      if (b.offer) {
+        steps = [
+          booked,
+          { title: `Accept ${host}’s offer`, when: `${formatTHB(b.offer.total)} instead of ${formatTHB(b.pricing.total)}${left ? ` · ${left} left` : ''}`, state: 'next' },
+          { title: `Pay within ${payWindowLabel(b)}`, when: 'Right after you accept', state: 'later' },
+          checkIn,
+          checkOut,
+        ];
+        break;
+      }
       steps = [
         booked,
         { title: `${host} accepts`, when: left ? `${host} has ${left} to respond` : 'Waiting for an answer', state: 'next' },
@@ -79,7 +89,7 @@ export function stayTimeline(b: BookingDto, now: number, today: IsoDate): Timeli
       steps = [booked, stopped(`Declined by ${host}`, 'You were not charged')];
       break;
     case 'expired':
-      steps = [booked, stopped('Expired', b.holdExpiresAt ? 'The payment hold ran out · no charge' : `${host} didn’t respond in time · no charge`)];
+      steps = [booked, stopped('Expired', b.holdExpiresAt ? 'The payment hold ran out · no charge' : b.offer ? 'The special offer ran out · no charge' : `${host} didn’t respond in time · no charge`)];
       break;
   }
   // The first step that isn't done yet is the next one.

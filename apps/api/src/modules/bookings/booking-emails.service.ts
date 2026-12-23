@@ -1,4 +1,4 @@
-import { formatTHB, type BookingActor, type BookingEmailBase, type EmailJob, type EmailTemplate } from '@hongwang/shared';
+import { formatTHB, stayFees, type BookingActor, type BookingEmailBase, type EmailJob, type EmailTemplate } from '@hongwang/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { ENV, type Env } from '../../config/env';
@@ -68,13 +68,27 @@ export class BookingEmails {
     );
   }
 
+  /** The host sent a special offer (or changed it). */
+  offered(bookingId: string) {
+    return this.run(bookingId, async (c) => {
+      if (c.b.offerNightsTotal === null || !c.b.requestExpiresAt) return;
+      await this.send('booking-offer-guest', c.guest, {
+        ...c.base(c.guest, c.host),
+        total: formatTHB(stayFees(c.b.offerNightsTotal, c.b.cleaningFee).total),
+        oldTotal: formatTHB(c.b.total),
+        answerBy: formatBangkokDateTime(c.b.requestExpiresAt),
+        tripUrl: this.url(`/trips/${c.b.id}`),
+      });
+    });
+  }
+
   rejected(bookingId: string) {
     return this.run(bookingId, (c) =>
       this.send('booking-rejected-guest', c.guest, { ...c.base(c.guest, c.host), searchUrl: this.url('/') }),
     );
   }
 
-  expired(bookingId: string, reason: 'request' | 'hold') {
+  expired(bookingId: string, reason: 'request' | 'offer' | 'hold') {
     return this.run(bookingId, (c) =>
       this.send('booking-expired-guest', c.guest, {
         ...c.base(c.guest, c.host),

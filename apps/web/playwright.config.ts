@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 /**
- * Golden paths (implementation plan, M0 5.4) against a running, seeded app: locally `pnpm dev`
+ * Golden paths against a running, seeded app: locally `pnpm dev`
  * (web :3000 + API :4000) after `pnpm db:seed`; on staging, E2E_BASE_URL=https://... (5.6).
  * The tests pick free dates and undo what they create, so they can run again on the same data.
  *

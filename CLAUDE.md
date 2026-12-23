@@ -1,12 +1,11 @@
 # Hongwang
 
 Room-rental platform for Bangkok (portfolio project). Read `docs/architecture.md` first, then
-`docs/modules.md` for who owns what. `docs/design/*.dc.html` holds the UI
-designs that still have unbuilt parts; `docs/design/canvas.json` maps every board to its route. For
-finished screens, the app is the reference.
+`docs/modules.md` for who owns what. Every UI design is built, so the app is the reference;
+`docs/design/canvas.json` maps the board names in code comments ("design B6") to their routes.
 
-What to build next, in order, with the definition of done for every module:
-`docs/implementation-plan.md`. Tick its boxes as tasks land.
+What's left to do, the known gaps, what was dropped on purpose and when a feature counts as done:
+`docs/todo.md`. Keep it short: tick a box when it lands, delete the line once it's merged.
 
 ## Stack
 
@@ -45,7 +44,7 @@ pnpm --filter @hongwang/web test:e2e  # Playwright golden paths against a runnin
   (e.g. `feat/inbox`, `fix/listing-area`, `docs/...`, `chore/...`) that merges back into `dev`;
   don't commit to `dev` directly.
 - `main` is production. It only changes by merging `dev` into it; never commit to `main` directly.
-- Staging deploys from `dev`, production from `main` (implementation plan, M0 5.6).
+- Staging deploys from `dev`, production from `main`, once hosting is chosen (`docs/todo.md`).
 
 ### Commits
 - Conventional Commits: `type(scope): summary`, imperative, starting lower case, no trailing period,
@@ -105,7 +104,6 @@ pnpm --filter @hongwang/web test:e2e  # Playwright golden paths against a runnin
 ### Dependencies
 - **Library first.** Before writing custom code, look for a maintained, widely used, permissively
   licensed library that fits the stack, and use it. Write custom code only for Hongwang-specific
-  logic, or when the library costs more than it saves. The criteria and the review of existing code
-  are in `docs/implementation-plan.md` (section 4, P0); note the choice in the PR.
+  logic, or when it's short, tested code that a library wouldn't make simpler. Note the choice in the PR.
 - Add packages one at a time with `pnpm --filter <app> add <pkg>`, and never while other agents are
   working in the repo (lockfile races).

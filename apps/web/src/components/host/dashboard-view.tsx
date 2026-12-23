@@ -12,6 +12,7 @@ import { EmptyState } from '@/components/ui/feedback';
 import { PageTitle, SectionTitle, Stat } from '@/components/ui/surfaces';
 import { CreateListingButton } from './create-listing-button';
 import { DayStateLegend } from './day-state';
+import { OpenOffers } from './open-offers';
 import { PageSkeleton, QueryError } from './query-state';
 import { overlappingRequests, RequestCard } from './request-card';
 import type { RequestOutcome } from './request-actions';
@@ -148,6 +149,8 @@ export function DashboardView() {
           ))
         )}
       </section>
+
+      {data.openOffers.length > 0 && <OpenOffers offers={data.openOffers} now={now} />}
 
       <section
         aria-labelledby="timeline-title"
