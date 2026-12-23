@@ -1,9 +1,78 @@
 # Hongwang
 
-Room rental platform for Bangkok: search rooms near BTS/MRT on a map, request or instant-book,
-pay with Stripe (test mode), and run a landlord dashboard. Portfolio project.
+A room-rental platform for Bangkok. Guests search rooms near BTS and MRT stations on a map, book by
+the night or by the month, and pay with Stripe. Hosts run their rooms from a dashboard, and admins
+review listings, IDs, payouts and disputes.
 
-- Conventions for contributors and agents: [CLAUDE.md](CLAUDE.md)
+This is a portfolio project: Stripe runs in test mode only, so no real money moves.
+
+![Search results for Bangkok with a map and prices](.github/images/search.webp)
+
+## What it does
+
+**Guests**
+- Search by dates, price, room type and nearby stations, in a list and on a map
+- Book instantly, or send a request that the host answers within 24 hours
+- Pay by card or PromptPay, with a PDF receipt for every payment
+- Message the host, save rooms and get an email when one gets cheaper, and leave a review
+- Report a problem with a stay, and download all their data as a ZIP
+
+**Monthly stays**
+- Search by move-in day and length, then pay the first month and the deposit
+- Rent by saved card or by pay link, with notices, a reminder, and an end to stays that go unpaid
+- Leave early, stay longer, and settle the deposit with damage photos at move-out
+
+**Hosts**
+- Create listings with photos, prices by day, blocked dates and monthly terms
+- Approve, decline or answer a request with a special offer
+- Calendar, earnings, payouts and a CSV export
+
+**Admins**
+- Review listings and ID documents, handle reports and disputes, and send payouts
+- An audit log that can't be edited
+
+## Screens
+
+| | |
+|---|---|
+| ![Room page with photos, host and price](.github/images/room.webp) **Room page** | ![Host dashboard with two requests waiting](.github/images/host-today.webp) **Host dashboard** |
+| ![Monthly stay with four rent payments](.github/images/monthly-rent.webp) **A monthly stay and its rent** | ![Chat with a hidden phone number](.github/images/inbox.webp) **Inbox: contact details stay hidden until the booking is confirmed** |
+| ![Admin listing review with the changed text marked](.github/images/admin-review.webp) **Admin: reviewing a changed listing** | ![Monthly search with rent, deposit and rates](.github/images/monthly-search.webp) **Searching monthly stays** |
+
+All people, rooms and bookings in the pictures are demo data.
+
+## How it works
+
+- **No double bookings.** A PostgreSQL exclusion constraint stops two bookings from sharing a night in
+  the same room, even when two guests book at the same moment. The API turns that into a clear 409.
+- **One contract.** Request schemas (Zod), response types, prices, refunds and the booking states live in
+  `packages/shared`, and both the API and the web app import them.
+- **Payments.** Only Stripe's signed webhook confirms a booking, never the browser. Without Stripe keys, a
+  simulated payment runs the same code.
+- **Money.** Amounts are whole satang, never decimals. Host payouts come from a ledger that the database
+  refuses to change or delete.
+- **Rent.** One job runs every five minutes and takes each month's next step. Every step is claimed first,
+  so it never runs twice.
+- **Accounts.** Sessions use httpOnly cookies. Refresh tokens change on every use, and reusing an old one
+  ends the session. Who can do what depends on who owns the listing or booking (CASL).
+- **Inbox.** Messages arrive live through server-sent events and Redis.
+
+**One month's rent**
+
+<img src=".github/images/rent-flow.png" alt="Rent notice, card charge or pay link, demand notice, and the end of the stay when it is not paid" width="560">
+
+**Special offers**
+
+![A request, a lower price from the host, 24 hours to accept, then checkout](.github/images/special-offers.png)
+
+## Built with
+
+- **Web:** Next.js 16, React 19, Tailwind CSS 4, TanStack Query, Radix, MapLibre, Stripe Elements
+- **API:** NestJS 11, Drizzle ORM, PostgreSQL with PostGIS, BullMQ on Redis, Stripe, CASL, pdfmake
+- **Tests:** Jest and Vitest unit tests, database tests on a real PostgreSQL, and Playwright. GitHub Actions
+  runs types, lint, tests and builds
+
+Conventions for contributors and agents are in [CLAUDE.md](CLAUDE.md).
 
 ## Quick start
 
@@ -21,6 +90,9 @@ pnpm dev               # web http://localhost:3000, API http://localhost:4000/ap
 pnpm --filter @hongwang/api dev:worker   # BullMQ workers: holds, timeouts, emails
 pnpm --filter @hongwang/api db:studio    # opens Postgres Studio at https://local.drizzle.studio
 ```
+
+Stripe and Google sign-in are optional: without keys, payments are simulated and the Google button is
+hidden. To use them, add your test keys to `apps/api/.env`.
 
 Uploaded photos stay on local disk in development (`STORAGE_DRIVER=local`, files in
 `apps/api/uploads`); staging and production use S3 (Cloudflare R2), set up as in the storage block of

@@ -102,7 +102,7 @@ export function SearchBar({
         role="search"
         aria-label="Search rooms"
         onSubmit={submit}
-        className="flex max-w-[980px] flex-wrap items-stretch rounded-panel border border-line-strong bg-surface"
+        className="flex w-full max-w-[980px] flex-wrap items-stretch rounded-panel border border-line-strong bg-surface"
       >
         <PlaceField
           text={placeText}
