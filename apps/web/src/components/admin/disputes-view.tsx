@@ -3,9 +3,12 @@
 import {
   DISPUTE_REASON_LABELS,
   disputeRefund,
+  toBaht,
+  toSatang,
   hostPayoutAfterRefund,
   type AdminDisputeDetailDto,
   type AdminDisputeDto,
+  type DecideDepositInput,
   type DecideDisputeInput,
   type DisputeOutcome,
   type DisputeStatus,
@@ -14,9 +17,10 @@ import { format, parseISO } from 'date-fns';
 import { useQueryState } from 'nuqs';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { DepositItems } from '@/components/booking/deposit-lines';
 import { Button } from '@/components/ui/button';
 import { Badge, Banner, EmptyState, Skeleton } from '@/components/ui/feedback';
-import { Checkbox, Field, RadioCard, Select, Textarea } from '@/components/ui/field';
+import { Checkbox, Field, Input, RadioCard, Select, Textarea } from '@/components/ui/field';
 import { Tabs } from '@/components/ui/overlays';
 import { apiFetch, errorMessage } from '@/lib/api/client';
 import { formatStay, formatTHB, pluralize } from '@/lib/format';
@@ -30,7 +34,8 @@ const TABS: { value: DisputeStatus; label: string }[] = [
   { value: 'decided', label: 'Decided' },
 ];
 
-const title = (d: AdminDisputeDto) => `${d.ref} · ${d.source === 'chargeback' ? 'Card chargeback' : d.reason ? DISPUTE_REASON_LABELS[d.reason] : 'Problem'}`;
+const SOURCE_TITLES = { chargeback: 'Card chargeback', deposit: 'Deposit', guest: 'Problem' } as const;
+const title = (d: AdminDisputeDto) => `${d.ref} · ${d.reason ? DISPUTE_REASON_LABELS[d.reason] : SOURCE_TITLES[d.source]}`;
 
 /** "6 h after check-in" */
 function reportedAfter(d: AdminDisputeDto): string {
@@ -52,7 +57,8 @@ export function DisputesView() {
     <>
       <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Disputes</h1>
       <p className="-mt-2.5 mb-0 text-muted">
-        Problems guests reported within 24 hours of check-in, and card chargebacks. The host’s payout stays on hold until it’s decided.
+        Problems guests reported within 24 hours of check-in, deposits they don’t agree on, and card chargebacks. The money waits until it’s
+        decided.
       </p>
       <Tabs
         value={status}
@@ -120,7 +126,7 @@ function DisputeDetail({ id }: { id: string }) {
           </p>
         </div>
         <Badge tone={open ? 'warn' : 'brand'} className="px-3 text-[13px]">
-          {open ? 'Open · payout on hold' : 'Decided'}
+          {open ? (d.deposit ? 'Open · deposit held' : 'Open · payout on hold') : 'Decided'}
         </Badge>
       </div>
 
@@ -129,14 +135,20 @@ function DisputeDetail({ id }: { id: string }) {
           <p className="m-0 text-[13px] text-ink-2">Guest paid</p>
           <p className="m-0 mt-0.5 text-xl font-bold font-tabular">{formatTHB(d.guestPaid)}</p>
         </div>
-        <div className={cn(tile, open && 'bg-warn-bg')}>
-          <p className={cn('m-0 text-[13px]', open ? 'text-warn-ink' : 'text-ink-2')}>{open ? 'Host payout on hold' : 'Host payout'}</p>
-          <p className="m-0 mt-0.5 text-xl font-bold font-tabular">{d.payout ? formatTHB(open ? d.payout.amount : (d.hostAmount ?? 0)) : '—'}</p>
-        </div>
-        <div className={tile}>
-          <p className="m-0 text-[13px] text-ink-2">{d.source === 'chargeback' ? 'Disputed by the bank' : 'Reported'}</p>
-          <p className="m-0 mt-0.5 text-xl font-bold">{d.source === 'chargeback' ? formatTHB(d.disputedAmount ?? d.guestPaid) : reportedAfter(d)}</p>
-        </div>
+        {d.deposit ? (
+          <DepositTiles d={d} deposit={d.deposit} tile={tile} />
+        ) : (
+          <>
+            <div className={cn(tile, open && 'bg-warn-bg')}>
+              <p className={cn('m-0 text-[13px]', open ? 'text-warn-ink' : 'text-ink-2')}>{open ? 'Host payout on hold' : 'Host payout'}</p>
+              <p className="m-0 mt-0.5 text-xl font-bold font-tabular">{d.payout ? formatTHB(open ? d.payout.amount : (d.hostAmount ?? 0)) : '—'}</p>
+            </div>
+            <div className={tile}>
+              <p className="m-0 text-[13px] text-ink-2">{d.source === 'chargeback' ? 'Disputed by the bank' : 'Reported'}</p>
+              <p className="m-0 mt-0.5 text-xl font-bold">{d.source === 'chargeback' ? formatTHB(d.disputedAmount ?? d.guestPaid) : reportedAfter(d)}</p>
+            </div>
+          </>
+        )}
       </div>
 
       {d.source === 'chargeback' ? (
@@ -145,11 +157,17 @@ function DisputeDetail({ id }: { id: string }) {
         </Banner>
       ) : (
         <>
-          {d.description && <p className="m-0 whitespace-pre-line">“{d.description}”</p>}
+          {d.description && (
+            <p className="m-0 whitespace-pre-line">
+              {d.deposit && <span className="font-semibold">{guest}: </span>}“{d.description}”
+            </p>
+          )}
           <div className="flex flex-wrap gap-4">
             <div className="flex flex-[1_1_260px] flex-col gap-2">
-              <h3 className="m-0 text-base font-semibold">Evidence from the guest</h3>
-              {d.photos.length ? (
+              <h3 className="m-0 text-base font-semibold">{d.deposit ? `What ${host} sent` : 'Evidence from the guest'}</h3>
+              {d.deposit ? (
+                <DepositItems items={d.deposit.items} />
+              ) : d.photos.length ? (
                 <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
                   {d.photos.map((p, i) => (
                     <li key={p.url}>
@@ -185,7 +203,7 @@ function DisputeDetail({ id }: { id: string }) {
         </>
       )}
 
-      {open && d.source === 'guest' ? <Decision d={d} /> : !open && <Outcome d={d} />}
+      {!open ? <Outcome d={d} /> : d.deposit ? <DepositDecision d={d} deposit={d.deposit} /> : d.source === 'guest' && <Decision d={d} />}
     </section>
   );
 }
@@ -198,11 +216,13 @@ function Outcome({ d }: { d: AdminDisputeDetailDto }) {
       ? d.decision === 'full'
         ? `Chargeback lost: ${guest}’s bank returned ${formatTHB(d.refundAmount ?? 0)}. ${host} gets no payout for this stay.`
         : `Chargeback won: ${host}’s payout of ${formatTHB(d.hostAmount ?? 0)} goes ahead.`
-      : d.decision === 'full'
-        ? `Decided: full refund of ${formatTHB(d.refundAmount ?? 0)} to ${guest}. ${host}’s payout is cancelled.`
-        : d.decision === 'partial'
-          ? `Decided: ${formatTHB(d.refundAmount ?? 0)} refunded to ${guest}; ${host} keeps ${formatTHB(d.hostAmount ?? 0)}.`
-          : `Decided: no refund; ${host} keeps the full ${formatTHB(d.hostAmount ?? 0)}.`;
+      : d.source === 'deposit'
+        ? `Decided: ${host} keeps ${formatTHB(d.hostAmount ?? 0)} of the deposit; ${guest} gets ${formatTHB(d.refundAmount ?? 0)} back.`
+        : d.decision === 'full'
+          ? `Decided: full refund of ${formatTHB(d.refundAmount ?? 0)} to ${guest}. ${host}’s payout is cancelled.`
+          : d.decision === 'partial'
+            ? `Decided: ${formatTHB(d.refundAmount ?? 0)} refunded to ${guest}; ${host} keeps ${formatTHB(d.hostAmount ?? 0)}.`
+            : `Decided: no refund; ${host} keeps the full ${formatTHB(d.hostAmount ?? 0)}.`;
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3.5">
       <p role="status" className="m-0 rounded-[10px] bg-brand-soft px-3.5 py-3 font-medium text-brand-ink">
@@ -296,6 +316,80 @@ function Decision({ d }: { d: AdminDisputeDetailDto }) {
           title="Release payout to host"
           sub={`${guest} gets nothing back. ${host} gets the full ${formatTHB(none.keep)}.`}
         />
+      </fieldset>
+      <Field label="Note sent to both guest and host" error={noteError}>
+        {(p) => <Textarea rows={2} {...p} value={note} onChange={(e) => setNote(e.target.value)} />}
+      </Field>
+      <Button className="self-start px-6" size="lg" loading={decide.isPending} onClick={submit}>
+        Confirm decision
+      </Button>
+    </div>
+  );
+}
+
+type Deposit = NonNullable<AdminDisputeDetailDto['deposit']>;
+
+function DepositTiles({ d, deposit, tile }: { d: AdminDisputeDetailDto; deposit: Deposit; tile: string }) {
+  const open = d.status === 'open';
+  return (
+    <>
+      <div className={cn(tile, open && 'bg-warn-bg')}>
+        <p className={cn('m-0 text-[13px]', open ? 'text-warn-ink' : 'text-ink-2')}>{open ? 'Deposit held' : 'Host keeps'}</p>
+        <p className="m-0 mt-0.5 text-xl font-bold font-tabular">{formatTHB(open ? deposit.left : (d.hostAmount ?? 0))}</p>
+      </div>
+      <div className={tile}>
+        <p className="m-0 text-[13px] text-ink-2">Host asked to keep</p>
+        <p className="m-0 mt-0.5 text-xl font-bold font-tabular">{formatTHB(deposit.itemsTotal)}</p>
+      </div>
+    </>
+  );
+}
+
+/** How much of the deposit the host keeps, from nothing up to what they asked for. */
+function DepositDecision({ d, deposit }: { d: AdminDisputeDetailDto; deposit: Deposit }) {
+  const asked = deposit.itemsTotal;
+  const [choice, setChoice] = useState<'all' | 'part' | 'none'>('all');
+  const [baht, setBaht] = useState(String(Math.floor(toBaht(asked) / 2)));
+  const [note, setNote] = useState('');
+  const [touched, setTouched] = useState(false);
+  const decide = useAdminAction((input: DecideDepositInput) =>
+    apiFetch<AdminDisputeDetailDto>(`/admin/disputes/${d.id}/decide-deposit`, { method: 'POST', body: input }),
+  );
+  const guest = d.guest.name.split(' ')[0];
+  const host = d.host.name.split(' ')[0];
+  const part = toSatang(Math.round(Number(baht) || 0));
+  const keep = choice === 'all' ? asked : choice === 'none' ? 0 : part;
+  const partError = choice === 'part' && (part <= 0 || part >= asked) ? `Between ฿1 and ${formatTHB(asked - 100)}` : undefined;
+  const noteError = touched && note.trim().length < 10 ? 'Explain the decision to both sides (at least 10 characters)' : undefined;
+  const result = (k: number) => `${host} gets ${formatTHB(k)}. ${formatTHB(deposit.left - k)} goes back to ${guest}.`;
+
+  function submit() {
+    setTouched(true);
+    if (partError || note.trim().length < 10) return;
+    decide.mutate(
+      { keep, note },
+      { onSuccess: () => toast.success('Decision sent to both sides.'), onError: (err) => toast.error(errorMessage(err)) },
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-3.5">
+      <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+        <legend className="mb-2 p-0 font-semibold">Decision</legend>
+        <RadioCard name="deposit-decision" checked={choice === 'all'} onChange={() => setChoice('all')} title={`Host keeps all ${formatTHB(asked)}`} sub={result(asked)} />
+        <RadioCard
+          name="deposit-decision"
+          checked={choice === 'part'}
+          onChange={() => setChoice('part')}
+          title="Host keeps part of it"
+          sub={partError ? 'Enter the amount below.' : result(part)}
+        />
+        {choice === 'part' && (
+          <Field label="Amount the host keeps (฿)" error={partError} className="ml-4 w-56">
+            {(p) => <Input type="number" inputMode="numeric" min={1} step={1} {...p} value={baht} onChange={(e) => setBaht(e.target.value)} />}
+          </Field>
+        )}
+        <RadioCard name="deposit-decision" checked={choice === 'none'} onChange={() => setChoice('none')} title="Everything back to the guest" sub={result(0)} />
       </fieldset>
       <Field label="Note sent to both guest and host" error={noteError}>
         {(p) => <Textarea rows={2} {...p} value={note} onChange={(e) => setNote(e.target.value)} />}

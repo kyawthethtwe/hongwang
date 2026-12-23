@@ -9,6 +9,9 @@ import * as bookingPaymentRefundedLate from './booking-payment-refunded-late';
 import * as bookingRejectedGuest from './booking-rejected-guest';
 import * as bookingRequestSentGuest from './booking-request-sent-guest';
 import * as bookingRequestedHost from './booking-requested-host';
+import * as depositItems from './deposit-items';
+import * as depositOpen from './deposit-open';
+import * as depositSettled from './deposit-settled';
 import * as disputeDecided from './dispute-decided';
 import * as disputeOpened from './dispute-opened';
 import type { EmailRenderer, RenderedEmail } from './layout';
@@ -17,6 +20,7 @@ import * as identityRejected from './identity-rejected';
 import * as listingChangesRequested from './listing-changes-requested';
 import * as listingPublishedHost from './listing-published-host';
 import * as newMessage from './new-message';
+import * as noticeGiven from './notice-given';
 import * as reviewPublished from './review-published';
 import * as reviewReminder from './review-reminder';
 import * as passwordReset from './password-reset';
@@ -28,6 +32,8 @@ import * as rentNotice from './rent-notice';
 import * as rentPaid from './rent-paid';
 import * as rentReminder from './rent-reminder';
 import * as stayEndedUnpaid from './stay-ended-unpaid';
+import * as stayLongerAnswer from './stay-longer-answer';
+import * as stayLongerRequest from './stay-longer-request';
 import * as verifyEmail from './verify-email';
 import * as welcome from './welcome';
 
@@ -68,6 +74,12 @@ export const EMAIL_RENDERERS: { readonly [T in EmailTemplate]: EmailRenderer<T> 
   'rent-demand': rentDemand.render,
   'rent-reminder': rentReminder.render,
   'stay-ended-unpaid': stayEndedUnpaid.render,
+  'notice-given': noticeGiven.render,
+  'stay-longer-request': stayLongerRequest.render,
+  'stay-longer-answer': stayLongerAnswer.render,
+  'deposit-open': depositOpen.render,
+  'deposit-items': depositItems.render,
+  'deposit-settled': depositSettled.render,
 };
 
 export function isEmailTemplate(value: unknown): value is EmailTemplate {

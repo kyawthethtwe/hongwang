@@ -37,4 +37,10 @@ export const EMAIL_TEMPLATE_EVENT: { readonly [T in EmailTemplate]: Notification
   'rent-demand': 'booking_updates',
   'rent-reminder': 'booking_updates',
   'stay-ended-unpaid': 'booking_updates',
+  'notice-given': 'booking_updates',
+  'stay-longer-request': 'booking_updates',
+  'stay-longer-answer': 'booking_updates',
+  'deposit-open': 'booking_updates',
+  'deposit-items': 'booking_updates',
+  'deposit-settled': 'booking_updates',
 };

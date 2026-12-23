@@ -29,6 +29,13 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
   const rentPayUrl = `${o}/trips/${BOOKING_ID}/rent/2`;
   const late = { payBy: 'Sun, Feb 21', endsOn: 'Mon, Feb 22' };
   const ended = { guestName: 'Daniel', hostName: 'Ploy', endsOn: 'Mon, Feb 22', daysStayed: 7, fromDeposit: '฿4,500', stillOwed: null, hostAmount: '฿4,275' };
+  // Leaving early, staying longer and the deposit (designs E3, E5).
+  const leaving = { listingTitle: 'Quiet 1-bed with balcony' };
+  const toDaniel = { ...leaving, firstName: 'Daniel', otherName: 'Ploy', url: tripUrl };
+  const toPloy = { ...leaving, firstName: 'Ploy', otherName: 'Daniel', url: reservationUrl };
+  const notice = { moveOut: 'Fri, Apr 9', oldMoveOut: 'Thu, Apr 15', lastMonth: { period: 'Mar 15 – Apr 9', days: 25, amount: '฿14,516', paid: false }, hasDeposit: true };
+  const longer = { months: 2, until: 'Tue, Jun 15', checkOut: 'Thu, Apr 15' };
+  const kettle = { deposit: '฿36,000', kept: '฿650', back: '฿35,350', note: null };
   const decided = {
     kind: 'guest',
     decision: 'partial',
@@ -167,6 +174,10 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
         variant: 'chargeback',
         data: { firstName: 'Krit', kind: 'chargeback', guestName: 'Mia', listingTitle: 'Canal-view room in Bang Rak', stay: 'Tue, Dec 8 – Fri, Dec 11', reason: null, amount: '฿5,430', reservationUrl: reservationUrl },
       },
+      {
+        variant: 'deposit',
+        data: { firstName: 'Ploy', kind: 'deposit', guestName: 'Daniel', listingTitle: 'Quiet 1-bed with balcony', stay: 'Fri, Jan 15 – Thu, Apr 15', reason: null, amount: '฿650', reservationUrl: reservationUrl },
+      },
     ],
     'dispute-decided': [
       {
@@ -199,6 +210,26 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
       { variant: 'guest', data: { ...rent, ...ended, role: 'guest', url: tripUrl } },
       { variant: 'host', data: { ...rent, ...ended, firstName: 'Ploy', role: 'host', url: reservationUrl } },
       { variant: 'admin-owed', data: { ...rent, ...ended, firstName: 'Admin', role: 'admin', fromDeposit: '฿0', stillOwed: '฿4,500', hostAmount: '฿0', url: `${o}/admin/payouts` } },
+    ],
+    'notice-given': [
+      { variant: 'guest', data: { ...toDaniel, ...notice, role: 'guest' } },
+      { variant: 'host', data: { ...toPloy, ...notice, role: 'host' } },
+    ],
+    'stay-longer-request': [{ variant: 'default', data: { ...toPloy, ...longer, answerBy: 'Thu, Mar 11, 10:20', monthlyPayout: '฿17,100' } }],
+    'stay-longer-answer': [
+      { variant: 'accepted', data: { ...toDaniel, ...longer, answer: 'accepted' } },
+      { variant: 'declined', data: { ...toDaniel, ...longer, answer: 'declined' } },
+      { variant: 'expired', data: { ...toDaniel, ...longer, months: 1, answer: 'expired' } },
+    ],
+    'deposit-open': [{ variant: 'default', data: { ...toPloy, deposit: '฿36,000', sendBy: 'Sun, Apr 18' } }],
+    'deposit-items': [
+      { variant: 'default', data: { ...toDaniel, items: [{ label: 'Broken kettle', amount: '฿650' }], deposit: '฿36,000', back: '฿35,350', respondBy: 'Sun, Apr 18' } },
+    ],
+    'deposit-settled': [
+      { variant: 'guest-agreed', data: { ...toDaniel, ...kettle, role: 'guest', reason: 'agreed' } },
+      { variant: 'host-no-answer', data: { ...toPloy, ...kettle, role: 'host', reason: 'no_answer' } },
+      { variant: 'guest-full', data: { ...toDaniel, ...kettle, kept: null, back: '฿36,000', role: 'guest', reason: 'nothing_sent' } },
+      { variant: 'host-decided', data: { ...toPloy, ...kettle, kept: '฿300', back: '฿35,700', role: 'host', reason: 'decided', note: 'The kettle was already old, so we’re taking off part of its price.' } },
     ],
   };
 }
@@ -235,4 +266,10 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'rent-demand': 'url',
   'rent-reminder': 'payUrl',
   'stay-ended-unpaid': 'url',
+  'notice-given': 'url',
+  'stay-longer-request': 'url',
+  'stay-longer-answer': 'url',
+  'deposit-open': 'url',
+  'deposit-items': 'url',
+  'deposit-settled': 'url',
 };

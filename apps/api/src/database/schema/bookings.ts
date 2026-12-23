@@ -68,6 +68,8 @@ export const bookings = pgTable(
     rentCardPm: text('rent_card_pm'),
     rentCardBrand: varchar('rent_card_brand', { length: 20 }),
     rentCardLast4: varchar('rent_card_last4', { length: 4 }),
+    /** The day the guest gave notice to leave early; check_out moved to the day they picked. */
+    noticeGivenOn: date('notice_given_on', { mode: 'string' }),
     /** Ended early for unpaid rent; check_out moved to this day. */
     terminatedOn: date('terminated_on', { mode: 'string' }),
     cancellationPolicy: cancellationPolicyEnum('cancellation_policy').notNull(),

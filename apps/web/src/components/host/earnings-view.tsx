@@ -227,6 +227,11 @@ function PayoutTable({ rows, paid }: { rows: HostPayoutDto[]; paid: boolean }) {
                     Rent, {formatStayShort(p.rentMonth.start, p.rentMonth.end)}
                     <span className="block text-[13px] text-muted">Month {p.rentMonth.seq}</span>
                   </>
+                ) : p.fromDeposit ? (
+                  <>
+                    Damage, from the deposit
+                    <span className="block text-[13px] text-muted">No host fee</span>
+                  </>
                 ) : (
                   formatStayShort(p.booking.checkIn, p.booking.checkOut)
                 )}

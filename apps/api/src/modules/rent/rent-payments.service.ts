@@ -2,6 +2,7 @@ import {
   addDays,
   daysBetween,
   formatTHB,
+  lastMonthRent,
   monthlyPeriods,
   nextRentStep,
   RENT_NOTICE_DAYS,
@@ -10,6 +11,7 @@ import {
   rentPayoutReleaseAt,
   rentTermination,
   todayInBangkok,
+  type IsoDate,
   type PaymentMethod,
   type RentMonthState,
   type RentStep,
@@ -18,7 +20,7 @@ import {
 import { Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, gt, inArray, isNull, lte, notExists, sql } from 'drizzle-orm';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
-import { bookingEvents, bookings, payments, rentPayments } from '../../database/schema';
+import { bookingEvents, bookings, payments, rentPayments, stayExtensions } from '../../database/schema';
 import { BookingTimeouts } from '../bookings/booking-timeouts.service';
 import type { BookingRow } from '../bookings/booking-transitions';
 import { RefundsService } from '../payments/refunds.service';
@@ -58,6 +60,7 @@ const MAX_STEPS = 4;
 const stateOf = (r: RentRow, autopay: boolean): RentMonthState => ({
   seq: r.seq,
   dueOn: r.dueOn,
+  periodEnd: r.periodEnd,
   status: r.status,
   noticeSent: !!r.noticeSentAt,
   autopay,
@@ -110,6 +113,32 @@ export class RentPayments {
       )
       .onConflictDoNothing();
     if (paid.card) await this.saveCard(tx, b.id, paid.card);
+  }
+
+  /** Staying longer: the added months, after the current ones. In the transaction that moves check-out. */
+  async addMonths(tx: DbOrTx, b: BookingRow, months: number): Promise<void> {
+    const from = b.months ?? 0;
+    await tx.insert(rentPayments).values(
+      monthlyPeriods(b.checkIn, from + months)
+        .slice(from)
+        .map((p) => ({ bookingId: b.id, seq: p.seq, periodStart: p.start, periodEnd: p.end, dueOn: p.dueOn, amount: b.monthlyRent! })),
+    );
+  }
+
+  /** The stay's months, locked so none is paid while the end date changes. Lock the booking first. */
+  lockMonths(tx: DbOrTx, bookingId: string): Promise<RentRow[]> {
+    return tx.select().from(rentPayments).where(eq(rentPayments.bookingId, bookingId)).orderBy(asc(rentPayments.seq)).for('update');
+  }
+
+  /** Leaving early: charges the last month for the days stayed and voids later ones. `changed`: months whose open payments to cancel. */
+  async cutMonths(tx: DbOrTx, rows: RentRow[], moveOut: IsoDate, now: Date): Promise<{ last: RentRow; days: number; changed: string[] }> {
+    const month = rows.find((r) => r.periodStart < moveOut && moveOut <= r.periodEnd)!;
+    const { days, amount } = lastMonthRent({ start: month.periodStart, end: month.periodEnd, amount: month.amount }, moveOut);
+    const cut = moveOut < month.periodEnd;
+    if (cut) await tx.update(rentPayments).set({ periodEnd: moveOut, amount, updatedAt: now }).where(eq(rentPayments.id, month.id));
+    const later = rows.filter((r) => r.seq > month.seq && (r.status === 'due' || r.status === 'late')).map((r) => r.id);
+    if (later.length) await tx.update(rentPayments).set({ status: 'void', updatedAt: now }).where(inArray(rentPayments.id, later));
+    return { last: { ...month, periodEnd: moveOut, amount }, days, changed: cut ? [month.id, ...later] : later };
   }
 
   private saveCard(tx: DbOrTx, bookingId: string, card: SavedCard) {
@@ -165,6 +194,8 @@ export class RentPayments {
           .set({ status: 'paid', paidAt, method: info.method, last4: info.last4, autopaid: info.autopaid, updatedAt: new Date() })
           .where(eq(rentPayments.id, r.id));
         if (info.card) await this.saveCard(tx, b.id, info.card);
+        // The guest gave notice while this payment was open: the month got cheaper.
+        if (info.amount > r.amount) await this.refunds.refundPayment(tx, payment.id, info.amount - r.amount, 'rent-overpaid');
         const payout = await this.ledger.scheduleRent(tx, {
           id: r.id,
           bookingId: b.id,
@@ -399,8 +430,8 @@ export class RentPayments {
       const [b] = await tx.select().from(bookings).where(eq(bookings.id, first.bookingId)).for('update').limit(1);
       const [r] = await tx.select().from(rentPayments).where(eq(rentPayments.id, rentPaymentId)).for('update').limit(1);
       if (!b || !r) return null;
-      const endsOn = rentEndsOn(r.dueOn);
-      if (b.status !== 'confirmed' || r.status !== 'late' || today < endsOn) return null;
+      if (b.status !== 'confirmed' || nextRentStep(stateOf(r, b.rentAutopay && !!b.rentCardPm), today) !== 'terminate') return null;
+      const endsOn = rentEndsOn(r.dueOn, r.periodEnd);
 
       const [used] = await tx
         .select({ n: sql<number>`coalesce(sum(${rentPayments.depositUsed}), 0)::int` })
@@ -419,6 +450,10 @@ export class RentPayments {
         .update(bookings)
         .set({ checkOut: endsOn, nights: daysBetween(b.checkIn, endsOn), terminatedOn: endsOn, updatedAt: now })
         .where(eq(bookings.id, b.id));
+      await tx
+        .update(stayExtensions)
+        .set({ status: 'withdrawn', answeredAt: now, updatedAt: now })
+        .where(and(eq(stayExtensions.bookingId, b.id), eq(stayExtensions.status, 'pending')));
       await tx.insert(bookingEvents).values({
         bookingId: b.id,
         fromStatus: 'confirmed',

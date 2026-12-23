@@ -52,7 +52,7 @@ export class RentService {
     const showPayouts = user.id !== b.guestId;
     const payoutRows = showPayouts ? await this.db.select().from(payouts).where(eq(payouts.bookingId, b.id)) : [];
     const byMonth = new Map<string, PayoutRow>();
-    for (const p of payoutRows) byMonth.set(p.rentPaymentId ?? 'stay', p);
+    for (const p of payoutRows) if (!p.depositSettlementId) byMonth.set(p.rentPaymentId ?? 'stay', p);
     return {
       bookingId: b.id,
       months: rows.map((r) => toRentDto(r, r.seq === 1 ? byMonth.get('stay') : byMonth.get(r.id))),
@@ -206,8 +206,8 @@ export function toRentDto(r: RentRow, payout?: PayoutRow): RentPaymentDto {
     end: r.periodEnd,
     noticeOn: r.seq === 1 ? r.dueOn : rentNoticeOn(r.dueOn),
     dueOn: r.dueOn,
-    payBy: rentPayBy(r.dueOn),
-    endsOn: rentEndsOn(r.dueOn),
+    payBy: rentPayBy(r.dueOn, r.periodEnd),
+    endsOn: rentEndsOn(r.dueOn, r.periodEnd),
     amount: r.amount,
     status: r.status,
     paidAt: iso(r.paidAt),

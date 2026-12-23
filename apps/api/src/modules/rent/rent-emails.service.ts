@@ -4,14 +4,10 @@ import { eq } from 'drizzle-orm';
 import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database } from '../../database/database.module';
 import { rentPayments, users } from '../../database/schema';
-import { formatEmailDay } from '../bookings/booking-format';
+import { formatEmailDay, formatEmailPeriod } from '../bookings/booking-format';
 import { NotificationsService } from '../notifications/notifications.service';
 
 type Party = { id: string; firstName: string; email: string | null };
-
-const shortDay = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-/** '2027-02-15', '2027-03-15' -> 'Feb 15 – Mar 15' */
-const period = (start: string, end: string) => `${shortDay.format(new Date(`${start}T00:00:00Z`))} – ${shortDay.format(new Date(`${end}T00:00:00Z`))}`;
 
 /**
  * Owner: Bookings & Payments module. The rent emails (EmailTemplateData in @hongwang/shared).
@@ -43,7 +39,7 @@ export class RentEmails {
 
   demand(rentPaymentId: string) {
     return this.run(rentPaymentId, async (c) => {
-      const common = { declined: !!c.r.declinedAt, payBy: formatEmailDay(rentPayBy(c.r.dueOn)), endsOn: formatEmailDay(rentEndsOn(c.r.dueOn)) };
+      const common = { declined: !!c.r.declinedAt, payBy: formatEmailDay(rentPayBy(c.r.dueOn, c.r.periodEnd)), endsOn: formatEmailDay(rentEndsOn(c.r.dueOn, c.r.periodEnd)) };
       await this.send('rent-demand', c.guest, { ...c.base(c.guest), ...common, role: 'guest', otherName: c.host.firstName, url: c.payUrl }, `rent-demand-${c.r.id}`);
       await this.send(
         'rent-demand',
@@ -59,7 +55,7 @@ export class RentEmails {
       this.send(
         'rent-reminder',
         c.guest,
-        { ...c.base(c.guest), payBy: formatEmailDay(rentPayBy(c.r.dueOn)), endsOn: formatEmailDay(rentEndsOn(c.r.dueOn)), payUrl: c.payUrl },
+        { ...c.base(c.guest), payBy: formatEmailDay(rentPayBy(c.r.dueOn, c.r.periodEnd)), endsOn: formatEmailDay(rentEndsOn(c.r.dueOn, c.r.periodEnd)), payUrl: c.payUrl },
         `rent-reminder-${c.r.id}`,
       ),
     );
@@ -73,7 +69,7 @@ export class RentEmails {
       const common = {
         guestName: c.guest.firstName,
         hostName: c.host.firstName,
-        endsOn: formatEmailDay(c.b.terminatedOn ?? rentEndsOn(c.r.dueOn)),
+        endsOn: formatEmailDay(c.b.terminatedOn ?? rentEndsOn(c.r.dueOn, c.r.periodEnd)),
         daysStayed: c.r.daysStayed ?? 0,
         fromDeposit: formatTHB(fromDeposit),
         stillOwed: c.r.stillOwed ? formatTHB(c.r.stillOwed) : null,
@@ -115,7 +111,7 @@ export class RentEmails {
         guest: b.guest,
         host: b.host,
         payUrl: this.url(`/trips/${b.id}/rent/${r.seq}`),
-        base: (me) => ({ firstName: me.firstName, listingTitle: b.listing.title, period: period(r.periodStart, r.periodEnd), amount: formatTHB(r.amount) }),
+        base: (me) => ({ firstName: me.firstName, listingTitle: b.listing.title, period: formatEmailPeriod(r.periodStart, r.periodEnd), amount: formatTHB(r.amount) }),
       });
     } catch (err) {
       this.logger.error({ err, rentPaymentId }, 'Could not queue rent email');

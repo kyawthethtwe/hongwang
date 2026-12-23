@@ -1,10 +1,14 @@
 import { thaiBank, todayInBangkok, type AdminPayoutDto, type HostPayoutDto, type PayoutAccountDto, type Satang } from '@hongwang/shared';
 import { stringify } from 'csv-stringify/sync';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { iso, shortName } from '../../common/mappers';
 import type { DbOrTx } from '../../database/database.module';
 import { bookings, hostPayoutAccounts, listings, payouts, rentPayments, users } from '../../database/schema';
+
+/** The stay's own payout; a monthly stay's later months and its deposit deductions have their own. */
+export const isStayPayout = (p: Pick<typeof payouts, 'rentPaymentId' | 'depositSettlementId'>) =>
+  and(isNull(p.rentPaymentId), isNull(p.depositSettlementId))!;
 
 export type PayoutAccountRow = typeof hostPayoutAccounts.$inferSelect;
 
@@ -56,6 +60,7 @@ export function toHostPayoutDto(r: PayoutListRow): HostPayoutDto {
     status: p.status,
     booking: { ...r.booking, listingTitle: r.listingTitle, guestName: shortName(r.guestFirst, r.guestLast) },
     rentMonth: r.rent?.seq ? { seq: r.rent.seq, start: r.rent.start, end: r.rent.end } : null,
+    fromDeposit: !!p.depositSettlementId,
     amount: p.amount,
     deducted: p.deducted,
     net: p.amount - p.deducted,

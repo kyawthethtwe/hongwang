@@ -16,6 +16,7 @@ import {
 const month2: RentMonthState = {
   seq: 2,
   dueOn: '2027-02-15',
+  periodEnd: '2027-03-15',
   status: 'due',
   noticeSent: false,
   autopay: true,
@@ -28,8 +29,8 @@ describe('rent dates', () => {
   it('counts from the due day', () => {
     expect(rentNoticeOn('2027-02-15')).toBe('2027-02-08');
     expect(rentReminderOn('2027-02-15')).toBe('2027-02-20');
-    expect(rentPayBy('2027-02-15')).toBe('2027-02-21');
-    expect(rentEndsOn('2027-02-15')).toBe('2027-02-22');
+    expect(rentPayBy('2027-02-15', '2027-03-15')).toBe('2027-02-21');
+    expect(rentEndsOn('2027-02-15', '2027-03-15')).toBe('2027-02-22');
   });
 });
 
@@ -50,6 +51,17 @@ describe('nextRentStep', () => {
 
   it('skips a missed notice once the month has started', () => {
     expect(nextRentStep({ ...month2, autopay: false }, '2027-02-15')).toBeNull();
+  });
+
+  it('takes a last month shorter than 7 days off the deposit on move-out day', () => {
+    // The guest gave notice and leaves on Feb 18.
+    const last = { ...month2, periodEnd: '2027-02-18', noticeSent: true, autopay: false };
+    expect(rentEndsOn(last.dueOn, last.periodEnd)).toBe('2027-02-18');
+    expect(rentPayBy(last.dueOn, last.periodEnd)).toBe('2027-02-17');
+    expect(nextRentStep(last, '2027-02-16')).toBe('demand');
+    expect(nextRentStep({ ...last, status: 'late' }, '2027-02-17')).toBeNull();
+    expect(nextRentStep({ ...last, status: 'late' }, '2027-02-18')).toBe('terminate');
+    expect(nextRentStep(last, '2027-02-18')).toBe('terminate');
   });
 
   it('reminds on day 5 and ends the stay on day 7', () => {

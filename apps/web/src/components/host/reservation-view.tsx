@@ -11,6 +11,7 @@ import { GuestRating, ReviewAction } from '@/components/reviews/review-action';
 import { Banner } from '@/components/ui/feedback';
 import { Avatar, PageTitle } from '@/components/ui/surfaces';
 import { CancelReservationDialog } from './cancel-reservation-dialog';
+import { MoveOutPanel } from './move-out-panel';
 import { PageSkeleton, QueryError } from './query-state';
 import { RentTable } from './rent-table';
 import { RequestActions } from './request-actions';
@@ -126,6 +127,8 @@ function Manage({ b }: { b: BookingDto }) {
     body = <p className="m-0 text-ink-2">Nothing to do while our team looks into the problem. Cancelling is paused until then.</p>;
   } else if (b.dispute && b.status === 'confirmed') {
     body = <p className="m-0 text-ink-2">Our team settled the refund for this stay, so there’s nothing to change.</p>;
+  } else if (b.monthly && b.status === 'confirmed' && today >= b.checkIn) {
+    body = <p className="m-0 text-ink-2">{first} has moved in, so this stay can’t be cancelled.</p>;
   } else if (b.status === 'confirmed' && b.checkOut > today) {
     body = (
       <div className="flex flex-wrap gap-2">
@@ -342,7 +345,12 @@ export function ReservationView({ id }: { id: string }) {
                 </dl>
               </section>
 
-              {b.monthly && (b.status === 'confirmed' || b.status === 'completed') && <RentTable booking={b} />}
+              {b.monthly && (b.status === 'confirmed' || b.status === 'completed') && (
+                <>
+                  <RentTable booking={b} />
+                  <MoveOutPanel booking={b} />
+                </>
+              )}
               <Manage b={b} />
             </div>
             <Payout b={b} />

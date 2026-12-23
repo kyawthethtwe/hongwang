@@ -12,6 +12,7 @@ import {
 import type { Satang } from '../money';
 import type { PayoutStatus } from '../payouts';
 import type { AdminPersonDto, AdminReportDetailDto } from './admin';
+import type { DepositItemDto } from './move-out';
 import { IDENTITY_CONTENT_TYPES, MAX_IDENTITY_FILE_BYTES } from './identity';
 
 /**
@@ -23,8 +24,10 @@ import { IDENTITY_CONTENT_TYPES, MAX_IDENTITY_FILE_BYTES } from './identity';
  *   GET  /admin/disputes                    AdminDisputesQuery   -> AdminDisputeDto[] (open: oldest first; decided: newest)
  *   GET  /admin/disputes/:id                -                    -> AdminDisputeDetailDto
  *   POST /admin/disputes/:id/decide         DecideDisputeInput   -> AdminDisputeDetailDto (guest reports only)
+ *   POST /admin/disputes/:id/decide-deposit DecideDepositInput   -> AdminDisputeDetailDto (deposit disputes only)
  *
  * Card chargebacks arrive on the Stripe webhook (charge.dispute.created / charge.dispute.closed) and are decided by Stripe.
+ * Deposit disputes are opened from the move-out section (schemas/move-out.ts) and hold no payout.
  * Errors: 409 CONFLICT (window closed, already reported, already decided), 409 INVALID_TRANSITION (a chargeback).
  */
 
@@ -55,7 +58,14 @@ export const decideDisputeInputSchema = z
   .refine((d) => d.decision !== 'partial' || d.nights !== undefined, { path: ['nights'], message: 'Choose how many nights to refund' });
 export type DecideDisputeInput = z.infer<typeof decideDisputeInputSchema>;
 
-/** On BookingDto for the guest and host. */
+/** What the host keeps of the damage items (0: nothing is taken off). */
+export const decideDepositInputSchema = z.object({
+  keep: z.number('Enter an amount').int().min(0).multipleOf(100, 'Use whole baht'),
+  note: z.string().trim().min(10, 'Explain the decision to both sides').max(1000),
+});
+export type DecideDepositInput = z.infer<typeof decideDepositInputSchema>;
+
+/** On BookingDto for the guest and host (problem reports and chargebacks). */
 export interface BookingDisputeDto {
   id: string;
   /** "DP-1042" */
@@ -94,7 +104,7 @@ export interface AdminDisputeDto {
   note: string | null;
   decidedAt: string | null;
   decidedBy: AdminPersonDto | null;
-  /** Chargebacks: Stripe's dispute id and the disputed amount. */
+  /** Chargebacks: Stripe's dispute id. `disputedAmount`: the charge, or the host's damage items. */
   stripeDisputeId: string | null;
   disputedAmount: Satang | null;
 }
@@ -105,6 +115,8 @@ export interface AdminDisputeDetailDto extends AdminDisputeDto {
   photos: { url: string }[];
   /** The guest and host conversation about this listing, oldest first. */
   messages: AdminReportDetailDto['messages'];
+  /** Deposit disputes: what's left of the deposit and the host's items. */
+  deposit: { left: Satang; itemsTotal: Satang; items: DepositItemDto[] } | null;
   /** What the guest paid, to price each decision with disputeRefund and hostPayoutAfterRefund. */
   paid: { nights: number; nightsTotal: Satang; cleaningFee: Satang; serviceFee: Satang; total: Satang; hostPayout: Satang };
 }

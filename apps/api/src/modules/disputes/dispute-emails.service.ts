@@ -6,6 +6,7 @@ import { InjectDb, type Database } from '../../database/database.module';
 import { disputes } from '../../database/schema';
 import { formatEmailDay } from '../bookings/booking-format';
 import { NotificationsService } from '../notifications/notifications.service';
+import { isStayPayout } from '../payouts/payouts-core';
 
 type Party = { id: string; firstName: string; email: string | null; deletedAt: Date | null };
 
@@ -20,7 +21,7 @@ export class DisputeEmails {
     private readonly notifications: NotificationsService,
   ) {}
 
-  /** To the host: their payout is on hold. */
+  /** To the host: their payout is on hold, or the guest doesn't agree with the damage items. */
   async opened(disputeId: string): Promise<void> {
     await this.run(disputeId, async (c) => {
       await this.send(
@@ -33,7 +34,7 @@ export class DisputeEmails {
           listingTitle: c.listingTitle,
           stay: c.stay,
           reason: c.d.reason ? DISPUTE_REASON_LABELS[c.d.reason] : null,
-          amount: c.payout ? formatTHB(c.payout.amount - c.payout.deducted) : null,
+          amount: c.d.source === 'deposit' ? formatTHB(c.d.disputedAmount ?? 0) : c.payout ? formatTHB(c.payout.amount - c.payout.deducted) : null,
           reservationUrl: this.url(`/host/reservations/${c.bookingId}`),
         },
         `dispute-opened-${disputeId}`,
@@ -41,11 +42,11 @@ export class DisputeEmails {
     });
   }
 
-  /** To both sides (a chargeback: the host only; the guest's bank tells them). */
+  /** To both sides (a chargeback: the host only; the guest's bank tells them). Deposits send `deposit-settled`. */
   async decided(disputeId: string): Promise<void> {
     await this.run(disputeId, async (c) => {
       const d = c.d;
-      if (!d.decision) return;
+      if (!d.decision || d.source === 'deposit') return;
       const base = {
         kind: d.source,
         decision: d.decision,
@@ -84,7 +85,7 @@ export class DisputeEmails {
   private async load(disputeId: string) {
     const d = await this.db.query.disputes.findFirst({
       where: eq(disputes.id, disputeId),
-      with: { booking: { with: { guest: true, host: true, listing: true, payouts: { where: (p, { isNull }) => isNull(p.rentPaymentId), limit: 1 } } } },
+      with: { booking: { with: { guest: true, host: true, listing: true, payouts: { where: (p) => isStayPayout(p), limit: 1 } } } },
     });
     if (!d) return null;
     const b = d.booking;

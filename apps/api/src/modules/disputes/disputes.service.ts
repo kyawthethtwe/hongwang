@@ -1,6 +1,6 @@
 import { type BookingDto, type DisputeUploadInput, type OpenDisputeInput, type UploadTarget } from '@hongwang/shared';
 import { Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { AbilityFactory, assertCan, sub } from '../../authz/ability';
 import type { AuthUser } from '../../common/auth';
 import { badRequest, conflict, notFound } from '../../common/errors';
@@ -10,6 +10,7 @@ import { StorageService } from '../../infra/storage/storage.service';
 import { BookingReadService } from '../bookings/booking-read.service';
 import type { BookingRow } from '../bookings/booking-transitions';
 import { PayoutLedger } from '../payouts/payout-ledger.service';
+import { isStayPayout } from '../payouts/payouts-core';
 import { DisputeEmails } from './dispute-emails.service';
 import { disputePhotoPrefix, reportWindowFor } from './disputes-core';
 
@@ -69,7 +70,7 @@ export class DisputesService {
       })
       .from(bookings)
       .innerJoin(listings, eq(listings.id, bookings.listingId))
-      .leftJoin(payouts, eq(payouts.bookingId, bookings.id))
+      .leftJoin(payouts, and(eq(payouts.bookingId, bookings.id), isStayPayout(payouts)))
       .where(eq(bookings.id, bookingId))
       .limit(1);
     const ability = this.abilities.for(user);

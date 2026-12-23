@@ -91,6 +91,18 @@ export interface HostTimelineRow {
   days: { date: IsoDate; state: CalendarDayState; bookingId: string | null; guestName: string | null }[];
 }
 
+export interface HostTenancyTask {
+  kind: 'stay_longer' | 'deposit';
+  bookingId: string;
+  guestName: string;
+  listingTitle: string;
+  /** stay_longer: the months asked for and the new move-out day. */
+  months: number | null;
+  until: IsoDate | null;
+  /** When the host's time to act ends. */
+  dueAt: string;
+}
+
 export interface HostDashboardDto {
   greetingName: string;
   pendingRequests: BookingDto[];
@@ -101,6 +113,8 @@ export interface HostDashboardDto {
   nextPayout: { amount: Satang; date: IsoDate; guestName: string } | null;
   monthToDate: { amount: Satang; confirmedCount: number; onHoldCount: number };
   upcoming: BookingDto[];
+  /** Monthly stays waiting for the host: requests to stay longer, and deposits to check after move-out. */
+  tenancyTasks: HostTenancyTask[];
   /** Next 14 days for every listing (design C2 "Next two weeks"). */
   timeline: HostTimelineRow[];
   listingCount: number;

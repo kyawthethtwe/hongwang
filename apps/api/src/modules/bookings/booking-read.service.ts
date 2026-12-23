@@ -7,6 +7,7 @@ import { InjectDb, type Database, type DbOrTx } from '../../database/database.mo
 import * as schema from '../../database/schema';
 import { bookings, reviews } from '../../database/schema';
 import { reportWindowFor, toBookingDisputeDto } from '../disputes/disputes-core';
+import { isStayPayout } from '../payouts/payouts-core';
 import { bookingReviewSummary } from '../reviews/reviews-core';
 
 const UNLOCKED_STATUSES = new Set(['confirmed', 'completed']);
@@ -40,8 +41,9 @@ export class BookingReadService {
         host: true,
         payments: { where: (p, { isNull }) => isNull(p.rentPaymentId), orderBy: (p, { desc }) => [desc(p.createdAt)], limit: 1 },
         reviews: true,
-        payouts: { where: (p, { isNull }) => isNull(p.rentPaymentId), limit: 1 },
-        disputes: { orderBy: (d, { desc }) => [desc(d.createdAt)] },
+        payouts: { where: (p) => isStayPayout(p), limit: 1 },
+        // Deposit disputes are on MoveOutDto.
+        disputes: { where: (d, { ne }) => ne(d.source, 'deposit'), orderBy: (d, { desc }) => [desc(d.createdAt)] },
       },
     });
     const ratings = await this.guestRatings(db, rows.filter((r) => r.hostId === viewer.id).map((r) => r.guestId));
