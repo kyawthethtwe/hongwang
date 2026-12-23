@@ -32,7 +32,7 @@ export type Action =
   | 'review'
   | 'moderate';
 
-export type SubjectName = 'Listing' | 'Booking' | 'User' | 'Payout' | 'Thread' | 'Review' | 'AuditLog' | 'Identity' | 'Queue' | 'Dispute';
+export type SubjectName = 'Listing' | 'Booking' | 'User' | 'Payout' | 'Thread' | 'Review' | 'AuditLog' | 'Identity' | 'Queue' | 'Dispute' | 'Receipt';
 
 /** Fields CASL conditions look at, per subject. Rows passed to `sub()` must include them. */
 type SubjectFields = {
@@ -45,6 +45,7 @@ type SubjectFields = {
   AuditLog: Record<string, never>;
   Identity: { userId: string };
   Dispute: { guestId: string; hostId: string };
+  Receipt: { guestId: string };
   /** Bull Board (/api/admin/queues). */
   Queue: Record<string, never>;
 };
@@ -81,6 +82,9 @@ export function defineAbilityFor(user: AuthUser | undefined): AppAbility {
     // Disputes: the guest reports a problem; both sides can read it.
     can(['read', 'create'], 'Dispute', { guestId: user.id });
     can('read', 'Dispute', { hostId: user.id });
+
+    // Payment receipts: the guest who paid.
+    can('read', 'Receipt', { guestId: user.id });
 
     // Inbox threads: guest and host only.
     can(['read', 'update'], 'Thread', { guestId: user.id });

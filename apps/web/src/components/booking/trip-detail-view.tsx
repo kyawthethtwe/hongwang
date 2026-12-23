@@ -19,12 +19,11 @@ import { guestCanCancel, GuestStatusBadge } from './booking-status';
 import { CancelBookingDialog } from './cancel-booking-dialog';
 import { BookingPriceLines, PriceRow } from './price-lines';
 import { MoveOutSection } from './move-out-section';
+import { ReceiptButton } from './receipt-button';
 import { RentSection } from './rent-section';
 import { ReportProblem } from './report-problem';
 import { StayTimeline, stayTimeline } from './stay-timeline';
 import { useNow } from './use-now';
-
-const comingSoon = 'Coming soon';
 
 /** Owner: Bookings & Payments module. Trip detail and guest cancellation (design B2). */
 export function TripDetailView({ bookingId, openCancel = false }: { bookingId: string; openCancel?: boolean }) {
@@ -117,16 +116,9 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
               Manage booking
             </h2>
             {canCancel ? (
-              <div className="flex flex-wrap gap-2">
-                {b.status !== 'requested' && !b.monthly && (
-                  <Button variant="outline" disabled title={comingSoon} aria-describedby="change-soon">
-                    Ask to change dates <span id="change-soon" className="text-xs font-medium text-muted">({comingSoon.toLowerCase()})</span>
-                  </Button>
-                )}
-                <Button variant="danger-outline" aria-haspopup="dialog" aria-expanded={cancelOpen} onClick={() => setCancelOpen(true)}>
-                  {b.status === 'requested' ? 'Cancel request' : 'Cancel booking'}
-                </Button>
-              </div>
+              <Button variant="danger-outline" className="self-start" aria-haspopup="dialog" aria-expanded={cancelOpen} onClick={() => setCancelOpen(true)}>
+                {b.status === 'requested' ? 'Cancel request' : 'Cancel booking'}
+              </Button>
             ) : movedIn && !b.dispute ? (
               <p className="m-0 text-ink-2">You’ve moved in, so this booking can’t be cancelled. To leave early or stay longer, see “Moving out” above.</p>
             ) : b.dispute && b.status === 'confirmed' ? (
@@ -335,9 +327,11 @@ function Receipt({ booking: b }: { booking: BookingDto }) {
         <p className="m-0 text-sm text-muted">
           {paid ? `${paidWith(p)} · ${formatMoment(p.paidAt!)}` : 'Not charged yet. Price locked when you reserved.'}
         </p>
-        <Button variant="outline" className="font-medium" disabled title="Coming soon">
-          Download receipt (PDF)
-        </Button>
+        {paid && (
+          <ReceiptButton bookingId={b.id} seq={1} className="font-medium">
+            Download receipt (PDF)
+          </ReceiptButton>
+        )}
       </div>
     </aside>
   );

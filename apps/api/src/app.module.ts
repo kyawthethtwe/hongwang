@@ -19,6 +19,7 @@ import { PayoutsModule } from './modules/payouts/payouts.module';
 import { DisputesModule } from './modules/disputes/disputes.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { MoveOutModule } from './modules/move-out/move-out.module';
+import { ReceiptsModule } from './modules/receipts/receipts.module';
 import { RentModule } from './modules/rent/rent.module';
 import { SavedModule } from './modules/saved/saved.module';
 import { SearchModule } from './modules/search/search.module';
@@ -37,6 +38,7 @@ import { UsersModule } from './modules/users/users.module';
     BookingsModule,
     PaymentsModule,
     RentModule,
+    ReceiptsModule,
     MoveOutModule,
     HostModule,
     MessagesModule,

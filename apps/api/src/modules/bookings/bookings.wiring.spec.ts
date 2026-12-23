@@ -7,6 +7,7 @@ import { createMockDb } from '../../../test/helpers/mock-db';
 import { AuthzModule } from '../../authz/ability';
 import { ENV } from '../../config/env';
 import { DB } from '../../database/database.module';
+import { StorageService } from '../../infra/storage/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentsModule } from '../payments/payments.module';
 import { PaymentsService } from '../payments/payments.service';
@@ -26,6 +27,7 @@ const infra = [
   { provide: getQueueToken(QUEUES.reviews), useValue: queue },
   { provide: getQueueToken(QUEUES.payouts), useValue: queue },
   { provide: NotificationsService, useValue: { sendEmail: jest.fn() } },
+  { provide: StorageService, useValue: {} },
 ];
 
 @Global()

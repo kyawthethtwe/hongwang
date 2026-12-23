@@ -1,8 +1,9 @@
 # Hongwang
 
 Room-rental platform for Bangkok (portfolio project). Read `docs/architecture.md` first, then
-`docs/modules.md` for who owns what. UI designs are in `docs/design/*.dc.html` (one file per screen;
-`docs/design/canvas.json` maps each board to its route).
+`docs/modules.md` for who owns what. `docs/design/*.dc.html` holds the UI
+designs that still have unbuilt parts; `docs/design/canvas.json` maps every board to its route. For
+finished screens, the app is the reference.
 
 What to build next, in order, with the definition of done for every module:
 `docs/implementation-plan.md`. Tick its boxes as tasks land.

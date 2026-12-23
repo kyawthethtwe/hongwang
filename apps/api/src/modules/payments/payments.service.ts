@@ -22,6 +22,7 @@ import { BookingTimeouts } from '../bookings/booking-timeouts.service';
 import { applyTransition, invalidTransition, type BookingRow } from '../bookings/booking-transitions';
 import { Chargebacks } from '../disputes/chargebacks.service';
 import { PayoutLedger } from '../payouts/payout-ledger.service';
+import { Receipts } from '../receipts/receipts.service';
 import { RentPayments, type SavedCard } from '../rent/rent-payments.service';
 import { RefundsService } from './refunds.service';
 import { StripeCustomers } from './stripe-customers.service';
@@ -79,6 +80,7 @@ export class PaymentsService {
     private readonly chargebacks: Chargebacks,
     private readonly customers: StripeCustomers,
     private readonly rent: RentPayments,
+    private readonly receipts: Receipts,
   ) {}
 
   // ---------------------------------------------------------------- intent
@@ -178,7 +180,8 @@ export class PaymentsService {
     const result = await this.db.transaction(async (tx) => {
       const [b] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
       if (!b) return { outcome: 'missing' as const };
-      await this.recordSucceeded(tx, b, info, paidAt);
+      const paymentId = await this.recordSucceeded(tx, b, info, paidAt);
+      if (paymentId) await this.receipts.record(tx, paymentId);
 
       let current: BookingRow = b;
       if (b.status === 'payment_hold') {
@@ -409,8 +412,8 @@ export class PaymentsService {
     }
   }
 
-  /** Marks the payment row succeeded (creating it if the intent was made elsewhere). */
-  private async recordSucceeded(tx: DbOrTx, b: BookingRow, info: PaymentSuccess, paidAt: Date) {
+  /** Marks the payment row succeeded (creating it if the intent was made elsewhere); null if it already was. */
+  private async recordSucceeded(tx: DbOrTx, b: BookingRow, info: PaymentSuccess, paidAt: Date): Promise<string | null> {
     const values = {
       status: 'succeeded' as const,
       last4: info.last4 ?? null,
@@ -420,7 +423,7 @@ export class PaymentsService {
       ...(info.method ? { method: info.method } : {}),
     };
     if (info.provider === 'stripe' && info.paymentIntentId) {
-      await tx
+      const [row] = await tx
         .insert(payments)
         .values({
           bookingId: b.id,
@@ -434,15 +437,20 @@ export class PaymentsService {
           target: payments.stripePaymentIntentId,
           set: values,
           setWhere: sql`${payments.status} in ('pending', 'failed', 'cancelled')`,
-        });
-      return;
+        })
+        .returning({ id: payments.id });
+      return row?.id ?? null;
     }
     const [pending] = await this.pendingSimulated(tx, b.id);
     if (pending) {
       await tx.update(payments).set(values).where(eq(payments.id, pending.id));
-    } else {
-      await tx.insert(payments).values({ bookingId: b.id, provider: 'simulated', currency: 'THB', method: info.method ?? 'card', ...values });
+      return pending.id;
     }
+    const [row] = await tx
+      .insert(payments)
+      .values({ bookingId: b.id, provider: 'simulated', currency: 'THB', method: info.method ?? 'card', ...values })
+      .returning({ id: payments.id });
+    return row?.id ?? null;
   }
 
   /** Sets the payment's refunded amount and status from the charge, Stripe's own record. */
@@ -452,7 +460,13 @@ export class PaymentsService {
     const status = charge.refunded ? 'refunded' : charge.amount_refunded > 0 ? 'partially_refunded' : 'succeeded';
     await this.db
       .update(payments)
-      .set({ refundedAmount: charge.amount_refunded, status, updatedAt: new Date() })
+      .set({
+        refundedAmount: charge.amount_refunded,
+        // Our own refund already set the date; this moves it only when Stripe's amount is new.
+        refundedAt: sql`case when ${payments.refundedAmount} = ${charge.amount_refunded} then ${payments.refundedAt} when ${charge.amount_refunded} = 0 then null else now() end`,
+        status,
+        updatedAt: new Date(),
+      })
       .where(eq(payments.stripePaymentIntentId, piId));
   }
 

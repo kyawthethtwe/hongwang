@@ -5,12 +5,14 @@ import type { MailService } from '../../infra/mail/mail.service';
 import { EmailLogRepository } from './email-log.repository';
 import { EMAIL_TEMPLATE_EVENT } from './email-policy';
 import { EmailProcessor, SKIPPED_BY_PREFERENCES } from './email.processor';
+import type { Receipts } from '../receipts/receipts.service';
 import type { NotificationPreferencesService } from './notification-preferences.service';
 import { emailSamples } from './templates/samples';
 import { fakeDb } from './testing';
 
 const samples = emailSamples('http://localhost:3000');
 const USER = '22222222-2222-4222-8222-222222222222';
+const RECEIPT = { filename: 'hongwang-receipt-BK-7F3K2Q-1.pdf', content: Buffer.from('%PDF-'), contentType: 'application/pdf' };
 
 function makeJob(data: Partial<EmailJob> = {}, id: string | undefined = 'job-1'): Job<EmailJob> {
   return {
@@ -38,12 +40,14 @@ function setup(opts: { logStatus?: 'queued' | 'sent' | 'failed'; prefEnabled?: b
     recordSkipped: jest.fn().mockResolvedValue(undefined),
   };
   const prefs = { isEnabled: jest.fn().mockResolvedValue(opts.prefEnabled ?? true) };
+  const receipts = { attachment: jest.fn().mockResolvedValue(RECEIPT) };
   const processor = new EmailProcessor(
     mail as unknown as MailService,
     emailLog as unknown as EmailLogRepository,
     prefs as unknown as NotificationPreferencesService,
+    receipts as unknown as Receipts,
   );
-  return { processor, mail, emailLog, prefs };
+  return { processor, mail, emailLog, prefs, receipts };
 }
 
 beforeAll(() => {
@@ -74,6 +78,25 @@ describe('EmailProcessor', () => {
     expect(sent.text).toContain('BK-7F3K2Q');
     expect(emailLog.markSent).toHaveBeenCalledWith('log-1', '<abc@mailpit>');
     expect(emailLog.markFailed).not.toHaveBeenCalled();
+  });
+
+  it('attaches the receipt when the job asks for one', async () => {
+    const { processor, mail, receipts } = setup();
+    await processor.process(makeJob({ receipt: { bookingId: 'b1', seq: 1 } }));
+    expect(receipts.attachment).toHaveBeenCalledWith({ bookingId: 'b1', seq: 1 });
+    expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ attachments: [RECEIPT] }));
+
+    const plain = setup();
+    await plain.processor.process(makeJob());
+    expect(plain.receipts.attachment).not.toHaveBeenCalled();
+    expect(plain.mail.send.mock.calls[0]![0]).not.toHaveProperty('attachments');
+  });
+
+  it('still sends the email when the receipt can’t be made', async () => {
+    const { processor, mail, receipts } = setup();
+    receipts.attachment.mockRejectedValue(new Error('storage is down'));
+    await expect(processor.process(makeJob({ receipt: { bookingId: 'b1', seq: 1 } }))).resolves.toMatchObject({ status: 'sent' });
+    expect(mail.send.mock.calls[0]![0]).not.toHaveProperty('attachments');
   });
 
   it('does not send again when an earlier attempt already sent this job', async () => {

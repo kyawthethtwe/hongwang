@@ -147,6 +147,8 @@ export const payments = pgTable(
     status: paymentStatusEnum('status').notNull().default('pending'),
     amount: integer('amount').notNull(),
     refundedAmount: integer('refunded_amount').notNull().default(0),
+    /** The latest refund (null on refunds from before receipts existed). */
+    refundedAt: tstz('refunded_at'),
     currency: varchar('currency', { length: 3 }).notNull().default('THB'),
     last4: varchar('last4', { length: 4 }),
     paidAt: tstz('paid_at'),

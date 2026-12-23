@@ -41,7 +41,7 @@ export class BookingEmails {
           respondBy,
           reservationUrl: this.url(`/host/reservations/${c.b.id}`),
         },
-        `booking-requested-host-${c.b.id}`,
+        { jobId: `booking-requested-host-${c.b.id}` },
       );
       await this.send(
         'booking-request-sent-guest',
@@ -52,7 +52,7 @@ export class BookingEmails {
           respondBy,
           tripUrl: this.url(`/trips/${c.b.id}`),
         },
-        `booking-request-sent-guest-${c.b.id}`,
+        { jobId: `booking-request-sent-guest-${c.b.id}` },
       );
     });
   }
@@ -87,25 +87,35 @@ export class BookingEmails {
   /** The guest's payment arrived after the booking ended and `amount` (satang) went back to them. */
   refundedLate(bookingId: string, amount: number) {
     return this.run(bookingId, (c) =>
-      this.send('booking-payment-refunded-late', c.guest, {
-        ...c.base(c.guest, c.host),
-        refund: formatTHB(amount),
-        listingUrl: this.url(`/rooms/${c.b.listingId}?checkIn=${c.b.checkIn}&checkOut=${c.b.checkOut}&guests=${c.b.guests}`),
-      }),
+      this.send(
+        'booking-payment-refunded-late',
+        c.guest,
+        {
+          ...c.base(c.guest, c.host),
+          refund: formatTHB(amount),
+          listingUrl: this.url(`/rooms/${c.b.listingId}?checkIn=${c.b.checkIn}&checkOut=${c.b.checkOut}&guests=${c.b.guests}`),
+        },
+        { receipt: { bookingId, seq: 1 } },
+      ),
     );
   }
 
   confirmed(bookingId: string) {
     return this.run(bookingId, async (c) => {
       const l = c.listing;
-      await this.send('booking-confirmed-guest', c.guest, {
-        ...c.base(c.guest, c.host),
-        total: formatTHB(c.b.total),
-        address: [l.addressLine, l.subdistrict, l.district, l.province, l.postcode].filter(Boolean).join(', '),
-        checkInFrom: l.checkInFrom,
-        checkOutBy: l.checkOutBy,
-        tripUrl: this.url(`/trips/${c.b.id}`),
-      });
+      await this.send(
+        'booking-confirmed-guest',
+        c.guest,
+        {
+          ...c.base(c.guest, c.host),
+          total: formatTHB(c.b.total),
+          address: [l.addressLine, l.subdistrict, l.district, l.province, l.postcode].filter(Boolean).join(', '),
+          checkInFrom: l.checkInFrom,
+          checkOutBy: l.checkOutBy,
+          tripUrl: this.url(`/trips/${c.b.id}`),
+        },
+        { receipt: { bookingId, seq: 1 } },
+      );
       await this.send('booking-confirmed-host', c.host, {
         ...c.base(c.host, c.guest),
         payout: formatTHB(c.b.hostPayout),
@@ -117,12 +127,12 @@ export class BookingEmails {
   cancelled(bookingId: string) {
     return this.run(bookingId, async (c) => {
       const cancelledBy: BookingActor = c.b.cancelledBy ?? 'system';
-      await this.send('booking-cancelled-guest', c.guest, {
-        ...c.base(c.guest, c.host),
-        cancelledBy,
-        refund: formatTHB(c.b.refundAmount ?? 0),
-        tripUrl: this.url(`/trips/${c.b.id}`),
-      });
+      await this.send(
+        'booking-cancelled-guest',
+        c.guest,
+        { ...c.base(c.guest, c.host), cancelledBy, refund: formatTHB(c.b.refundAmount ?? 0), tripUrl: this.url(`/trips/${c.b.id}`) },
+        c.b.refundAmount ? { receipt: { bookingId, seq: 1 } } : {},
+      );
       await this.send('booking-cancelled-host', c.host, {
         ...c.base(c.host, c.guest),
         cancelledBy,
@@ -137,9 +147,10 @@ export class BookingEmails {
   }
 
   /** `jobId` makes the email once-only: BullMQ ignores a second job with the same id. No ':' allowed. */
-  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data'], jobId?: string) {
+  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data'], opts: { jobId?: string; receipt?: EmailJob['receipt'] } = {}) {
     if (!to.email) return; // phone-only account: nothing to send to
-    const job = { template, to: to.email, data, userId: to.id };
+    const { jobId, receipt } = opts;
+    const job = { template, to: to.email, data, userId: to.id, ...(receipt ? { receipt } : {}) };
     await (jobId ? this.notifications.sendEmail(job, { jobId }) : this.notifications.sendEmail(job));
   }
 

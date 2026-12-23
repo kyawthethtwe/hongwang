@@ -345,4 +345,6 @@ export interface EmailJob<T extends EmailTemplate = EmailTemplate> {
   data: EmailTemplateData[T];
   /** Optional user id, for the email log and preferences. */
   userId?: string;
+  /** Attaches this payment's receipt as a PDF (`seq` as in GET /bookings/:id/receipts/:seq). */
+  receipt?: { bookingId: string; seq: number };
 }

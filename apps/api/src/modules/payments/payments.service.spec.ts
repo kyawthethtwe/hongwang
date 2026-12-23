@@ -48,6 +48,7 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
   const chargebacks = { opened: jest.fn(), closed: jest.fn() };
   const customers = { forUser: jest.fn(async () => 'cus_1') };
   const rent = { createSchedule: jest.fn(), confirm: jest.fn(async () => 'paid'), declined: jest.fn() };
+  const receipts = { record: jest.fn() };
   const env = { NODE_ENV: 'development', ...opts.env } as Env;
   const service = new PaymentsService(
     m.db,
@@ -62,8 +63,9 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
     chargebacks as never,
     customers as never,
     rent as never,
+    receipts as never,
   );
-  return { m, service, stripe, refunds, emails, timeouts, read, payouts, chargebacks, customers, rent };
+  return { m, service, stripe, refunds, emails, timeouts, read, payouts, chargebacks, customers, rent, receipts };
 }
 
 describe('PaymentsService.createIntent', () => {
@@ -136,7 +138,7 @@ describe('PaymentsService.createIntent', () => {
 
 describe('PaymentsService.confirmPayment', () => {
   it('payment_hold -> confirmed, marks the payment paid, emails and schedules completion', async () => {
-    const { m, service, emails, timeouts } = setup([
+    const { m, service, emails, timeouts, receipts } = setup([
       [booking()],
       [{ id: 'p1' }], // pending simulated payment
       [], // mark it succeeded
@@ -146,15 +148,17 @@ describe('PaymentsService.confirmPayment', () => {
     await expect(service.confirmPayment('b1', { provider: 'simulated', amount: 429000, last4: '4242', paidAt: NOW })).resolves.toBe('confirmed');
     expect(m.ops('update')[0]!.set).toMatchObject({ status: 'succeeded', last4: '4242', paidAt: NOW });
     expect(m.ops('update')[1]!.set).toMatchObject({ status: 'confirmed', confirmedAt: NOW });
+    expect(receipts.record).toHaveBeenCalledWith(m.db, 'p1');
     expect(emails.confirmed).toHaveBeenCalledWith('b1');
     expect(timeouts.completeAfter).toHaveBeenCalledWith('b1', '2026-12-15');
   });
 
   it('is idempotent for a booking that is already confirmed', async () => {
-    const { service, emails, refunds } = setup([[booking({ status: 'confirmed' })], []]);
+    const { service, emails, refunds, receipts } = setup([[booking({ status: 'confirmed' })], []]);
     await expect(service.confirmPayment('b1', { provider: 'stripe', paymentIntentId: 'pi_1', amount: 429000 })).resolves.toBe(
       'already_confirmed',
     );
+    expect(receipts.record).not.toHaveBeenCalled();
     expect(emails.confirmed).not.toHaveBeenCalled();
     expect(refunds.refund).not.toHaveBeenCalled();
   });
