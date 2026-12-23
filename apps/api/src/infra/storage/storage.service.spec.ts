@@ -24,3 +24,22 @@ describe('StorageService private links (local)', () => {
     expect(storage.verifyLocalRead(l.key, Math.floor(Date.now() / 1000) - 1, l.sig)).toBe(false);
   });
 });
+
+describe('StorageService uploads (s3)', () => {
+  it('signs an upload the browser can send: no checksum of a body the server has not seen', async () => {
+    const s3 = new StorageService({
+      STORAGE_DRIVER: 's3',
+      S3_ENDPOINT: 'https://demo.supabase.co/storage/v1/s3',
+      S3_REGION: 'ap-southeast-1',
+      S3_BUCKET: 'photos',
+      S3_PRIVATE_BUCKET: 'private',
+      S3_ACCESS_KEY_ID: 'key-id',
+      S3_SECRET_ACCESS_KEY: 'secret',
+      S3_PUBLIC_URL: 'https://demo.supabase.co/storage/v1/object/public/photos',
+    } as Env);
+    const target = await s3.createUploadTarget('listings/a/b.jpg', 'image/jpeg', 1000);
+    expect(target.uploadUrl).toMatch(/^https:\/\/demo\.supabase\.co\/storage\/v1\/s3\/photos\/listings\/a\/b\.jpg\?/);
+    expect(target.uploadUrl.toLowerCase()).not.toContain('checksum');
+    expect(target.publicUrl).toBe('https://demo.supabase.co/storage/v1/object/public/photos/listings/a/b.jpg');
+  });
+});

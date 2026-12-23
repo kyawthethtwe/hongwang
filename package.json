@@ -14,6 +14,7 @@
     "db:generate": "pnpm --filter @hongwang/api db:generate",
     "db:migrate": "pnpm --filter @hongwang/api db:migrate",
     "db:seed": "pnpm --filter @hongwang/api db:seed",
+    "db:seed:if-empty": "pnpm --filter @hongwang/api db:seed:if-empty",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "format": "prettier --write .",

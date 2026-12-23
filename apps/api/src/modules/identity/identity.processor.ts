@@ -3,6 +3,7 @@ import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, inArray, isNotNull, isNull, lt, ne, or } from 'drizzle-orm';
+import { keepScheduled } from '../../infra/keep-scheduled';
 import { InjectDb, type Database } from '../../database/database.module';
 import { kycSubmissions, users } from '../../database/schema';
 import { StorageService } from '../../infra/storage/storage.service';
@@ -61,10 +62,12 @@ export class IdentityRetentionScheduler implements OnModuleInit {
   constructor(@InjectQueue(QUEUES.identity) private readonly queue: Queue) {}
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(
-      IDENTITY_JOBS.retention,
-      { pattern: '0 3 * * *', tz: 'Asia/Bangkok' },
-      { name: IDENTITY_JOBS.retention, data: {}, opts: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: 30, removeOnFail: 100 } },
+    await keepScheduled(this.queue, () =>
+      this.queue.upsertJobScheduler(
+        IDENTITY_JOBS.retention,
+        { pattern: '0 3 * * *', tz: 'Asia/Bangkok' },
+        { name: IDENTITY_JOBS.retention, data: {}, opts: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: 30, removeOnFail: 100 } },
+      ),
     );
   }
 }

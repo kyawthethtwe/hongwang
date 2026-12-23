@@ -2,6 +2,7 @@ import { PAYOUT_JOBS, QUEUES, type PayoutJob } from '@hongwang/shared';
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
+import { keepScheduled } from '../../infra/keep-scheduled';
 import { PayoutLedger } from './payout-ledger.service';
 
 export const PAYOUT_SWEEP_EVERY_MS = 5 * 60_000;
@@ -33,10 +34,12 @@ export class PayoutSweepScheduler implements OnModuleInit {
   constructor(@InjectQueue(QUEUES.payouts) private readonly queue: Queue) {}
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(
-      PAYOUT_JOBS.sweep,
-      { every: PAYOUT_SWEEP_EVERY_MS },
-      { name: PAYOUT_JOBS.sweep, data: {}, opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 500 } },
+    await keepScheduled(this.queue, () =>
+      this.queue.upsertJobScheduler(
+        PAYOUT_JOBS.sweep,
+        { every: PAYOUT_SWEEP_EVERY_MS },
+        { name: PAYOUT_JOBS.sweep, data: {}, opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 500 } },
+      ),
     );
     this.logger.log(`Payout sweep scheduled every ${PAYOUT_SWEEP_EVERY_MS / 60_000} min`);
   }

@@ -2,6 +2,7 @@ import { QUEUES, RENT_JOBS } from '@hongwang/shared';
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
+import { keepScheduled } from '../../infra/keep-scheduled';
 import { Deposits } from '../move-out/deposits.service';
 import { StayDates } from '../move-out/stay-dates.service';
 import { RentPayments } from './rent-payments.service';
@@ -36,10 +37,12 @@ export class RentSweepScheduler implements OnModuleInit {
   constructor(@InjectQueue(QUEUES.rent) private readonly queue: Queue) {}
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(
-      RENT_JOBS.sweep,
-      { every: RENT_SWEEP_EVERY_MS },
-      { name: RENT_JOBS.sweep, data: {}, opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 500 } },
+    await keepScheduled(this.queue, () =>
+      this.queue.upsertJobScheduler(
+        RENT_JOBS.sweep,
+        { every: RENT_SWEEP_EVERY_MS },
+        { name: RENT_JOBS.sweep, data: {}, opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 500 } },
+      ),
     );
     this.logger.log(`Rent sweep scheduled every ${RENT_SWEEP_EVERY_MS / 60_000} min`);
   }

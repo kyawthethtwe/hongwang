@@ -2,6 +2,7 @@ import { BOOKING_TIMEOUT_JOBS, QUEUES, type BookingTimeoutJob } from '@hongwang/
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
+import { keepScheduled } from '../../infra/keep-scheduled';
 import { BookingLifecycleService } from './booking-lifecycle.service';
 
 export const SWEEP_EVERY_MS = 60_000;
@@ -38,14 +39,16 @@ export class BookingSweepScheduler implements OnModuleInit {
   constructor(@InjectQueue(QUEUES.bookingTimeouts) private readonly queue: Queue) {}
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(
-      BOOKING_TIMEOUT_JOBS.sweep,
-      { every: SWEEP_EVERY_MS },
-      {
-        name: BOOKING_TIMEOUT_JOBS.sweep,
-        data: {},
-        opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 500 },
-      },
+    await keepScheduled(this.queue, () =>
+      this.queue.upsertJobScheduler(
+        BOOKING_TIMEOUT_JOBS.sweep,
+        { every: SWEEP_EVERY_MS },
+        {
+          name: BOOKING_TIMEOUT_JOBS.sweep,
+          data: {},
+          opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 500 },
+        },
+      ),
     );
     this.logger.log(`Booking sweep scheduled every ${SWEEP_EVERY_MS / 1000}s`);
   }
