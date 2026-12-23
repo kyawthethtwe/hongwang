@@ -17,15 +17,21 @@ import { StayDates } from '../../src/modules/move-out/stay-dates.service';
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { PaymentsModule } from '../../src/modules/payments/payments.module';
 import { PaymentsService } from '../../src/modules/payments/payments.service';
+import { Receipts } from '../../src/modules/receipts/receipts.service';
+import { ReceiptsModule } from '../../src/modules/receipts/receipts.module';
 import { RentPayments } from '../../src/modules/rent/rent-payments.service';
 import { RentModule } from '../../src/modules/rent/rent.module';
 import { RentService } from '../../src/modules/rent/rent.service';
 
-/** Private files: every key exists unless it ends in 'missing.jpg'. */
+/** PDFs written by the app under test, by key. */
+export const storedFiles = new Map<string, Buffer>();
+
+/** Private files: every photo exists unless it ends in 'missing.jpg'; a PDF exists once written. */
 const storage = {
   newKey: (prefix: string) => `${prefix}photo.jpg`,
   createPrivateUploadTarget: async (key: string) => ({ uploadUrl: 'http://upload.test', method: 'PUT', headers: {}, key, publicUrl: '' }),
-  existsPrivate: async (key: string) => !key.endsWith('missing.jpg'),
+  existsPrivate: async (key: string) => (key.endsWith('.pdf') ? storedFiles.has(key) : !key.endsWith('missing.jpg')),
+  putPrivate: async (key: string, body: Buffer) => void storedFiles.set(key, body),
   privateReadUrl: async (key: string) => `http://files.test/${key}`,
 };
 
@@ -56,6 +62,7 @@ export interface BookingTestApp {
   rent: RentService;
   rentPayments: RentPayments;
   moveOut: MoveOutService;
+  receipts: Receipts;
   /** One run of the worker's rent and move-out job. */
   tick(now: Date): Promise<void>;
   queue: { add: jest.Mock };
@@ -64,7 +71,7 @@ export interface BookingTestApp {
 }
 
 /**
- * BookingsModule, PaymentsModule, RentModule and MoveOutModule wired to the real test database. The pool is big enough for 50
+ * The booking, payment, rent, move-out and receipt modules wired to the real test database. The pool is big enough for 50
  * truly concurrent transactions (Postgres' default max_connections is 100).
  * Payments are simulated unless `stripe` is given: then the real Stripe SDK verifies webhook
  * signatures (no network calls as long as the test events carry their charge inline).
@@ -86,7 +93,7 @@ export async function createBookingTestApp(
   const notifications = { sendEmail: jest.fn(async () => undefined) };
 
   const moduleRef = await Test.createTestingModule({
-    imports: [TestInfraModule.register({ env, db, queue, notifications }), ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule, RentModule, MoveOutModule],
+    imports: [TestInfraModule.register({ env, db, queue, notifications }), ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule, RentModule, MoveOutModule, ReceiptsModule],
   }).compile();
   await moduleRef.init();
 
@@ -99,6 +106,7 @@ export async function createBookingTestApp(
     rent: moduleRef.get(RentService),
     rentPayments: moduleRef.get(RentPayments),
     moveOut: moduleRef.get(MoveOutService),
+    receipts: moduleRef.get(Receipts, { strict: false }),
     tick: async (now) => {
       await moduleRef.get(RentPayments).sweep(now);
       await moduleRef.get(StayDates).expireRequests(now);

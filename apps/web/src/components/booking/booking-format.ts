@@ -1,12 +1,12 @@
 import {
   addDays,
   CANCELLATION_POLICY_INFO,
+  PAYMENT_METHOD_LABELS,
   PLATFORM_TIMEZONE,
   type BookingDto,
   type CancellationPolicy,
   type IsoDate,
   type ListingDetailDto,
-  type PaymentMethod,
   type QuoteReason,
 } from '@hongwang/shared';
 import { formatDay, pluralize } from '@/lib/format';
@@ -42,13 +42,6 @@ export function hoursLeft(untilIso: string, now: number): string | null {
   if (mins <= 0) return null;
   return mins >= 60 ? `${Math.floor(mins / 60)} h` : `${mins} min`;
 }
-
-/** Includes `mobile_banking`, which checkout no longer offers. */
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  card: 'Card',
-  promptpay: 'PromptPay',
-  mobile_banking: 'Mobile banking',
-};
 
 /** 'card •••• 4242', 'PromptPay' ... */
 export function paidWith(payment: BookingDto['payment'], lower = false): string {

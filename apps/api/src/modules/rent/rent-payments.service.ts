@@ -27,6 +27,7 @@ import { RefundsService } from '../payments/refunds.service';
 import { StripeCustomers } from '../payments/stripe-customers.service';
 import { StripeService } from '../payments/stripe.service';
 import { PayoutLedger } from '../payouts/payout-ledger.service';
+import { Receipts } from '../receipts/receipts.service';
 import { RentEmails } from './rent-emails.service';
 
 export type RentRow = typeof rentPayments.$inferSelect;
@@ -86,6 +87,7 @@ export class RentPayments {
     private readonly ledger: PayoutLedger,
     private readonly timeouts: BookingTimeouts,
     private readonly emails: RentEmails,
+    private readonly receipts: Receipts,
   ) {}
 
   // ---------------------------------------------------------------- schedule
@@ -188,6 +190,7 @@ export class RentPayments {
       const [b] = await tx.select().from(bookings).where(eq(bookings.id, r.bookingId)).limit(1);
       const payment = await this.recordSucceeded(tx, r, info, paidAt);
       if (!payment) return { outcome: 'already_paid' as const };
+      await this.receipts.record(tx, payment.id);
       if (b?.status === 'confirmed' && (r.status === 'due' || r.status === 'late')) {
         await tx
           .update(rentPayments)

@@ -1,4 +1,4 @@
-import { addMonths, roundToBaht, type BookingDto, type BookingMonthlyDto, type IsoDate, type PriceQuote } from '@hongwang/shared';
+import { addMonths, nightsPriceLabel, type BookingDto, type BookingMonthlyDto, type IsoDate, type PriceQuote } from '@hongwang/shared';
 import { formatShortDay, formatTHB, pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -11,16 +11,6 @@ function Row({ label, value, strong, className }: { label: React.ReactNode; valu
       <dd className="m-0 text-right font-tabular">{value}</dd>
     </div>
   );
-}
-
-/** "฿1,200 × 3 nights" when every night costs the same, else "3 nights (avg ฿1,300)". */
-export function nightsLabel(nightly: Pricing['nightly'], subtotal: number) {
-  const n = nightly.length;
-  if (n === 0) return 'Nights';
-  const first = nightly[0]!.price;
-  return nightly.every((x) => x.price === first)
-    ? `${formatTHB(first)} × ${pluralize(n, 'night')}`
-    : `${pluralize(n, 'night')} (avg ${formatTHB(roundToBaht(subtotal / n))})`;
 }
 
 /**
@@ -41,7 +31,7 @@ export function PriceLines({
 }) {
   return (
     <dl className={cn('m-0 flex flex-col gap-2.5', className)}>
-      <Row label={nightsLabel(pricing.nightly, pricing.nightsSubtotal)} value={formatTHB(pricing.nightsSubtotal)} />
+      <Row label={nightsPriceLabel(pricing.nightly, pricing.nightsSubtotal)} value={formatTHB(pricing.nightsSubtotal)} />
       {pricing.weeklyDiscount > 0 && <Row label="Weekly discount" value={formatTHB(-pricing.weeklyDiscount)} />}
       {pricing.cleaningFee > 0 && <Row label="Cleaning fee" value={formatTHB(pricing.cleaningFee)} />}
       <Row label="Service fee" value={formatTHB(pricing.serviceFee)} />

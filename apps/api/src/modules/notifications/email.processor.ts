@@ -2,7 +2,8 @@ import { NOTIFICATION_EVENT_INFO, QUEUES, type EmailJob } from '@hongwang/shared
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { UnrecoverableError, type Job } from 'bullmq';
-import { isPermanentMailError, MailService } from '../../infra/mail/mail.service';
+import { isPermanentMailError, MailService, type MailAttachment } from '../../infra/mail/mail.service';
+import { Receipts } from '../receipts/receipts.service';
 import { EmailLogRepository } from './email-log.repository';
 import { EMAIL_TEMPLATE_EVENT } from './email-policy';
 import { NotificationPreferencesService } from './notification-preferences.service';
@@ -40,6 +41,7 @@ export class EmailProcessor extends WorkerHost {
     private readonly mail: MailService,
     private readonly emailLog: EmailLogRepository,
     private readonly prefs: NotificationPreferencesService,
+    private readonly receipts: Receipts,
   ) {
     super();
   }
@@ -78,9 +80,10 @@ export class EmailProcessor extends WorkerHost {
       throw new UnrecoverableError(error);
     }
 
+    const receipt = await this.receiptFor(job.data);
     let messageId: string;
     try {
-      ({ messageId } = await this.mail.send({ to: entry.to, ...rendered }));
+      ({ messageId } = await this.mail.send({ to: entry.to, ...rendered, ...(receipt ? { attachments: [receipt] } : {}) }));
     } catch (err) {
       const error = errorText(err);
       await this.emailLog.markFailed(log.id, error).catch(() => undefined);
@@ -94,6 +97,17 @@ export class EmailProcessor extends WorkerHost {
       .catch((err) => this.logger.error(`Sent ${template} (job ${job.id}) but could not update email_log: ${errorText(err)}`));
     this.logger.log(`Sent ${template} (job ${job.id}, log ${log.id})`);
     return { status: 'sent', logId: log.id, messageId };
+  }
+
+  /** The PDF receipt, if the job asks for one. The email matters more: if this fails, it goes without. */
+  private async receiptFor(job: EmailJob): Promise<MailAttachment | null> {
+    if (!job.receipt) return null;
+    try {
+      return await this.receipts.attachment(job.receipt);
+    } catch (err) {
+      this.logger.error(`Could not attach receipt ${job.receipt.seq} of booking ${job.receipt.bookingId}: ${errorText(err)}`);
+      return null;
+    }
   }
 
   /**

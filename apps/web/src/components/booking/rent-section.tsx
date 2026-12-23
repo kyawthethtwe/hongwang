@@ -10,6 +10,7 @@ import { Switch } from '@/components/ui/switch';
 import { errorMessage } from '@/lib/api/client';
 import { formatDay, formatTHB } from '@/lib/format';
 import { useRentAutopay, useRentSchedule } from '@/lib/queries/rent';
+import { ReceiptButton } from './receipt-button';
 import { rentBadge, rentDetail, rentPeriod } from './rent-format';
 
 /** Owner: Bookings & Payments module. Rent on a monthly stay (design E3): the months, autopay and the deposit. */
@@ -39,6 +40,11 @@ export function RentSection({ booking: b }: { booking: BookingDto }) {
               </div>
               <span className="font-tabular font-semibold">{formatTHB(m.amount)}</span>
               <Badge tone={badge.tone}>{badge.label}</Badge>
+              {m.status === 'paid' && (
+                <ReceiptButton bookingId={b.id} seq={m.seq} aria-label={`Receipt for month ${m.seq} (PDF)`}>
+                  Receipt
+                </ReceiptButton>
+              )}
               {payable && (
                 <Button asChild variant={m.status === 'late' ? 'primary' : 'outline'}>
                   <Link href={`/trips/${b.id}/rent/${m.seq}`}>Pay now</Link>

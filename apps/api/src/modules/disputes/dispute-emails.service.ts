@@ -1,4 +1,4 @@
-import { DISPUTE_REASON_LABELS, formatTHB, type EmailTemplate, type EmailTemplateData } from '@hongwang/shared';
+import { DISPUTE_REASON_LABELS, formatTHB, type EmailJob, type EmailTemplate, type EmailTemplateData } from '@hongwang/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { ENV, type Env } from '../../config/env';
@@ -62,6 +62,7 @@ export class DisputeEmails {
           c.guest,
           { ...base, firstName: c.guest.firstName, role: 'guest', otherName: c.host.firstName, url: this.url(`/trips/${c.bookingId}`) },
           `dispute-decided-guest-${disputeId}`,
+          d.refundAmount ? { bookingId: c.bookingId, seq: 1 } : undefined,
         );
       }
       await this.send(
@@ -100,9 +101,9 @@ export class DisputeEmails {
     };
   }
 
-  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailTemplateData[T], jobId: string) {
+  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailTemplateData[T], jobId: string, receipt?: EmailJob['receipt']) {
     if (!to.email || to.deletedAt) return;
-    await this.notifications.sendEmail({ template, to: to.email, userId: to.id, data }, { jobId });
+    await this.notifications.sendEmail({ template, to: to.email, userId: to.id, data, ...(receipt ? { receipt } : {}) }, { jobId });
   }
 
   private url(path: string) {

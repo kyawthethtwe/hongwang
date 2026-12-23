@@ -111,7 +111,7 @@ export class MoveOutEmails {
         back: s.refunded ? formatTHB(s.refunded) : null,
         note: d?.note ?? null,
       };
-      await this.send('deposit-settled', c.guest, { ...c.forGuest, ...data, role: 'guest' }, `deposit-settled-${s.id}`);
+      await this.send('deposit-settled', c.guest, { ...c.forGuest, ...data, role: 'guest' }, `deposit-settled-${s.id}`, s.refunded ? { bookingId: c.b.id, seq: 1 } : undefined);
       await this.send('deposit-settled', c.host, { ...c.forHost, ...data, role: 'host' }, `deposit-settled-host-${s.id}`);
     });
   }
@@ -147,9 +147,9 @@ export class MoveOutEmails {
     };
   }
 
-  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data'], jobId: string) {
+  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data'], jobId: string, receipt?: EmailJob['receipt']) {
     if (!to.email || to.deletedAt) return;
-    await this.notifications.sendEmail({ template, to: to.email, data, userId: to.id }, { jobId });
+    await this.notifications.sendEmail({ template, to: to.email, data, userId: to.id, ...(receipt ? { receipt } : {}) }, { jobId });
   }
 
   private async run(bookingId: string, fn: (c: BookingInfo) => Promise<void>): Promise<void> {

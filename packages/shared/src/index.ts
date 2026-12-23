@@ -18,6 +18,7 @@ export * from './schemas/search';
 export * from './schemas/bookings';
 export * from './schemas/payments';
 export * from './schemas/rent';
+export * from './schemas/receipts';
 export * from './schemas/move-out';
 export * from './schemas/host';
 export * from './schemas/notifications';

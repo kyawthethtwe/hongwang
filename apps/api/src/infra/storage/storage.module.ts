@@ -44,16 +44,17 @@ export class UploadsController {
     await this.storage.writeLocal(key, body, isPrivate);
   }
 
-  /** A private file (ID document) in development, behind a signed 5-minute link. */
+  /** A private file (ID document, receipt) in development, behind a signed 5-minute link. */
   @Public()
   @Get('private')
-  async getPrivate(@Query('key') key: string, @Query('exp') exp: string, @Query('sig') sig: string, @Res() res: Response) {
-    if (!key || !this.storage.verifyLocalRead(key, Number(exp), sig ?? '')) throw new ForbiddenException('Link is invalid or expired');
+  async getPrivate(@Query('key') key: string, @Query('exp') exp: string, @Query('sig') sig: string, @Res() res: Response, @Query('as') downloadAs?: string) {
+    if (!key || !this.storage.verifyLocalRead(key, Number(exp), sig ?? '', downloadAs)) throw new ForbiddenException('Link is invalid or expired');
     const body = await this.storage.readLocalPrivate(key).catch(() => null);
     if (!body) throw new NotFoundException('File not found');
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
-    res.type(key.endsWith('.png') ? 'png' : key.endsWith('.webp') ? 'webp' : 'jpeg').send(body);
+    if (downloadAs) res.attachment(downloadAs);
+    res.type(/\.(png|webp|pdf)$/.exec(key)?.[1] ?? 'jpeg').send(body);
   }
 }
 

@@ -10,6 +10,8 @@ module.exports = {
   moduleFileExtensions: ['js', 'json', 'ts'],
   testRegex: '.e2e-spec.ts$',
   transform: { '^.+\\.(t|j)s$': '@swc/jest' },
+  // ES-module-only packages under pdfmake, compiled like our own code.
+  transformIgnorePatterns: ['/node_modules/(?!(\\.pnpm/)?(fontkit|linebreak|brotli|dfa|unicode-properties|unicode-trie|@noble)[@/+])'],
   testEnvironment: 'node',
   // Crawl files directly: a broken watchman install made Jest exit 0 without running any tests.
   watchman: false,

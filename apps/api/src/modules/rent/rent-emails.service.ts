@@ -33,7 +33,7 @@ export class RentEmails {
   paid(rentPaymentId: string) {
     return this.run(rentPaymentId, async (c) => {
       const paidWith = c.r.method === 'promptpay' ? 'PromptPay' : c.r.last4 ? cardLabel({ brand: c.b.rentCardBrand ?? '', last4: c.r.last4 }) : 'card';
-      await this.send('rent-paid', c.guest, { ...c.base(c.guest), paidWith, autopaid: c.r.autopaid, tripUrl: this.url(`/trips/${c.b.id}`) }, `rent-paid-${c.r.id}`);
+      await this.send('rent-paid', c.guest, { ...c.base(c.guest), paidWith, autopaid: c.r.autopaid, tripUrl: this.url(`/trips/${c.b.id}`) }, `rent-paid-${c.r.id}`, { bookingId: c.b.id, seq: c.r.seq });
     });
   }
 
@@ -92,9 +92,9 @@ export class RentEmails {
     return new URL(path, this.env.WEB_ORIGIN).toString();
   }
 
-  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data'], jobId: string) {
+  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data'], jobId: string, receipt?: EmailJob['receipt']) {
     if (!to.email) return;
-    await this.notifications.sendEmail({ template, to: to.email, data, userId: to.id }, { jobId });
+    await this.notifications.sendEmail({ template, to: to.email, data, userId: to.id, ...(receipt ? { receipt } : {}) }, { jobId });
   }
 
   private async run(rentPaymentId: string, fn: (c: RentEmailContext) => Promise<void>): Promise<void> {

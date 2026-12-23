@@ -1,5 +1,5 @@
 import { eachNight, type IsoDate } from './dates';
-import { roundToBaht, type Satang } from './money';
+import { formatTHB, roundToBaht, type Satang } from './money';
 
 /** Guests pay a service fee of 10% of nights + cleaning (design: ฿3,900 -> ฿390). */
 export const GUEST_SERVICE_FEE_RATE = 0.1;
@@ -40,6 +40,16 @@ export interface PriceQuote {
   /** What the host receives: nightsTotal + cleaningFee - hostFee. */
   hostPayout: Satang;
   currency: 'THB';
+}
+
+/** "฿1,200 × 3 nights" when every night costs the same, else "3 nights (avg ฿1,300)". */
+export function nightsPriceLabel(nightly: NightPrice[], subtotal: Satang): string {
+  const first = nightly[0];
+  if (!first) return 'Nights';
+  const nights = `${nightly.length} night${nightly.length === 1 ? '' : 's'}`;
+  return nightly.every((n) => n.price === first.price)
+    ? `${formatTHB(first.price)} × ${nights}`
+    : `${nights} (avg ${formatTHB(roundToBaht(subtotal / nightly.length))})`;
 }
 
 export function quoteStay(input: PricingInput): PriceQuote {

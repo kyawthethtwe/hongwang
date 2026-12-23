@@ -8,5 +8,6 @@ export * from './admin';
 export * from './identity';
 export * from './move-out';
 export * from './payouts';
+export * from './receipts';
 export * from './disputes';
 export * from './relations';

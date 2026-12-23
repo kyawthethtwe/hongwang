@@ -87,7 +87,7 @@ export class RefundsService {
     const refunded = pay.refundedAmount + value;
     await tx
       .update(payments)
-      .set({ refundedAmount: refunded, status: refunded >= pay.amount ? 'refunded' : 'partially_refunded', updatedAt: new Date() })
+      .set({ refundedAmount: refunded, refundedAt: new Date(), status: refunded >= pay.amount ? 'refunded' : 'partially_refunded', updatedAt: new Date() })
       .where(eq(payments.id, pay.id));
     return value;
   }

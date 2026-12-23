@@ -63,6 +63,13 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const PAYMENT_METHODS = ['card', 'promptpay', 'mobile_banking'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
+/** Includes `mobile_banking`, which checkout no longer offers. */
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  card: 'Card',
+  promptpay: 'PromptPay',
+  mobile_banking: 'Mobile banking',
+};
+
 /** What checkout offers. Stripe has no Thai mobile banking; `mobile_banking` is DB-only. */
 export const CHECKOUT_PAYMENT_METHODS = ['card', 'promptpay'] as const satisfies readonly PaymentMethod[];
 export type CheckoutPaymentMethod = (typeof CHECKOUT_PAYMENT_METHODS)[number];

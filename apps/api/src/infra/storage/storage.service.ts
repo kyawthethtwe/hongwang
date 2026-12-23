@@ -123,13 +123,18 @@ export class StorageService {
     return { uploadUrl: `${this.env.API_PUBLIC_URL}/api/uploads/local?${qs.toString()}`, method: 'PUT', headers: { 'Content-Type': contentType }, key, publicUrl: '' };
   }
 
-  /** A link that works for 5 minutes. */
-  async privateReadUrl(key: string): Promise<string> {
+  /** A link that works for 5 minutes. With `downloadAs` the browser saves the file under that name. */
+  async privateReadUrl(key: string, downloadAs?: string): Promise<string> {
     if (this.s3) {
-      return getSignedUrl(this.s3, new GetObjectCommand({ Bucket: this.env.S3_PRIVATE_BUCKET, Key: key }), { expiresIn: PRIVATE_READ_TTL_SEC });
+      const cmd = new GetObjectCommand({
+        Bucket: this.env.S3_PRIVATE_BUCKET,
+        Key: key,
+        ...(downloadAs ? { ResponseContentDisposition: `attachment; filename="${downloadAs}"` } : {}),
+      });
+      return getSignedUrl(this.s3, cmd, { expiresIn: PRIVATE_READ_TTL_SEC });
     }
     const exp = Math.floor(Date.now() / 1000) + PRIVATE_READ_TTL_SEC;
-    const qs = new URLSearchParams({ key, exp: String(exp), sig: this.sign(`read:${key}`, '', exp) });
+    const qs = new URLSearchParams({ key, exp: String(exp), sig: this.sign(`read:${key}`, downloadAs ?? '', exp), ...(downloadAs ? { as: downloadAs } : {}) });
     return `${this.env.API_PUBLIC_URL}/api/uploads/private?${qs.toString()}`;
   }
 
@@ -167,8 +172,8 @@ export class StorageService {
 
   // ---- local driver ----
 
-  verifyLocalRead(key: string, exp: number, sig: string): boolean {
-    return this.verifySig(`read:${key}`, '', exp, sig);
+  verifyLocalRead(key: string, exp: number, sig: string, downloadAs = ''): boolean {
+    return this.verifySig(`read:${key}`, downloadAs, exp, sig);
   }
 
   /** Reads a private file in development (the link was checked first). */
