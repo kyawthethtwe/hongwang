@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Hongwang design tokens, taken from the design canvas (docs/design/*.dc.html).
+ * Hongwang design tokens, taken from the design canvas (linked in docs/architecture.md).
  * Use these utilities (bg-brand, text-ink, border-line, rounded-card ...) instead of raw hex.
  */
 @theme {

@@ -7,7 +7,7 @@
  * - photos and uploads from storage (STORAGE_ORIGINS), plus the image hosts in `images.remotePatterns`.
  *
  * Scripts still need 'unsafe-inline': the App Router inlines its data scripts. Removing it means a
- * per-request nonce in src/proxy.ts and dynamic rendering for every page (implementation plan).
+ * per-request nonce in src/proxy.ts and dynamic rendering for every page (docs/todo.md).
  * Development adds 'unsafe-eval' and ws: for React Refresh and hot reload.
  */
 
@@ -21,8 +21,8 @@ export interface SecurityHeaderOptions {
 
 const STRIPE_SCRIPTS = ['https://js.stripe.com', 'https://*.js.stripe.com'];
 const STRIPE_FRAMES = [...STRIPE_SCRIPTS, 'https://hooks.stripe.com'];
-/** Hosts next.config.ts `images.remotePatterns` allows; plain <img> tags can load them too. */
-const IMAGE_HOSTS = ['https://*.r2.dev', 'https://images.unsplash.com', 'https://*.stripe.com'];
+/** Hosts next.config.ts `images.remotePatterns` allows, plus Stripe and Google profile photos (plain <img> tags). */
+const IMAGE_HOSTS = ['https://*.r2.dev', 'https://images.unsplash.com', 'https://*.stripe.com', 'https://lh3.googleusercontent.com'];
 
 const originOf = (url: string) => {
   try {

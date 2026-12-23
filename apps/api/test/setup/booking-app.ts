@@ -23,7 +23,7 @@ import { RentPayments } from '../../src/modules/rent/rent-payments.service';
 import { RentModule } from '../../src/modules/rent/rent.module';
 import { RentService } from '../../src/modules/rent/rent.service';
 
-/** PDFs written by the app under test, by key. */
+/** Private files written by the app under test, by key. */
 export const storedFiles = new Map<string, Buffer>();
 
 /** Private files: every photo exists unless it ends in 'missing.jpg'; a PDF exists once written. */
@@ -32,6 +32,7 @@ const storage = {
   createPrivateUploadTarget: async (key: string) => ({ uploadUrl: 'http://upload.test', method: 'PUT', headers: {}, key, publicUrl: '' }),
   existsPrivate: async (key: string) => (key.endsWith('.pdf') ? storedFiles.has(key) : !key.endsWith('missing.jpg')),
   putPrivate: async (key: string, body: Buffer) => void storedFiles.set(key, body),
+  deletePrivate: async (key: string) => void storedFiles.delete(key),
   privateReadUrl: async (key: string) => `http://files.test/${key}`,
 };
 

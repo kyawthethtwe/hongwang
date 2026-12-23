@@ -99,9 +99,12 @@ export function RequestActions({
           </Button>
         </DialogFooter>
       </Dialog>
-      <Button className="flex-1" loading={approve.isPending} disabled={busy} onClick={onApprove}>
-        Approve
-      </Button>
+      {/* With an open offer it's the guest's turn: the host can change it or decline. */}
+      {!booking.offer && (
+        <Button className="flex-1" loading={approve.isPending} disabled={busy} onClick={onApprove}>
+          Approve
+        </Button>
+      )}
     </div>
   );
 }

@@ -14,7 +14,6 @@ import { NotificationPreferences } from './notification-preferences';
 import { PaymentsSection } from './payments-section';
 import { PrivacySection } from './privacy-section';
 import { ProfileSection } from './profile-section';
-import { RegionSection } from './region-section';
 import { SectionHeading } from './section';
 import { SecuritySection } from './security-section';
 
@@ -23,7 +22,6 @@ const SECTIONS = [
   { id: 'security', label: 'Login and security' },
   { id: 'payments', label: 'Payment methods' },
   { id: 'notifications', label: 'Notifications' },
-  { id: 'region', label: 'Language and region' },
   { id: 'privacy', label: 'Privacy and data' },
 ] as const;
 type SectionId = (typeof SECTIONS)[number]['id'];
@@ -48,8 +46,8 @@ export function AccountSettings() {
   const section = params.section as SectionId;
 
   useEffect(() => {
-    if (!isLoading && !user) router.replace(loginHref('/account'));
-  }, [isLoading, user, router]);
+    if (!isLoading && !user) router.replace(loginHref(section === 'profile' ? '/account' : `/account?section=${section}`));
+  }, [isLoading, user, router, section]);
 
   // Results of "Connect Google" (the API redirects back here).
   useEffect(() => {
@@ -100,8 +98,6 @@ export function AccountSettings() {
               <SectionHeading>Notifications</SectionHeading>
               <NotificationPreferences />
             </>
-          ) : section === 'region' ? (
-            <RegionSection user={user} />
           ) : (
             <PrivacySection />
           )}

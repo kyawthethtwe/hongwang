@@ -1,6 +1,6 @@
 /**
  * The query behind immediate sign-out: JwtAuthGuard only accepts an access token while
- * SessionsService.findActive finds its session (implementation plan, M0 5.2).
+ * SessionsService.findActive finds its session.
  *
  *   DATABASE_URL_TEST=postgres://localhost:5432/hongwang_test pnpm --filter @hongwang/api test:e2e
  */

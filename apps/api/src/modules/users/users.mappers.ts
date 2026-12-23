@@ -22,8 +22,6 @@ export function toMeDto(u: UserRow, opts: { isHost: boolean }): MeDto {
     role: u.role,
     kycStatus: u.kycStatus,
     isHost: opts.isHost,
-    locale: u.locale,
-    timezone: u.timezone,
     hasPassword: !!u.passwordHash,
     passwordChangedAt: u.passwordHash ? iso(u.passwordChangedAt) : null,
     googleConnected: !!u.googleId,

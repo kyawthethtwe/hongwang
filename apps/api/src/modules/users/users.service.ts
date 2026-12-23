@@ -10,13 +10,13 @@ import {
   type UploadTarget,
 } from '@hongwang/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { AuthUser } from '../../common/auth';
 import { AppException, badRequest, notFound } from '../../common/errors';
 import { toPublicUser } from '../../common/mappers';
 import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
-import { bookings, hostPayoutAccounts, listings, payouts, users, verificationTokens } from '../../database/schema';
+import { bookings, dataExports, hostPayoutAccounts, listings, payouts, users, verificationTokens } from '../../database/schema';
 import { StorageService } from '../../infra/storage/storage.service';
 import { hashPassword, verifyPassword } from '../auth/passwords';
 import { ListingsService } from '../listings/listings.service';
@@ -106,8 +106,6 @@ export class UsersService {
     if (input.firstName !== undefined) patch.firstName = input.firstName;
     if (input.lastName !== undefined) patch.lastName = input.lastName;
     if (input.about !== undefined) patch.about = input.about || null;
-    if (input.locale !== undefined) patch.locale = input.locale;
-    if (input.timezone !== undefined) patch.timezone = input.timezone;
 
     let oldAvatarKey: string | null = null;
     if (input.avatarUrl !== undefined && input.avatarUrl !== user.avatarUrl) {
@@ -253,6 +251,16 @@ export class UsersService {
     });
 
     if (avatarKey) await this.storage.delete(avatarKey).catch(() => undefined);
+    // "Download your data" files. The hourly cleanup catches one that's still being made.
+    const files = await this.db.select().from(dataExports).where(and(eq(dataExports.userId, userId), isNotNull(dataExports.fileKey)));
+    for (const f of files) {
+      try {
+        await this.storage.deletePrivate(f.fileKey!);
+        await this.db.update(dataExports).set({ status: 'expired', fileKey: null }).where(eq(dataExports.id, f.id));
+      } catch (err) {
+        this.logger.warn(`Data export ${f.id} not deleted: ${String(err)}`);
+      }
+    }
   }
 
   // ---- public ----

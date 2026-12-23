@@ -19,8 +19,6 @@ export const updateProfileInputSchema = z.object({
   lastName: z.string().trim().min(1).max(60).optional(),
   about: z.string().trim().max(500).nullable().optional(),
   avatarUrl: z.url().nullable().optional(),
-  locale: z.enum(['en', 'th']).optional(),
-  timezone: z.enum(['Asia/Bangkok', 'Asia/Singapore']).optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;
 

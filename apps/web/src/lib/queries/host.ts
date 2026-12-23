@@ -12,6 +12,7 @@ import type {
   HostOnboardingInput,
   HostReservationsQuery,
   ListingPhotoDto,
+  OfferInput,
   RefundQuote,
   RejectBookingInput,
   SetBlocksInput,
@@ -94,6 +95,12 @@ export const useRejectBooking = () =>
   useBookingAction<{ id: string } & RejectBookingInput>(
     ({ id }) => `/bookings/${id}/reject`,
     ({ reason }) => ({ reason: reason || undefined }),
+  );
+
+export const useSendOffer = () =>
+  useBookingAction<{ id: string } & OfferInput>(
+    ({ id }) => `/bookings/${id}/offer`,
+    ({ nightsTotal }) => ({ nightsTotal }),
   );
 
 export const useCancelBooking = () =>

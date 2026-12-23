@@ -44,7 +44,7 @@ export class UploadsController {
     await this.storage.writeLocal(key, body, isPrivate);
   }
 
-  /** A private file (ID document, receipt) in development, behind a signed 5-minute link. */
+  /** A private file (ID document, data export) in development, behind a signed 5-minute link. */
   @Public()
   @Get('private')
   async getPrivate(@Query('key') key: string, @Query('exp') exp: string, @Query('sig') sig: string, @Res() res: Response, @Query('as') downloadAs?: string) {
@@ -54,7 +54,7 @@ export class UploadsController {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
     if (downloadAs) res.attachment(downloadAs);
-    res.type(/\.(png|webp|pdf)$/.exec(key)?.[1] ?? 'jpeg').send(body);
+    res.type(/\.(png|webp|pdf|zip)$/.exec(key)?.[1] ?? 'jpeg').send(body);
   }
 }
 

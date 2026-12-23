@@ -5,6 +5,7 @@ import type {
   ListingDetailDto,
   ListingPhotoDto,
   ListingSummaryDto,
+  ReplyTime,
   Satang,
 } from '@hongwang/shared';
 import { iso, toLatLng, toPublicUser } from '../../common/mappers';
@@ -81,10 +82,10 @@ function toDetailBase(l: ListingRow, photos: PhotoRow[]): DetailBase {
  * Public listing page. No address line, postcode, exact location or contact details.
  * `hostingSince` is when the host joined (there's no separate "became a host" date yet).
  */
-export function toListingDetail(l: ListingRow, photos: PhotoRow[], host: UserRow): ListingDetailDto {
+export function toListingDetail(l: ListingRow, photos: PhotoRow[], host: UserRow, replyTime: ReplyTime | null = null): ListingDetailDto {
   return {
     ...toDetailBase(l, photos),
-    host: { ...toPublicUser(host), hostingSince: host.createdAt.toISOString() },
+    host: { ...toPublicUser(host), hostingSince: host.createdAt.toISOString(), replyTime },
   };
 }
 

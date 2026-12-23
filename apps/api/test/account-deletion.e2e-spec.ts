@@ -1,7 +1,7 @@
 /**
  * Account deletion against real Postgres: the users_email_unless_deleted check (migration 0022)
  * lets only a deleted user have no email, and the host's listings come down in the same
- * transaction (ListingsService.removeAllForHost). Implementation plan, M0 5.2.
+ * transaction (ListingsService.removeAllForHost).
  *
  *   DATABASE_URL_TEST=postgres://hongwang:hongwang@localhost:5433/hongwang_test pnpm --filter @hongwang/api test:e2e
  */

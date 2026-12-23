@@ -23,6 +23,7 @@ import {
   parseAsStringLiteral,
   type inferParserType,
 } from 'nuqs/server';
+import { formatShortDay, formatStayShort, pluralize } from '@/lib/format';
 
 /**
  * Search URL state (nuqs) for the server pages and client components. Keys match the API query, except
@@ -100,6 +101,17 @@ export function stayOf(s: { checkIn: IsoDate | null; checkOut: IsoDate | null })
   if (!s.checkIn || !s.checkOut) return null;
   const nights = nightsBetween(s.checkIn, s.checkOut);
   return nights >= 1 && nights <= 365 ? { checkIn: s.checkIn, checkOut: s.checkOut, nights } : null;
+}
+
+/** What a search is for, in short: ['Ari, Bangkok', 'Dec 12 – 15', '2 guests']. */
+export function searchSummary(s: SearchState, place: string): string[] {
+  const guests = pluralize(Math.max(1, s.guests ?? 1), 'guest');
+  if (isMonthly(s)) {
+    const months = monthsOf(s.months);
+    return [place, s.moveIn ? `From ${formatShortDay(s.moveIn)}` : 'Monthly stay', ...(months ? [pluralize(months, 'month')] : []), guests];
+  }
+  const stay = stayOf(s);
+  return [place, stay ? formatStayShort(stay.checkIn, stay.checkOut) : 'Any dates', guests];
 }
 
 const BBOX_RE = /^-?\d+(\.\d+)?(,-?\d+(\.\d+)?){3}$/;

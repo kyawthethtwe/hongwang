@@ -46,8 +46,6 @@ describe('toMeDto', () => {
       role: 'user',
       kycStatus: 'none',
       isHost: true,
-      locale: 'en',
-      timezone: 'Asia/Bangkok',
       hasPassword: true,
       passwordChangedAt: created.toISOString(),
       googleConnected: true,

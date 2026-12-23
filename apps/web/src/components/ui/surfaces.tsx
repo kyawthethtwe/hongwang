@@ -59,8 +59,9 @@ export function Avatar({
       style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }}
     >
       {src ? (
+        // no-referrer: Google sometimes refuses its profile photos to other sites.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={name} className="size-full object-cover" />
+        <img src={src} alt={name} referrerPolicy="no-referrer" className="size-full object-cover" />
       ) : (
         <span aria-hidden>{text}</span>
       )}

@@ -64,8 +64,6 @@ export interface MeDto {
   kycStatus: KycStatus;
   /** True once the user has created at least one listing. */
   isHost: boolean;
-  locale: string;
-  timezone: string;
   hasPassword: boolean;
   /** When the password was last set (ISO), null when the account has none. */
   passwordChangedAt: string | null;

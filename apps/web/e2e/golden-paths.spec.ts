@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { cancelAsGuest, findListing, freeStay, INSTANT_LISTING, myBooking, payAtCheckout, REQUEST_LISTING, SESSION } from './helpers';
 
 /**
- * The golden paths (implementation plan, M0 5.4). Payments are simulated without Stripe keys, or
+ * The golden paths. Payments are simulated without Stripe keys, or
  * Stripe test mode with `stripe listen` running. Each path undoes what it created.
  */
 

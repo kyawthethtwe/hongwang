@@ -166,6 +166,10 @@ export const savedListings = pgTable(
     listingId: uuid('listing_id')
       .notNull()
       .references(() => listings.id, { onDelete: 'cascade' }),
+    /** The nightly price when it was saved. */
+    savedPrice: integer('saved_price').notNull(),
+    /** What the daily price check compares with: saved_price, then the price in the last email. */
+    alertPrice: integer('alert_price').notNull(),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.listingId] })],

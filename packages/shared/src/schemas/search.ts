@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AMENITIES, ROOM_TYPES } from '../enums';
+import type { Satang } from '../money';
 import { MAX_STAY_MONTHS, MIN_STAY_MONTHS, MONTHLY_DEPOSIT_MONTHS, STAY_TYPES } from '../monthly';
 import type { Page } from './common';
 import { isoDateSchema } from './common';
@@ -102,4 +103,6 @@ export interface SavedListingDto extends ListingSummaryDto {
   savedAt: string;
   /** For the dates in the query: true when bookable, false when not, null without dates. */
   available: boolean | null;
+  /** How much the nightly price fell since it was saved; null below PRICE_DROP_MIN_PCT. */
+  priceDrop: Satang | null;
 }

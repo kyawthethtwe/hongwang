@@ -1,4 +1,4 @@
-import { MONTHLY_PAY_TTL_MS, PAYMENT_HOLD_TTL_MS, REQUEST_TTL_MS, type BookingEmailBase } from '@hongwang/shared';
+import { MONTHLY_PAY_TTL_MS, OFFER_TTL_MS, PAYMENT_HOLD_TTL_MS, REQUEST_TTL_MS, type BookingEmailBase } from '@hongwang/shared';
 import { summary, type Block } from './layout';
 
 /** Minutes a guest has to pay once dates are held (15). */
@@ -7,6 +7,9 @@ export const HOLD_MINUTES = Math.round(PAYMENT_HOLD_TTL_MS / 60_000);
 export const MONTHLY_PAY_HOURS = Math.round(MONTHLY_PAY_TTL_MS / 3_600_000);
 /** Hours a host has to answer a request (24). */
 export const REQUEST_HOURS = Math.round(REQUEST_TTL_MS / 3_600_000);
+
+/** Hours a guest has to accept a special offer (24). */
+export const OFFER_HOURS = Math.round(OFFER_TTL_MS / 3_600_000);
 
 export const FOOTERS = {
   account: 'You’re getting this because of your Hongwang account.',

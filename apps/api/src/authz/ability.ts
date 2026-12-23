@@ -26,6 +26,8 @@ export type Action =
   | 'delete'
   | 'book'
   | 'approve'
+  | 'offer'
+  | 'accept_offer'
   | 'reject'
   | 'cancel'
   | 'pay'
@@ -72,9 +74,9 @@ export function defineAbilityFor(user: AuthUser | undefined): AppAbility {
     cannot('book', 'Listing', { hostId: user.id });
 
     // Bookings as guest: read, pay, cancel your own; review after the stay.
-    can(['read', 'pay', 'cancel', 'review'], 'Booking', { guestId: user.id });
+    can(['read', 'pay', 'cancel', 'review', 'accept_offer'], 'Booking', { guestId: user.id });
     // Bookings as host: read, approve, reject, cancel (full refund) on your listings.
-    can(['read', 'approve', 'reject', 'cancel', 'review'], 'Booking', { hostId: user.id });
+    can(['read', 'approve', 'offer', 'reject', 'cancel', 'review'], 'Booking', { hostId: user.id });
 
     can(['read', 'update', 'delete'], 'User', { id: user.id });
     can(['read', 'update'], 'Payout', { hostId: user.id });

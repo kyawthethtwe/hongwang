@@ -36,6 +36,7 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
   const notice = { moveOut: 'Fri, Apr 9', oldMoveOut: 'Thu, Apr 15', lastMonth: { period: 'Mar 15 – Apr 9', days: 25, amount: '฿14,516', paid: false }, hasDeposit: true };
   const longer = { months: 2, until: 'Tue, Jun 15', checkOut: 'Thu, Apr 15' };
   const kettle = { deposit: '฿36,000', kept: '฿650', back: '฿35,350', note: null };
+  const loft = { title: 'Loft above a coffee shop', area: 'Saphan Khwai, Bangkok', before: '฿1,110', now: '฿990', url: listingUrl };
   const decided = {
     kind: 'guest',
     decision: 'partial',
@@ -69,12 +70,14 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
     'booking-approved-guest': [
       { variant: 'default', data: { ...guest, total: '฿4,290', payBy: 'Thu, Dec 10, 14:17', checkoutUrl: `${o}/checkout/${BOOKING_ID}` } },
     ],
+    'booking-offer-guest': [{ variant: 'default', data: { ...guest, total: '฿3,630', oldTotal: '฿4,290', answerBy: 'Fri, Dec 11, 14:02', tripUrl } }],
     'booking-rejected-guest': [
       { variant: 'default', data: { ...guest, searchUrl: `${o}/search?checkIn=2026-12-12&checkOut=2026-12-15&guests=2` } },
     ],
     'booking-expired-guest': [
       { variant: 'hold', data: { ...guest, reason: 'hold', listingUrl } },
       { variant: 'request', data: { ...guest, reason: 'request', listingUrl } },
+      { variant: 'offer', data: { ...guest, reason: 'offer', listingUrl } },
     ],
     'booking-confirmed-guest': [
       {
@@ -116,6 +119,11 @@ export function emailSamples(webOrigin = 'http://localhost:3000'): EmailSamples 
         data: { firstName: 'Ploy', senderName: 'Daniel', listingTitle: 'Sunny studio near BTS Ari', preview: 'You can reach me on [hidden]', unreadCount: 3, threadUrl: `${o}/inbox/${THREAD_ID}` },
       },
     ],
+    'price-drops': [
+      { variant: 'one', data: { firstName: 'Daniel', rooms: [loft], savedUrl: `${o}/saved` } },
+      { variant: 'several', data: { firstName: 'Daniel', rooms: [loft, { ...loft, title: 'Garden room in a teak house', area: 'Pradiphat, Bangkok', before: '฿1,900', now: '฿1,650' }], savedUrl: `${o}/saved` } },
+    ],
+    'data-export-ready': [{ variant: 'default', data: { firstName: 'Daniel', until: 'Wed, Dec 30', accountUrl: `${o}/account?section=privacy` } }],
     'review-reminder': [
       { variant: 'guest-opened', data: { firstName: 'Daniel', otherName: 'Ploy', listingTitle: stay.listingTitle, role: 'guest', kind: 'opened', lastDay: 'Tue, Dec 29', reviewUrl: `${tripUrl}/review` } },
       { variant: 'host-closing', data: { firstName: 'Ploy', otherName: 'Daniel', listingTitle: stay.listingTitle, role: 'host', kind: 'closing', lastDay: 'Tue, Dec 29', reviewUrl: `${reservationUrl}/review` } },
@@ -242,6 +250,7 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'booking-requested-host': 'reservationUrl',
   'booking-request-sent-guest': 'tripUrl',
   'booking-approved-guest': 'checkoutUrl',
+  'booking-offer-guest': 'tripUrl',
   'booking-rejected-guest': 'searchUrl',
   'booking-expired-guest': 'listingUrl',
   'booking-confirmed-guest': 'tripUrl',
@@ -251,6 +260,8 @@ export const MAIN_URL_KEY: { readonly [T in EmailTemplate]: keyof EmailTemplateD
   'booking-payment-refunded-late': 'listingUrl',
   'listing-published-host': 'listingUrl',
   'new-message': 'threadUrl',
+  'price-drops': 'savedUrl',
+  'data-export-ready': 'accountUrl',
   'review-reminder': 'reviewUrl',
   'review-published': 'reviewUrl',
   'listing-changes-requested': 'editUrl',

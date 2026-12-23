@@ -31,16 +31,21 @@ export class BookingTimeouts {
     return this.add(BOOKING_TIMEOUT_JOBS.expireRequest, bookingId, at);
   }
 
+  /** An offer moves the request's deadline. The first expire-request job is still queued, so this needs its own id. */
+  expireOfferAt(bookingId: string, at: Date) {
+    return this.add(BOOKING_TIMEOUT_JOBS.expireRequest, bookingId, at, `-${at.getTime()}`);
+  }
+
   completeAfter(bookingId: string, checkOut: IsoDate) {
     return this.add(BOOKING_TIMEOUT_JOBS.completeStay, bookingId, stayCompletesAt(checkOut));
   }
 
-  private async add(name: TimeoutJobName, bookingId: string, at: Date) {
+  private async add(name: TimeoutJobName, bookingId: string, at: Date, idSuffix = '') {
     try {
       await this.queue.add(
         name,
         { bookingId },
-        { jobId: timeoutJobId(name, bookingId), delay: Math.max(0, at.getTime() - Date.now()) + SLACK_MS },
+        { jobId: timeoutJobId(name, bookingId) + idSuffix, delay: Math.max(0, at.getTime() - Date.now()) + SLACK_MS },
       );
     } catch (err) {
       this.logger.warn({ err, bookingId, name }, 'Could not schedule booking timeout; the sweep will catch it');

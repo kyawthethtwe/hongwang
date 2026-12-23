@@ -49,6 +49,7 @@ function booking(
       nightly: [],
       nightsSubtotal: 0,
       weeklyDiscount: 0,
+      offerDiscount: 0,
       nightsTotal: 0,
       cleaningFee: 0,
       serviceFee: 0,
@@ -57,6 +58,7 @@ function booking(
       hostPayout: 100000,
       currency: 'THB',
     },
+    offer: null,
     cancellationPolicy: 'moderate',
     freeCancellationUntil: checkIn,
     instant: false,
@@ -131,6 +133,13 @@ describe('buildDashboard', () => {
   it('lists open requests, soonest expiry first, and skips expired ones', () => {
     expect(dto.pendingRequests.map((b) => b.id)).toEqual(['aom', 'lukas']);
     expect(dto.oldestRequestExpiresAt).toBe(f.aom.requestExpiresAt);
+  });
+
+  it('lists requests with an unanswered offer apart from the ones to respond to', () => {
+    const offer = { nightsTotal: 80000, serviceFee: 0, total: 80000, hostFee: 4000, hostPayout: 76000, sentAt: NOW.toISOString() };
+    const dto = buildDashboard({ now: NOW, greetingName: 'Ploy', listings: LISTINGS, blocks: [], bookings: [{ ...f.lukas, offer }, f.aom], tenancyTasks: [] });
+    expect(dto.openOffers.map((b) => b.id)).toEqual(['lukas']);
+    expect(dto.pendingRequests.map((b) => b.id)).toEqual(['aom']);
   });
 
   it('counts arrivals in the next 7 days, confirmed or on payment hold', () => {

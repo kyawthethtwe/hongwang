@@ -18,6 +18,10 @@ export const QUEUES = {
   payouts: 'payouts',
   /** Monthly rent: notices, autopay, demands and ending stays. Consumer: rent worker (a sweep). */
   rent: 'rent',
+  /** Daily price-drop check of saved rooms. Consumer: saved worker. */
+  priceDrops: 'price-drops',
+  /** "Download your data" files. Producer: DataExportsService. Consumer: data export worker. */
+  dataExports: 'data-exports',
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -64,6 +68,21 @@ export const RENT_JOBS = {
   sweep: 'rent-sweep',
 } as const;
 
+export const PRICE_DROP_JOBS = {
+  /** Repeatable (daily, 09:00 Bangkok): email guests whose saved rooms got cheaper. */
+  check: 'price-drop-check',
+} as const;
+
+export const DATA_EXPORT_JOBS = {
+  build: 'data-export-build',
+  /** Repeatable (hourly): delete files after 7 days. */
+  cleanup: 'data-export-cleanup',
+} as const;
+
+export interface DataExportJob {
+  exportId: string;
+}
+
 export interface PayoutJob {
   payoutId: string;
 }
@@ -86,6 +105,7 @@ export const EMAIL_TEMPLATES = [
   'booking-requested-host',
   'booking-request-sent-guest',
   'booking-approved-guest',
+  'booking-offer-guest',
   'booking-rejected-guest',
   'booking-expired-guest',
   'booking-confirmed-guest',
@@ -95,6 +115,8 @@ export const EMAIL_TEMPLATES = [
   'booking-payment-refunded-late',
   'listing-published-host',
   'new-message',
+  'price-drops',
+  'data-export-ready',
   'review-reminder',
   'review-published',
   'listing-changes-requested',
@@ -169,8 +191,10 @@ export interface EmailTemplateData {
     payBy: string;
     checkoutUrl: string;
   };
+  /** The host offers a lower price. `total` and `oldTotal` are what the guest pays, fees included. */
+  'booking-offer-guest': BookingEmailBase & { total: string; oldTotal: string; answerBy: string; tripUrl: string };
   'booking-rejected-guest': BookingEmailBase & { searchUrl: string };
-  'booking-expired-guest': BookingEmailBase & { reason: 'request' | 'hold'; listingUrl: string };
+  'booking-expired-guest': BookingEmailBase & { reason: 'request' | 'offer' | 'hold'; listingUrl: string };
   'booking-confirmed-guest': BookingEmailBase & {
     total: string;
     address: string;
@@ -210,6 +234,14 @@ export interface EmailTemplateData {
     unreadCount: number;
     threadUrl: string;
   };
+  /** Saved rooms whose nightly price fell by 5% or more, at most once a day. */
+  'price-drops': {
+    firstName: string;
+    rooms: { title: string; area: string; before: string; now: string; url: string }[];
+    savedUrl: string;
+  };
+  /** "Download your data" is ready. `until` is the last day, e.g. 'Wed, Dec 30'. */
+  'data-export-ready': { firstName: string; until: string; accountUrl: string };
   'review-reminder': {
     firstName: string;
     otherName: string;

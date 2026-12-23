@@ -163,6 +163,10 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
             </strong>{' '}
             or the dates go back on sale to other guests.
           </Banner>
+        ) : b.status === 'requested' && b.offer ? (
+          <Banner tone="info" title={`${host} sent you a special offer.`}>
+            {formatTHB(b.offer.total)} instead of {formatTHB(b.pricing.total)}. Open your request to accept it.
+          </Banner>
         ) : b.status === 'requested' ? (
           <Banner tone="info" title="Request sent.">
             {b.requestExpiresAt && hoursLeft(b.requestExpiresAt, now)

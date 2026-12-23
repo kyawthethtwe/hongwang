@@ -12,6 +12,8 @@ import {
 } from '../enums';
 import type { IsoDate } from '../dates';
 import type { Satang } from '../money';
+import { MIN_NIGHT_PRICE } from '../pricing';
+import type { ReplyTime } from '../reply-time';
 import {
   MAX_ELECTRICITY_RATE,
   MAX_STAY_MONTHS,
@@ -122,7 +124,7 @@ export interface ListingDetailDto extends ListingSummaryDto {
   floor: number | null;
   amenities: Amenity[];
   photos: ListingPhotoDto[];
-  host: PublicUserDto & { hostingSince: string };
+  host: PublicUserDto & { hostingSince: string; replyTime: ReplyTime | null };
   cleaningFee: Satang;
   weeklyDiscountPct: number;
   minNights: number;
@@ -259,7 +261,7 @@ export const updateListingInputSchema = z.object({
   // amenities
   amenities: z.array(z.enum(AMENITIES)).max(AMENITIES.length),
   // pricing
-  basePrice: satangSchema.min(10000), // at least ฿100
+  basePrice: satangSchema.min(MIN_NIGHT_PRICE),
   cleaningFee: satangSchema,
   weeklyDiscountPct: z.number().int().min(0).max(80),
   // monthly stays

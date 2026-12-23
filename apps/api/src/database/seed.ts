@@ -656,8 +656,9 @@ async function main() {
     ]);
 
     await db.insert(s.savedListings).values([
-      { userId: userIds.daniel!, listingId: listingIds.teak! },
-      { userId: userIds.daniel!, listingId: listingIds.loft! },
+      { userId: userIds.daniel!, listingId: listingIds.teak!, savedPrice: 190_000, alertPrice: 190_000 },
+      // Saved at ฿1,110, now ฿990.
+      { userId: userIds.daniel!, listingId: listingIds.loft!, savedPrice: 111_000, alertPrice: 111_000 },
     ]);
 
     console.log(`Seeded ${Object.keys(USERS).length} users, ${LISTINGS.length} listings, ${photoCount} photos, ${BOOKINGS.length} bookings, ${reviewCount} reviews, ${messageCount} messages.`);

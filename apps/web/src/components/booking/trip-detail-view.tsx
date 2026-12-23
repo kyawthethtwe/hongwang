@@ -1,9 +1,11 @@
 'use client';
 
-import { addDays, todayInBangkok, type BookingDto } from '@hongwang/shared';
+import { addDays, ERROR_CODES, todayInBangkok, type BookingDto, type BookingOfferDto } from '@hongwang/shared';
 import { Check, ChevronLeft, Lock } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { ListingImage, tintFor } from '@/components/listings/listing-image';
 import { MessageButton } from '@/components/inbox/message-button';
 import { ReviewAction } from '@/components/reviews/review-action';
@@ -13,7 +15,7 @@ import { Avatar } from '@/components/ui/surfaces';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { loginHref } from '@/lib/auth/next-path';
 import { countdown, formatDay, formatStay, formatStayShort, formatTHB, pluralize } from '@/lib/format';
-import { useBooking } from '@/lib/queries/bookings';
+import { useAcceptOffer, useBooking } from '@/lib/queries/bookings';
 import { formatMoment, hoursBefore, hoursLeft, listingHref, paidWith, payWindowLabel, stayLength } from './booking-format';
 import { guestCanCancel, GuestStatusBadge } from './booking-status';
 import { CancelBookingDialog } from './cancel-booking-dialog';
@@ -191,6 +193,7 @@ function StatusBanner({ booking: b, now }: { booking: BookingDto; now: number })
       }
       case 'requested': {
         const left = b.requestExpiresAt ? hoursLeft(b.requestExpiresAt, now) : null;
+        if (b.offer) return <OfferBanner booking={b} offer={b.offer} left={left} />;
         return (
           <Banner tone="info" title="Request sent.">
             {left ? `${host} has ${left} to respond.` : `Waiting for ${host}.`} You haven’t been charged. If {host} accepts, you’ll
@@ -216,7 +219,7 @@ function StatusBanner({ booking: b, now }: { booking: BookingDto; now: number })
         return (
           <Banner
             tone="info"
-            title={b.holdExpiresAt ? 'The payment hold ran out.' : `${host} didn’t respond in time.`}
+            title={b.holdExpiresAt ? 'The payment hold ran out.' : b.offer ? 'The special offer ran out.' : `${host} didn’t respond in time.`}
             action={
               <Button asChild variant="outline">
                 <Link href={listingHref(b)}>Check the dates again</Link>
@@ -231,6 +234,40 @@ function StatusBanner({ booking: b, now }: { booking: BookingDto; now: number })
     }
   })();
   return banner ? <div className="mb-6">{banner}</div> : null;
+}
+
+/** The host's lower price (design C6). The dates aren't held until the guest accepts. */
+function OfferBanner({ booking: b, offer, left }: { booking: BookingDto; offer: BookingOfferDto; left: string | null }) {
+  const router = useRouter();
+  const accept = useAcceptOffer(b.id);
+  const host = b.host.firstName;
+
+  async function onAccept() {
+    try {
+      await accept.mutateAsync({ nightsTotal: offer.nightsTotal });
+      router.push(`/checkout/${b.id}`);
+    } catch (err) {
+      const taken = err instanceof ApiError && err.code === ERROR_CODES.datesUnavailable;
+      toast.error(taken ? 'Someone else just booked these dates, so the offer can’t be accepted.' : errorMessage(err));
+    }
+  }
+
+  return (
+    <Banner
+      tone="success"
+      title={`${host} offers you a lower price: ${formatTHB(offer.total)} instead of ${formatTHB(b.pricing.total)}.`}
+      action={
+        left && (
+          <Button loading={accept.isPending || accept.isSuccess} onClick={onAccept}>
+            Accept offer
+          </Button>
+        )
+      }
+    >
+      {left ? `You have ${left} to accept.` : 'This offer has run out.'} The dates aren’t held yet, so someone else can still book them. Once
+      you accept, you have {payWindowLabel(b)} to pay.
+    </Banner>
+  );
 }
 
 function GettingIn({ booking: b }: { booking: BookingDto }) {
@@ -316,7 +353,13 @@ function Receipt({ booking: b }: { booking: BookingDto }) {
           booking={b}
           totalLabel={paid ? 'Paid' : 'Total'}
           monthlyTotalLabel={paid ? 'Paid' : 'Due when accepted'}
-          extra={b.refundAmount ? <PriceRow label="Refunded" value={formatTHB(-b.refundAmount)} /> : undefined}
+          extra={
+            b.refundAmount ? (
+              <PriceRow label="Refunded" value={formatTHB(-b.refundAmount)} />
+            ) : b.offer && b.status === 'requested' ? (
+              <PriceRow label={`With ${b.host.firstName}’s offer`} value={formatTHB(b.offer.total)} strong className="text-brand-hover" />
+            ) : undefined
+          }
         />
         <p className="m-0 text-sm text-muted">
           {paid ? `${paidWith(p)} · ${formatMoment(p.paidAt!)}` : 'Not charged yet. Price locked when you reserved.'}

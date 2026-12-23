@@ -14,6 +14,7 @@ export interface ReceiptSource {
     | 'nightlyPrices'
     | 'nightsSubtotal'
     | 'weeklyDiscount'
+    | 'offerDiscount'
     | 'cleaningFee'
     | 'serviceFee'
     | 'monthlyRent'
@@ -63,6 +64,7 @@ function linesOf(b: ReceiptSource['booking'], period: { start: IsoDate; end: Iso
   return [
     { label: nightsPriceLabel(b.nightlyPrices, b.nightsSubtotal), amount: b.nightsSubtotal },
     ...(b.weeklyDiscount ? [{ label: 'Weekly discount', amount: -b.weeklyDiscount }] : []),
+    ...(b.offerDiscount ? [{ label: 'Special offer', amount: -b.offerDiscount }] : []),
     ...(b.cleaningFee ? [{ label: 'Cleaning fee', amount: b.cleaningFee }] : []),
     { label: 'Service fee', amount: b.serviceFee },
   ];

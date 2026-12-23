@@ -17,7 +17,7 @@ export default defineConfig([
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: { attributes: false } }],
       // These two serve the React Compiler, which this app doesn't use (no `reactCompiler` in next.config).
       // set-state-in-effect flags ~10 effects (timers, checkout polling, the reserve card) that would need
-      // restructuring; revisit once Playwright covers those flows (implementation plan, M0 5.4).
+      // restructuring; revisit once Playwright covers those flows.
       'react-hooks/set-state-in-effect': 'off',
       'react-hooks/incompatible-library': 'off',
     },

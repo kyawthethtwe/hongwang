@@ -3,7 +3,7 @@ import { roundToBaht, type Satang } from './money';
 import { HOST_FEE_RATE } from './pricing';
 
 /**
- * Monthly rent (M5 batch 2, docs/implementation-plan.md "M5 rules"). Day 0 is the day a month
+ * Monthly rent (rules: docs/architecture.md, "Monthly stays"). Day 0 is the day a month
  * starts and its rent is due; month 1 is paid at checkout.
  */
 

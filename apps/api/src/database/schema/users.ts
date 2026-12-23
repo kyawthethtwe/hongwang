@@ -1,4 +1,4 @@
-import type { HOST_RELATIONS, HOST_ROOM_COUNTS } from '@hongwang/shared';
+import type { DataExportStatus, HOST_RELATIONS, HOST_ROOM_COUNTS } from '@hongwang/shared';
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, jsonb, pgTable, primaryKey, text, uuid, varchar } from 'drizzle-orm/pg-core';
 import { emailStatusEnum, kycStatusEnum, userRoleEnum, verificationKindEnum } from './enums';
@@ -31,9 +31,9 @@ export const users = pgTable(
     hostProfile: jsonb('host_profile').$type<HostProfile>(),
     stripeCustomerId: text('stripe_customer_id'),
     lineOptIn: boolean('line_opt_in').notNull().default(false), // unused
-    locale: varchar('locale', { length: 5 }).notNull().default('en'),
+    locale: varchar('locale', { length: 5 }).notNull().default('en'), // unused: the app is in English
     currency: varchar('currency', { length: 3 }).notNull().default('THB'), // unused: prices are always in baht
-    timezone: varchar('timezone', { length: 40 }).notNull().default('Asia/Bangkok'),
+    timezone: varchar('timezone', { length: 40 }).notNull().default('Asia/Bangkok'), // unused: times are in Bangkok time
     passwordChangedAt: tstz('password_changed_at'),
     suspendedAt: tstz('suspended_at'),
     suspendedReason: text('suspended_reason'),
@@ -94,6 +94,27 @@ export const notificationPreferences = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.event, t.channel] })],
+);
+
+/** "Download your data" requests. The ZIP is deleted after 7 days; the row stays, to limit requests to one a day. */
+export const dataExports = pgTable(
+  'data_exports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    status: varchar('status', { length: 10 }).$type<DataExportStatus>().notNull().default('preparing'),
+    /** Private storage; null until ready and after the file is deleted. */
+    fileKey: text('file_key'),
+    size: integer('size'),
+    expiresAt: tstz('expires_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('data_exports_user_idx').on(t.userId, t.createdAt),
+    index('data_exports_expiry_idx').on(t.expiresAt).where(sql`${t.fileKey} is not null`),
+  ],
 );
 
 export const emailLog = pgTable(

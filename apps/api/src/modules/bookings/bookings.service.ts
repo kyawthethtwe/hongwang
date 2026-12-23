@@ -1,16 +1,20 @@
 import {
   eachNight,
   ERROR_CODES,
+  formatTHB,
   freeCancellationUntil,
   MONTHLY_PAY_TTL_MS,
   monthlyFreeCancellationUntil,
   moveOutDate,
   nightsBetween,
+  OFFER_TTL_MS,
+  offerPriceError,
   PAYMENT_HOLD_TTL_MS,
   QUOTE_REASONS,
   quoteMonthlyStay,
   quoteStay,
   REQUEST_TTL_MS,
+  stayFees,
   todayInBangkok,
   type BookingActor,
   type BookingDto,
@@ -22,6 +26,7 @@ import {
   type MonthlyQuoteDto,
   type MonthlyQuoteInput,
   type MyBookingsQuery,
+  type OfferInput,
   type QuoteDto,
   type QuoteInput,
   type QuoteReason,
@@ -29,7 +34,7 @@ import {
   type RejectBookingInput,
 } from '@hongwang/shared';
 import { Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, gte, inArray, lt, or, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, type SQL } from 'drizzle-orm';
 import { AbilityFactory, assertCan, sub } from '../../authz/ability';
 import type { AuthUser } from '../../common/auth';
 import { AppException, badRequest, conflict, isExclusionViolation, isUniqueViolation, notFound } from '../../common/errors';
@@ -75,6 +80,8 @@ type StayKey = { listingId: string; checkIn: IsoDate; checkOut: IsoDate; guests:
 
 /** How long a guest has to pay once dates are held: 15 minutes, or 24 hours for a monthly stay. */
 export const payWindowMs = (stayType: BookingRow['stayType']) => (stayType === 'monthly' ? MONTHLY_PAY_TTL_MS : PAYMENT_HOLD_TTL_MS);
+
+const offerChanged = () => conflict('This offer changed in the meantime. Check the new price and try again.');
 
 export const monthlyStartedError = () =>
   conflict('This stay has started, so it can’t be cancelled. Leaving early needs 30 days’ notice.');
@@ -377,29 +384,97 @@ export class BookingsService {
     return row ?? null;
   }
 
-  // ---------------------------------------------------------------- host: approve / reject
+  // ---------------------------------------------------------------- answers: approve, offer, reject
 
   async approve(user: AuthUser, id: string, now = new Date()): Promise<BookingDto> {
     const b = await this.loadVisible(user, id);
     assertCan(this.abilities.for(user), 'approve', 'Booking', b);
     const actor = actorFor(user, b);
     assertTransition(b.status, 'approve', actor);
+    if (b.offerSentAt) throw conflict('You sent a special offer, so it’s the guest’s turn to answer. You can change the offer or decline.');
+    await this.assertOpen(b, 'approve', now);
+    await this.holdDates(user, b, 'approve', {}, now);
+    await this.emails.approved(b.id);
+    return this.dto(b.id, user);
+  }
 
+  /** Special offer (design C6): a lower price for a nightly request. The guest has 24 hours; the dates aren't held. */
+  async sendOffer(user: AuthUser, id: string, input: OfferInput, now = new Date()): Promise<BookingDto> {
+    const b = await this.loadVisible(user, id);
+    assertCan(this.abilities.for(user), 'offer', 'Booking', b);
+    if (b.status !== 'requested') throw conflict('You can only send an offer while the request is waiting for an answer');
+    if (b.stayType === 'monthly') throw conflict('Special offers are for nightly stays');
+    await this.assertOpen(b, 'approve', now);
+    const priceError = offerPriceError(input.nightsTotal, b.nightsTotal, b.nights);
+    if (priceError) throw badRequest(priceError, [{ path: ['nightsTotal'], message: priceError }]);
+    if (await this.isUnavailable(this.db, b.listingId, b.checkIn, b.checkOut, now)) {
+      throw datesUnavailable('These dates aren’t free any more, so you can’t send an offer');
+    }
+    const requestExpiresAt = new Date(now.getTime() + OFFER_TTL_MS);
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(bookings)
+        .set({ offerNightsTotal: input.nightsTotal, offerSentAt: now, requestExpiresAt })
+        .where(and(eq(bookings.id, b.id), eq(bookings.status, 'requested')))
+        .returning({ id: bookings.id });
+      if (!row) throw conflict('This request changed in the meantime. Refresh and try again.');
+      const note = `Special offer: ${formatTHB(input.nightsTotal)} for the nights`;
+      await tx.insert(bookingEvents).values({ bookingId: b.id, fromStatus: 'requested', toStatus: 'requested', actor: 'host', actorId: user.id, note, createdAt: now });
+    });
+    await this.timeouts.expireOfferAt(b.id, requestExpiresAt);
+    await this.emails.offered(b.id);
+    return this.dto(b.id, user);
+  }
+
+  /** The offered price becomes the booking's price and the dates are held for payment, in one update. */
+  async acceptOffer(user: AuthUser, id: string, input: OfferInput, now = new Date()): Promise<BookingDto> {
+    const b = await this.loadVisible(user, id);
+    assertCan(this.abilities.for(user), 'accept_offer', 'Booking', b);
+    assertTransition(b.status, 'accept_offer', actorFor(user, b));
+    if (b.offerNightsTotal === null) throw conflict('There’s no offer on this request');
+    await this.assertOpen(b, 'accept_offer', now);
+    if (b.offerNightsTotal !== input.nightsTotal) throw offerChanged();
+    await this.holdDates(
+      user,
+      b,
+      'accept_offer',
+      {
+        offerDiscount: b.nightsTotal - input.nightsTotal,
+        nightsTotal: input.nightsTotal,
+        ...stayFees(input.nightsTotal, b.cleaningFee),
+      },
+      now,
+    );
+    return this.dto(b.id, user);
+  }
+
+  /** 409 when the request's deadline or check-in has passed; a late request is expired on the spot. */
+  private async assertOpen(b: BookingRow, transition: 'approve' | 'accept_offer', now: Date) {
     if (b.requestExpiresAt && b.requestExpiresAt <= now) {
       const expired = await applyTransition(this.db, {
         booking: b,
         transition: 'expire',
         actor: 'system',
         set: { expiredAt: now },
-        note: 'Host didn’t answer in time',
+        note: 'No answer in time',
       });
-      if (expired) await this.emails.expired(b.id, 'request');
-      throw invalidTransition(b.status, 'approve', 'This request has expired');
+      if (expired) await this.emails.expired(b.id, b.offerSentAt ? 'offer' : 'request');
+      throw invalidTransition(b.status, transition, b.offerSentAt ? 'This offer has expired' : 'This request has expired');
     }
     if (b.checkIn < todayInBangkok(now)) {
-      throw invalidTransition(b.status, 'approve', 'The check-in date has already passed');
+      throw invalidTransition(b.status, transition, 'The check-in date has already passed');
     }
+  }
 
+  /** requested -> payment_hold: the dates are held while the guest pays. */
+  private async holdDates(
+    user: AuthUser,
+    b: BookingRow,
+    transition: 'approve' | 'accept_offer',
+    set: Partial<NewBooking>,
+    now: Date,
+  ): Promise<void> {
+    const byHost = transition === 'approve';
     const holdExpiresAt = new Date(now.getTime() + payWindowMs(b.stayType));
     let expired: string[];
     try {
@@ -407,17 +482,20 @@ export class BookingsService {
         await lockListingDates(tx, b.listingId);
         const stale = await expireStaleHolds(tx, b.listingId, now);
         if (await hasBlockedNight(tx, b.listingId, b.checkIn, b.checkOut)) {
-          throw datesUnavailable('Some of these nights are blocked in your calendar. Unblock them first.');
+          throw datesUnavailable(byHost ? 'Some of these nights are blocked in your calendar. Unblock them first.' : undefined);
         }
         // requested -> payment_hold makes the row date-holding: the EXCLUDE constraint decides here.
         const row = await applyTransition(tx, {
           booking: b,
-          transition: 'approve',
-          actor,
+          transition,
+          actor: actorFor(user, b),
           actorId: user.id,
-          set: { approvedAt: now, holdExpiresAt },
+          set: { ...set, approvedAt: now, holdExpiresAt },
+          // The price in `b` is the one being agreed to: an offer sent or changed meanwhile doesn't match.
+          where: b.offerNightsTotal === null ? isNull(bookings.offerNightsTotal) : eq(bookings.offerNightsTotal, b.offerNightsTotal),
+          note: byHost ? null : 'Accepted a special offer',
         });
-        if (!row) throw invalidTransition(b.status, 'approve', 'This request changed in the meantime. Refresh and try again.');
+        if (!row) throw byHost ? invalidTransition(b.status, transition, 'This request changed in the meantime. Refresh and try again.') : offerChanged();
         return stale;
       });
     } catch (err) {
@@ -427,8 +505,6 @@ export class BookingsService {
 
     await this.afterHoldsExpired(expired);
     await this.timeouts.expireHoldAt(b.id, holdExpiresAt);
-    await this.emails.approved(b.id);
-    return this.dto(b.id, user);
   }
 
   async reject(user: AuthUser, id: string, input: RejectBookingInput, now = new Date()): Promise<BookingDto> {
