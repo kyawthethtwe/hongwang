@@ -15,14 +15,14 @@ export interface SecurityHeaderOptions {
   dev: boolean;
   /** NEXT_PUBLIC_MAP_STYLE_URL; its origin serves the style, tiles, glyphs and sprites. */
   mapStyleUrl: string;
-  /** Where photos are read from and uploads are PUT to (the local API in development; the R2 endpoint and public bucket in production). */
+  /** Where photos are read from and uploads are PUT to (the local API in development; the photo storage on a hosted site). */
   storageOrigins: string[];
 }
 
 const STRIPE_SCRIPTS = ['https://js.stripe.com', 'https://*.js.stripe.com'];
 const STRIPE_FRAMES = [...STRIPE_SCRIPTS, 'https://hooks.stripe.com'];
 /** Hosts next.config.ts `images.remotePatterns` allows, plus Stripe and Google profile photos (plain <img> tags). */
-const IMAGE_HOSTS = ['https://*.r2.dev', 'https://images.unsplash.com', 'https://*.stripe.com', 'https://lh3.googleusercontent.com'];
+const IMAGE_HOSTS = ['https://images.unsplash.com', 'https://*.stripe.com', 'https://lh3.googleusercontent.com'];
 
 const originOf = (url: string) => {
   try {

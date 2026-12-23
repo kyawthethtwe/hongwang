@@ -44,7 +44,7 @@ pnpm --filter @hongwang/web test:e2e  # Playwright golden paths against a runnin
   (e.g. `feat/inbox`, `fix/listing-area`, `docs/...`, `chore/...`) that merges back into `dev`;
   don't commit to `dev` directly.
 - `main` is production. It only changes by merging `dev` into it; never commit to `main` directly.
-- Staging deploys from `dev`, production from `main`, once hosting is chosen (`docs/todo.md`).
+- Production deploys from `main` (`render.yaml`, `apps/web/vercel.json`). The free plan has no staging.
 
 ### Commits
 - Conventional Commits: `type(scope): summary`, imperative, starting lower case, no trailing period,
@@ -74,10 +74,11 @@ pnpm --filter @hongwang/web test:e2e  # Playwright golden paths against a runnin
   automatically.
 - Env: `@Inject(ENV) private readonly env: Env` (`src/config/env.ts`). Add new vars to the schema and
   to `.env.example`.
-- Photo storage: `STORAGE_DRIVER=local` (disk) in development, `s3` (Cloudflare R2) in staging and
+- Photo storage: `STORAGE_DRIVER=local` (disk) in development, `s3` (Supabase Storage, or R2) in staging and
   production; `loadEnv` refuses `local` when `NODE_ENV=production`. docker-compose has no object storage.
 - Queues: produce with `@InjectQueue(QUEUES.x)`. `@Processor` classes go in the module's
-  `*.worker.module.ts`, imported only by `src/worker.module.ts`.
+  `*.worker.module.ts`, imported only by `src/worker.module.ts`. Register repeating jobs with `keepScheduled`
+  (`src/infra/keep-scheduled.ts`): the hosted Redis forgets them when it restarts.
 - Email: `NotificationsService.sendEmail({ template, to, data })`. Never send mail inline.
 - Money in satang (integers). Dates as `YYYY-MM-DD` strings. Never floats for money.
 - Tests: `*.spec.ts` next to the code (jest + @swc/jest). DB-backed tests go in `apps/api/test/`.

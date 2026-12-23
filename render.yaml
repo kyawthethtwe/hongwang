@@ -1,0 +1,93 @@
+# Render Blueprint: the API with the background jobs in one process, and Redis. Both on the free plan.
+# Render asks for every `sync: false` value once, when the Blueprint is created.
+services:
+  - type: web
+    name: hongwang-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    # Deploys once CI has passed.
+    autoDeployTrigger: checksPass
+    # Last, so a build that fails leaves the database alone: update the tables, then add demo data if it's empty.
+    buildCommand: >-
+      corepack enable
+      && pnpm install --frozen-lockfile --prod=false
+      && pnpm --filter @hongwang/shared build
+      && pnpm --filter @hongwang/api build
+      && pnpm db:migrate
+      && pnpm db:seed:if-empty
+    startCommand: node apps/api/dist/combined.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: AUTO_APPROVE_LISTINGS
+        value: "false"
+      - key: TRUST_PROXY_HOPS
+        value: "1"
+      # Supabase allows 15 connections, and a deploy runs the old and the new API together for a moment.
+      - key: DATABASE_POOL_MAX
+        value: "6"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: hongwang-redis
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: KYC_HASH_SECRET
+        generateValue: true
+      - key: PAYOUT_ENCRYPTION_KEY
+        generateValue: true
+      - key: STORAGE_DRIVER
+        value: s3
+      - key: S3_REGION
+        value: ap-southeast-1
+      - key: S3_BUCKET
+        value: hongwang-photos
+      - key: S3_PRIVATE_BUCKET
+        value: hongwang-private
+      - key: WEB_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_PUBLIC_URL
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_PUBLISHABLE_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+  - type: keyvalue
+    name: hongwang-redis
+    plan: free
+    region: singapore
+    # BullMQ needs this: evicting a key could lose a job.
+    maxmemoryPolicy: noeviction
+    # Reachable from the API only.
+    ipAllowList: []

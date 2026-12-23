@@ -3,6 +3,7 @@ import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { and, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { keepScheduled } from '../../infra/keep-scheduled';
 import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database } from '../../database/database.module';
 import { listings, savedListings, users } from '../../database/schema';
@@ -103,10 +104,12 @@ export class PriceDropsScheduler implements OnModuleInit {
   constructor(@InjectQueue(QUEUES.priceDrops) private readonly queue: Queue) {}
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(
-      PRICE_DROP_JOBS.check,
-      { pattern: '0 9 * * *', tz: 'Asia/Bangkok' },
-      { name: PRICE_DROP_JOBS.check, data: {}, opts: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: 30, removeOnFail: 100 } },
+    await keepScheduled(this.queue, () =>
+      this.queue.upsertJobScheduler(
+        PRICE_DROP_JOBS.check,
+        { pattern: '0 9 * * *', tz: 'Asia/Bangkok' },
+        { name: PRICE_DROP_JOBS.check, data: {}, opts: { attempts: 3, backoff: { type: 'exponential', delay: 60_000 }, removeOnComplete: 30, removeOnFail: 100 } },
+      ),
     );
   }
 }

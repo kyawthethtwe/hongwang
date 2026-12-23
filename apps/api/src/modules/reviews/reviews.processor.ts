@@ -3,6 +3,7 @@ import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { keepScheduled } from '../../infra/keep-scheduled';
 import { InjectDb, type Database } from '../../database/database.module';
 import { bookings, reviews } from '../../database/schema';
 import { lockBooking, publishSubmitted, ReviewEmails } from './reviews-core';
@@ -82,10 +83,12 @@ export class ReviewSweepScheduler implements OnModuleInit {
   constructor(@InjectQueue(QUEUES.reviews) private readonly queue: Queue) {}
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(
-      REVIEW_JOBS.sweep,
-      { every: REVIEW_SWEEP_EVERY_MS },
-      { name: REVIEW_JOBS.sweep, data: {}, opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 500 } },
+    await keepScheduled(this.queue, () =>
+      this.queue.upsertJobScheduler(
+        REVIEW_JOBS.sweep,
+        { every: REVIEW_SWEEP_EVERY_MS },
+        { name: REVIEW_JOBS.sweep, data: {}, opts: { attempts: 1, removeOnComplete: 100, removeOnFail: 500 } },
+      ),
     );
   }
 }

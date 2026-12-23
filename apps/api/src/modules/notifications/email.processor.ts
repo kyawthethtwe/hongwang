@@ -16,11 +16,12 @@ export const EMAIL_CONCURRENCY = 5;
 const CLOCK_SKEW_MS = 60_000;
 /** email_log.error on a row skipped by preferences. */
 export const SKIPPED_BY_PREFERENCES = 'Turned off in the user’s notification preferences';
+export const SKIPPED_DEMO_ADDRESS = 'Demo account: the address can’t receive email';
 
 export type EmailJobResult =
   | { status: 'sent'; logId: string; messageId: string }
   | { status: 'already-sent'; logId: string }
-  | { status: 'skipped'; reason: 'preferences' };
+  | { status: 'skipped'; reason: 'preferences' | 'demo-address' };
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -57,12 +58,12 @@ export class EmailProcessor extends WorkerHost {
     }
 
     const since = new Date(job.timestamp - CLOCK_SKEW_MS);
-    if (!(await this.shouldSend(job.data))) {
-      this.logger.log(`Skipped ${template} (job ${job.id}): turned off in the user's preferences`);
-      await this.emailLog
-        .recordSkipped(entry, SKIPPED_BY_PREFERENCES, since)
-        .catch((err) => this.logger.error(`email_log write failed: ${errorText(err)}`));
-      return { status: 'skipped', reason: 'preferences' };
+    const reason = !this.mail.canReach(entry.to) ? 'demo-address' : !(await this.shouldSend(job.data)) ? 'preferences' : null;
+    if (reason) {
+      const why = reason === 'preferences' ? SKIPPED_BY_PREFERENCES : SKIPPED_DEMO_ADDRESS;
+      this.logger.log(`Skipped ${template} (job ${job.id}): ${why}`);
+      await this.emailLog.recordSkipped(entry, why, since).catch((err) => this.logger.error(`email_log write failed: ${errorText(err)}`));
+      return { status: 'skipped', reason };
     }
 
     const log = await this.emailLog.start(entry, since);

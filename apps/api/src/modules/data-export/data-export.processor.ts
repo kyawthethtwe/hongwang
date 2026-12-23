@@ -3,6 +3,7 @@ import { InjectQueue, OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullm
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import type { Job, Queue } from 'bullmq';
 import { and, eq, isNotNull, lte, or } from 'drizzle-orm';
+import { keepScheduled } from '../../infra/keep-scheduled';
 import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database } from '../../database/database.module';
 import { dataExports, users } from '../../database/schema';
@@ -91,10 +92,12 @@ export class DataExportCleanupScheduler implements OnModuleInit {
   constructor(@InjectQueue(QUEUES.dataExports) private readonly queue: Queue) {}
 
   async onModuleInit() {
-    await this.queue.upsertJobScheduler(
-      DATA_EXPORT_JOBS.cleanup,
-      { every: 3_600_000 },
-      { name: DATA_EXPORT_JOBS.cleanup, data: {}, opts: { removeOnComplete: 30, removeOnFail: 100 } },
+    await keepScheduled(this.queue, () =>
+      this.queue.upsertJobScheduler(
+        DATA_EXPORT_JOBS.cleanup,
+        { every: 3_600_000 },
+        { name: DATA_EXPORT_JOBS.cleanup, data: {}, opts: { removeOnComplete: 30, removeOnFail: 100 } },
+      ),
     );
   }
 }

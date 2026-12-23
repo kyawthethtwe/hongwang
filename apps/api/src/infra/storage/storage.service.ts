@@ -38,6 +38,9 @@ export class StorageService {
             region: env.S3_REGION,
             endpoint: env.S3_ENDPOINT,
             forcePathStyle: true,
+            // The SDK's default adds a checksum of an empty body to presigned uploads, which then fail.
+            requestChecksumCalculation: 'WHEN_REQUIRED',
+            responseChecksumValidation: 'WHEN_REQUIRED',
             credentials: { accessKeyId: env.S3_ACCESS_KEY_ID ?? '', secretAccessKey: env.S3_SECRET_ACCESS_KEY ?? '' },
           })
         : null;

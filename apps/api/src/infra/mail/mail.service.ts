@@ -61,6 +61,11 @@ export class MailService implements OnApplicationShutdown {
     this.transporter = createTransport(smtpTransportUrl(env.SMTP_URL));
   }
 
+  /** Demo accounts use .local addresses. Mailpit takes them; a real provider would count each one as a bounce. */
+  canReach(to: string): boolean {
+    return this.env.NODE_ENV !== 'production' || !/\.local$/i.test(to.trim());
+  }
+
   async send(message: MailMessage): Promise<MailResult> {
     const info = (await this.transporter.sendMail({
       from: this.env.MAIL_FROM,

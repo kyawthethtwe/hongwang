@@ -4,7 +4,7 @@ import { UnrecoverableError, type Job } from 'bullmq';
 import type { MailService } from '../../infra/mail/mail.service';
 import { EmailLogRepository } from './email-log.repository';
 import { EMAIL_TEMPLATE_EVENT } from './email-policy';
-import { EmailProcessor, SKIPPED_BY_PREFERENCES } from './email.processor';
+import { EmailProcessor, SKIPPED_BY_PREFERENCES, SKIPPED_DEMO_ADDRESS } from './email.processor';
 import type { Receipts } from '../receipts/receipts.service';
 import type { NotificationPreferencesService } from './notification-preferences.service';
 import { emailSamples } from './templates/samples';
@@ -31,7 +31,7 @@ function makeJob(data: Partial<EmailJob> = {}, id: string | undefined = 'job-1')
 }
 
 function setup(opts: { logStatus?: 'queued' | 'sent' | 'failed'; prefEnabled?: boolean } = {}) {
-  const mail = { send: jest.fn().mockResolvedValue({ messageId: '<abc@mailpit>' }) };
+  const mail = { send: jest.fn().mockResolvedValue({ messageId: '<abc@mailpit>' }), canReach: jest.fn().mockReturnValue(true) };
   const emailLog = {
     start: jest.fn().mockResolvedValue({ id: 'log-1', status: opts.logStatus ?? 'queued' }),
     markSent: jest.fn().mockResolvedValue(undefined),
@@ -97,6 +97,14 @@ describe('EmailProcessor', () => {
     receipts.attachment.mockRejectedValue(new Error('storage is down'));
     await expect(processor.process(makeJob({ receipt: { bookingId: 'b1', seq: 1 } }))).resolves.toMatchObject({ status: 'sent' });
     expect(mail.send.mock.calls[0]![0]).not.toHaveProperty('attachments');
+  });
+
+  it('skips demo accounts, whose addresses can’t receive email', async () => {
+    const { processor, mail, emailLog } = setup();
+    mail.canReach.mockReturnValue(false);
+    await expect(processor.process(makeJob())).resolves.toEqual({ status: 'skipped', reason: 'demo-address' });
+    expect(mail.send).not.toHaveBeenCalled();
+    expect(emailLog.recordSkipped).toHaveBeenCalledWith(expect.anything(), SKIPPED_DEMO_ADDRESS, expect.any(Date));
   });
 
   it('does not send again when an earlier attempt already sent this job', async () => {

@@ -18,7 +18,7 @@ import { BookingsModule } from './bookings.module';
 import { BookingsService } from './bookings.service';
 import { BookingsWorkerModule } from './bookings.worker.module';
 
-const queue = { add: jest.fn(), upsertJobScheduler: jest.fn() };
+const queue = { add: jest.fn(), upsertJobScheduler: jest.fn(), client: Promise.resolve({ on: jest.fn() }) };
 const infra = [
   { provide: ENV, useValue: { NODE_ENV: 'test', WEB_ORIGIN: 'http://localhost:3000' } },
   { provide: DB, useValue: createMockDb().db },

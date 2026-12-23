@@ -49,3 +49,16 @@ describe('loadEnv: photo storage', () => {
     expect(() => loadEnv({ ...base, ...r2, NODE_ENV: 'production' })).toThrow(/KYC_HASH_SECRET: set a real secret in production/);
   });
 });
+
+describe('loadEnv: hosted settings', () => {
+  it('treats a blank email setting as not set', () => {
+    const env = loadEnv({ ...base, SMTP_URL: '', MAIL_FROM: '' });
+    expect(env.SMTP_URL).toBe('smtp://localhost:1025');
+    expect(env.MAIL_FROM).toMatch(/no-reply/);
+  });
+
+  it('trusts one proxy unless told otherwise', () => {
+    expect(loadEnv(base).TRUST_PROXY_HOPS).toBe(1);
+    expect(loadEnv({ ...base, TRUST_PROXY_HOPS: '3' }).TRUST_PROXY_HOPS).toBe(3);
+  });
+});
