@@ -28,8 +28,9 @@ services:
         value: "true"
       - key: AUTO_APPROVE_LISTINGS
         value: "false"
+      # The visitor, Vercel and Render's own proxy: the addresses in X-Forwarded-For on a live request.
       - key: TRUST_PROXY_HOPS
-        value: "1"
+        value: "3"
       # Supabase allows 15 connections, and a deploy runs the old and the new API together for a moment.
       - key: DATABASE_POOL_MAX
         value: "6"
