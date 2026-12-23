@@ -32,7 +32,7 @@ export function DayStateLegend({
     <ul className={cn('m-0 flex list-none flex-wrap gap-x-[18px] gap-y-2 p-0 text-[13px] text-ink-2', className)}>
       {ORDER.map((s) => (
         <li key={s} className="flex items-center gap-1.5">
-          <span aria-hidden className={cn('size-4 rounded-[4px]', DAY_STATE_CLASS[s], s === 'requested' && 'border-2')} />
+          <span aria-hidden className={cn('size-4 rounded-small', DAY_STATE_CLASS[s], s === 'requested' && 'border-2')} />
           {labels[s] ?? DAY_STATE_LABEL[s]}
         </li>
       ))}

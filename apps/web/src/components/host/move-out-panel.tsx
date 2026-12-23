@@ -38,7 +38,7 @@ export function MoveOutPanel({ booking: b }: { booking: BookingDto }) {
   return (
     <section aria-labelledby="move-out-title" className="flex flex-col gap-4 rounded-panel border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="move-out-title" className="m-0 text-lg font-semibold">
+        <h2 id="move-out-title" className="m-0 font-display text-lg font-medium">
           {d ? 'Move-out and deposit' : 'Move-out'}
         </h2>
         {badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
@@ -84,7 +84,7 @@ function LongerRequest({ booking: b, extension: x }: { booking: BookingDto; exte
         changes and the stay ends on {formatDay(b.checkOut)}.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="dark" loading={accept.isPending} disabled={busy} onClick={() => accept.mutate(undefined, { onSuccess: () => toast.success(`${first} stays until ${formatDay(x.until)}`), onError })}>
+        <Button loading={accept.isPending} disabled={busy} onClick={() => accept.mutate(undefined, { onSuccess: () => toast.success(`${first} stays until ${formatDay(x.until)}`), onError })}>
           Accept
         </Button>
         <Button variant="outline" loading={decline.isPending} disabled={busy} onClick={() => decline.mutate(undefined, { onSuccess: () => toast.success('Declined. Nothing changes.'), onError })}>
@@ -185,7 +185,7 @@ function ItemsForm({ booking: b, deposit: d }: { booking: BookingDto; deposit: D
           The items add up to {formatTHB(total)}, but only {formatTHB(d.left)} of the deposit is left.
         </Banner>
       )}
-      <Button type="submit" variant="dark" className="self-start" loading={send.isPending} disabled={tooMuch || items.some((i) => i.uploading)}>
+      <Button type="submit" className="self-start" loading={send.isPending} disabled={tooMuch || items.some((i) => i.uploading)}>
         {items.some((i) => i.uploading) ? 'Uploading photos…' : `Send to ${first}`}
       </Button>
     </form>

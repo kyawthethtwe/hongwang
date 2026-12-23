@@ -11,7 +11,7 @@ const td = 'border-b border-line-soft px-3 py-3.5';
 /** "Upcoming stays" table (design C2). */
 export function UpcomingTable({ bookings }: { bookings: BookingDto[] }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[760px] border-collapse text-sm">
         <thead>
           <tr className="text-left text-ink-2">

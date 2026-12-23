@@ -63,7 +63,7 @@ export default async function RoomPage({ params, searchParams }: Props) {
 
       <div className="mt-2 mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="m-0 font-display text-[30px] leading-[1.15] font-bold tracking-[-0.02em] sm:text-4xl">{listing.title}</h1>
+          <h1 className="m-0 font-display text-[30px] leading-[1.15] font-medium tracking-[-0.01em] sm:text-4xl">{listing.title}</h1>
           <p className="m-0 flex flex-wrap items-center gap-2 text-ink-2">
             {listing.rating !== null ? (
               <>
@@ -77,8 +77,10 @@ export default async function RoomPage({ params, searchParams }: Props) {
             ) : (
               <span className="font-semibold text-ink">New</span>
             )}
-            <span aria-hidden>·</span>
-            <span>{where}</span>
+            <span aria-hidden className="max-sm:hidden">
+              ·
+            </span>
+            <span className="max-sm:w-full">{where}</span>
           </p>
         </div>
         <div className="flex gap-2">
@@ -105,7 +107,7 @@ export default async function RoomPage({ params, searchParams }: Props) {
           <BeforeYouBook listing={listing} />
           <ListingReviews listingId={listing.id} rating={listing.rating} count={listing.reviewCount} />
           <section aria-labelledby="location-title" className="pt-7">
-            <h2 id="location-title" className="m-0 mb-1 text-xl font-semibold">
+            <h2 id="location-title" className="m-0 mb-1 font-display text-xl font-medium">
               Where you’ll be
             </h2>
             <p className="m-0 mb-4 text-muted">{where}. The exact address is shared after your booking is confirmed.</p>

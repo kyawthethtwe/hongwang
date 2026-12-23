@@ -136,7 +136,7 @@ export function LocationSection(props: SectionProps) {
         name="exactLocation"
         render={({ field, fieldState }) => (
           <div className="flex flex-col gap-2">
-            <div className="relative h-[260px] overflow-hidden rounded-[14px] bg-map">
+            <div className="relative h-[260px] overflow-hidden rounded-card bg-map">
               <LocationMap value={field.value} onChange={field.onChange} />
               <span className="pointer-events-none absolute top-4 left-4 rounded-field bg-surface px-3 py-1.5 text-[13px] font-semibold shadow-pop">
                 {field.value ? 'Drag the pin to your front door' : 'Tap the map at your front door'}

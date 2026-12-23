@@ -50,7 +50,7 @@ export function ReportProblem({ booking: b, now }: { booking: BookingDto; now: n
             {host}’s payout is on hold while our team reads your report and your messages. We’ll email you the decision, usually within 3 days.
           </p>
         ) : (
-          <p role="status" className="m-0 rounded-[10px] bg-brand-soft px-3.5 py-3 font-medium text-brand-ink">
+          <p role="status" className="m-0 rounded-field bg-brand-soft px-3.5 py-3 font-medium text-brand-ink">
             {d.refundAmount
               ? `${formatTHB(d.refundAmount)} is on its way back to ${paidWith(b.payment, true)} and should arrive within 5–10 business days.`
               : 'We looked into it and no refund is due for this stay.'}

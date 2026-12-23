@@ -41,7 +41,7 @@ export function Timeline({ rows }: { rows: HostTimelineRow[] }) {
             </span>
             {row.days.map((d) => {
               const label = `${format(parseISO(d.date), 'EEE, MMM d')}: ${DAY_STATE_LABEL[d.state]}${d.guestName ? `, ${d.guestName}` : ''}`;
-              const cls = cn('block h-10 rounded-[8px]', DAY_STATE_CLASS[d.state]);
+              const cls = cn('block h-10 rounded-small', DAY_STATE_CLASS[d.state]);
               return (
                 <span role="cell" key={d.date}>
                   {d.bookingId ? (

@@ -43,7 +43,7 @@ export function ListingAvailability({
 
   return (
     <section aria-labelledby="availability-title" className="border-b border-line py-7">
-      <h2 id="availability-title" className="m-0 text-xl font-semibold">
+      <h2 id="availability-title" className="m-0 font-display text-xl font-medium">
         {stay ? `${pluralize(stay.nights, 'night')} in ${area}` : 'Select your dates'}
       </h2>
       <p className="m-0 mt-0.5 mb-[18px] text-muted">
@@ -67,7 +67,7 @@ export function ListingAvailability({
         />
         <div className="mt-3.5 flex flex-wrap items-center gap-[18px] text-[13px] text-ink-2">
           <span className="flex items-center gap-1.5">
-            <span aria-hidden className="size-3.5 rounded-[4px] bg-brand" />
+            <span aria-hidden className="size-3.5 rounded-small bg-brand" />
             Your dates
           </span>
           <span className="flex items-center gap-1.5">

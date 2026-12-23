@@ -1,6 +1,5 @@
-import { SearchPage, type SearchParamsPromise } from '@/components/search/search-page';
+import { HomePage } from '@/components/home/home-page';
 
-/** Home is the search experience (design A1), same as /search. */
-export default function HomePage({ searchParams }: { searchParams: SearchParamsPromise }) {
-  return <SearchPage searchParams={searchParams} />;
+export default function Home() {
+  return <HomePage />;
 }

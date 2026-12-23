@@ -55,7 +55,7 @@ export function DisputesView() {
 
   return (
     <>
-      <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Disputes</h1>
+      <h1 className="m-0 font-display text-[30px] font-medium tracking-[-0.01em]">Disputes</h1>
       <p className="-mt-2.5 mb-0 text-muted">
         Problems guests reported within 24 hours of check-in, deposits they don’t agree on, and card chargebacks. The money waits until it’s
         decided.
@@ -86,7 +86,7 @@ export function DisputesView() {
                   aria-current={d.id === id ? 'true' : undefined}
                   onClick={() => void setSelected(d.id)}
                   className={cn(
-                    'flex w-full flex-col gap-1 rounded-[14px] border-2 bg-surface p-3.5 text-left',
+                    'flex w-full flex-col gap-1 rounded-card border-2 bg-surface p-3.5 text-left',
                     d.id === id ? 'border-ink' : 'border-line hover:border-line-strong',
                   )}
                 >
@@ -114,13 +114,13 @@ function DisputeDetail({ id }: { id: string }) {
   const open = d.status === 'open';
   const guest = d.guest.name;
   const host = d.host.name;
-  const tile = 'rounded-[12px] bg-canvas p-3.5';
+  const tile = 'rounded-button bg-canvas p-3.5';
 
   return (
     <section aria-label={`Dispute ${d.ref}`} className="flex min-w-0 flex-[999_1_420px] flex-col gap-4 rounded-sheet border border-line bg-surface p-[22px]">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <h2 className="m-0 text-xl font-semibold">{title(d)}</h2>
+          <h2 className="m-0 font-display text-xl font-medium">{title(d)}</h2>
           <p className="m-0 mt-0.5 text-ink-2">
             {guest} (guest) vs {host} (host) · {d.booking.listingTitle} · {formatStay(d.booking.checkIn, d.booking.checkOut)} · {d.booking.ref}
           </p>
@@ -171,7 +171,7 @@ function DisputeDetail({ id }: { id: string }) {
                 <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
                   {d.photos.map((p, i) => (
                     <li key={p.url}>
-                      <a href={p.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-[10px] border border-line">
+                      <a href={p.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-field border border-line">
                         {/* eslint-disable-next-line @next/next/no-img-element -- short-lived private link */}
                         <img src={p.url} alt={`Guest photo ${i + 1}`} className="block h-[100px] w-full object-cover" />
                       </a>
@@ -187,7 +187,7 @@ function DisputeDetail({ id }: { id: string }) {
               {d.messages.length ? (
                 <ol aria-label="Messages between guest and host" className="m-0 flex max-h-[320px] list-none flex-col gap-2 overflow-y-auto p-0">
                   {d.messages.map((m) => (
-                    <li key={m.id} className="rounded-[12px] bg-canvas px-3 py-2.5">
+                    <li key={m.id} className="rounded-button bg-canvas px-3 py-2.5">
                       <span className="block text-[13px] text-muted">
                         {m.sender === 'guest' ? guest : host} · {when(m.createdAt)}
                       </span>
@@ -225,7 +225,7 @@ function Outcome({ d }: { d: AdminDisputeDetailDto }) {
             : `Decided: no refund; ${host} keeps the full ${formatTHB(d.hostAmount ?? 0)}.`;
   return (
     <div className="flex flex-col gap-2 border-t border-line pt-3.5">
-      <p role="status" className="m-0 rounded-[10px] bg-brand-soft px-3.5 py-3 font-medium text-brand-ink">
+      <p role="status" className="m-0 rounded-field bg-brand-soft px-3.5 py-3 font-medium text-brand-ink">
         {text}
       </p>
       {d.note && <p className="m-0 text-ink-2">Note to both: “{d.note}”</p>}

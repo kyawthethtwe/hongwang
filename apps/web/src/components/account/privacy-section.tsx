@@ -17,7 +17,7 @@ export function PrivacySection() {
     <div className="flex flex-col gap-5">
       <SectionHeading>Privacy and data</SectionHeading>
       <DataExportRow />
-      <div className="flex flex-col gap-2 rounded-[14px] border border-danger-line bg-surface p-[18px]">
+      <div className="flex flex-col gap-2 rounded-card border border-danger-line bg-surface p-[18px]">
         <p className="m-0 font-semibold text-danger-ink">Delete account</p>
         <p className="m-0 text-sm text-ink-2">
           You can’t delete your account while you have an upcoming stay or an open payout. Receipts are kept for 7 years for tax

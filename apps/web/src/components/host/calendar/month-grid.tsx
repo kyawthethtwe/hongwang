@@ -29,6 +29,14 @@ function ariaFor(d: HostCalendarDay) {
   }
 }
 
+/** Phone cells have no room for the ฿; the day's label still says it. */
+const Price = ({ value }: { value: number }) => (
+  <>
+    <span className="max-sm:hidden">฿</span>
+    {formatTHB(value).replace('฿', '')}
+  </>
+);
+
 /**
  * Month grid (design C5). Open/blocked nights are buttons: click to toggle, drag across days to
  * select a range, Enter/Space from the keyboard. Booking nights link to the reservation.
@@ -79,10 +87,10 @@ export function MonthGrid({
   const lead = days.length ? parseISO(days[0]!.date).getDay() : 0;
 
   return (
-    <div className="overflow-x-auto">
-      <div className="grid min-w-[620px] grid-cols-7 gap-1.5">
+    <div className="relative overflow-x-auto">
+      <div className="grid grid-cols-7 gap-1 sm:min-w-[620px] sm:gap-1.5">
         {WEEKDAYS.map((w) => (
-          <span key={w} aria-hidden className="px-2 py-1 text-[13px] font-semibold text-muted">
+          <span key={w} aria-hidden className="px-1 py-1 text-[13px] font-semibold text-muted sm:px-2">
             {w}
           </span>
         ))}
@@ -91,7 +99,7 @@ export function MonthGrid({
         ))}
         {days.map((d) => {
           const dayNum = Number(d.date.slice(8));
-          const base = 'flex h-[88px] flex-col justify-between rounded-field p-2 text-left box-border';
+          const base = 'flex h-[62px] min-w-0 flex-col justify-between overflow-hidden rounded-field p-1 text-left box-border sm:h-[88px] sm:p-2';
           if (d.bookingId && (d.state === 'booked' || d.state === 'payment_hold' || d.state === 'requested')) {
             const label = d.isBookingStart ? d.guestName : d.state === 'payment_hold' ? 'Hold' : d.state === 'requested' ? 'Request' : '';
             return (
@@ -108,7 +116,7 @@ export function MonthGrid({
                 )}
               >
                 <span className="text-sm font-semibold">{dayNum}</span>
-                <span className="truncate text-xs font-semibold">{label}</span>
+                <span className="truncate text-[11px] font-semibold sm:text-xs">{label}</span>
               </Link>
             );
           }
@@ -153,8 +161,8 @@ export function MonthGrid({
               )}
             >
               <span className="text-sm font-semibold">{dayNum}</span>
-              <span className={cn('text-[13px]', d.isSpecialPrice ? 'font-bold' : 'font-medium')}>
-                {d.isPast ? '' : d.state === 'blocked' ? 'Blocked' : formatTHB(d.price)}
+              <span className={cn('text-[11px] tracking-tight sm:text-[13px] sm:tracking-normal', d.isSpecialPrice ? 'font-bold' : 'font-medium')}>
+                {d.isPast ? '' : d.state === 'blocked' ? <span className="max-sm:hidden">Blocked</span> : <Price value={d.price} />}
               </span>
             </button>
           );

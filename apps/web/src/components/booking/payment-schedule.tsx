@@ -28,10 +28,10 @@ export function PaymentSchedule({ booking: b }: { booking: MonthlyBooking }) {
 
   return (
     <section aria-labelledby="schedule-title" className="flex flex-col gap-3">
-      <h2 id="schedule-title" className="m-0 text-xl font-semibold">
+      <h2 id="schedule-title" className="m-0 font-display text-xl font-medium">
         Your payment schedule
       </h2>
-      <div className="overflow-x-auto rounded-card border border-line">
+      <div className="relative overflow-x-auto rounded-card border border-line">
         <table className="w-full min-w-[480px] border-collapse text-left text-[15px]">
           <thead>
             <tr className="bg-canvas text-sm text-ink-2">

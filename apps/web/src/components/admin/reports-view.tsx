@@ -22,7 +22,7 @@ export function ReportsView() {
 
   return (
     <>
-      <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Reports</h1>
+      <h1 className="m-0 font-display text-[30px] font-medium tracking-[-0.01em]">Reports</h1>
       <p className="-mt-2.5 mb-0 text-muted">Conversations people reported. You see what was written, including hidden contact details.</p>
       {reports.isLoading ? (
         <Skeleton className="h-40" />
@@ -40,7 +40,7 @@ export function ReportsView() {
                   aria-current={r.threadId === id ? 'true' : undefined}
                   onClick={() => void setSelected(r.threadId)}
                   className={cn(
-                    'flex w-full flex-col gap-1 rounded-[14px] border-2 bg-surface p-3.5 text-left',
+                    'flex w-full flex-col gap-1 rounded-card border-2 bg-surface p-3.5 text-left',
                     r.threadId === id ? 'border-ink' : 'border-line hover:border-line-strong',
                   )}
                 >
@@ -50,7 +50,7 @@ export function ReportsView() {
                   </span>
                   <span
                     className={cn(
-                      'self-start rounded-full px-2 py-0.5 text-xs font-semibold',
+                      'self-start rounded-small px-2 py-0.5 text-xs font-semibold',
                       r.resolvedAt ? 'bg-brand-soft text-brand-ink' : 'bg-warn-bg text-warn-ink',
                     )}
                   >
@@ -79,12 +79,12 @@ function ReportDetail({ id }: { id: string }) {
   return (
     <section aria-label="Report detail" className="flex min-w-0 flex-[999_1_420px] flex-col gap-4 rounded-sheet border border-line bg-surface p-[22px]">
       <div>
-        <h2 className="m-0 text-xl font-semibold">{r.listing.title}</h2>
+        <h2 className="m-0 font-display text-xl font-medium">{r.listing.title}</h2>
         <p className="m-0 mt-0.5 text-ink-2">
           {r.guest.name} (guest) and {r.host.name} (host)
         </p>
       </div>
-      <div className="rounded-[12px] bg-warn-bg px-4 py-3 text-warn-ink">
+      <div className="rounded-button bg-warn-bg px-4 py-3 text-warn-ink">
         <p className="m-0 text-[13px] font-semibold">
           {r.reportedBy.name} reported this on {when(r.reportedAt)}
         </p>
@@ -92,7 +92,7 @@ function ReportDetail({ id }: { id: string }) {
       </div>
       <ol aria-label="Messages" className="m-0 flex list-none flex-col gap-2 p-0">
         {r.messages.map((m) => (
-          <li key={m.id} className="rounded-[12px] bg-canvas px-3 py-2.5">
+          <li key={m.id} className="rounded-button bg-canvas px-3 py-2.5">
             <span className="block text-[13px] text-muted">
               {name(m.sender)} · {when(m.createdAt)}
               {m.hadContact && <span className="font-medium text-warn-ink"> · contact details were hidden from the other side</span>}

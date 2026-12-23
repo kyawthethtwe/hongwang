@@ -18,23 +18,27 @@ export function HostHeader({ pendingCount }: { pendingCount?: number }) {
   const waiting = pendingCount ?? dashboard.data?.pendingRequests.length;
   const unread = useUnreadCount(!!user).data?.threads;
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3 sm:px-10">
-      <div className="flex flex-wrap items-center gap-7">
-        <Logo href="/host" hosting />
-        <nav aria-label="Hosting" className="flex flex-wrap gap-1">
-          <NavLink href="/host" exact badge={waiting}>Today</NavLink>
-          <NavLink href="/host/calendar">Calendar</NavLink>
-          <NavLink href="/host/listings">Listings</NavLink>
-          <NavLink href="/host/earnings">Earnings</NavLink>
-          <NavLink href="/inbox" badge={unread} badgeLabel="unread">
-            Inbox
-          </NavLink>
-        </nav>
-      </div>
-      <div className="flex items-center gap-2.5">
+    <header className="flex flex-wrap items-center gap-x-7 gap-y-1.5 border-b border-line bg-surface px-4 py-3 sm:px-10">
+      <Logo href="/host" hosting />
+      {/* One row that scrolls sideways under the logo until there is room beside it. */}
+      <nav
+        aria-label="Hosting"
+        className="relative order-last -mx-4 flex w-[calc(100%+32px)] gap-1 overflow-x-auto px-4 [scrollbar-width:none] sm:-mx-0 sm:w-full sm:px-0 lg:order-none lg:w-auto"
+      >
+        <NavLink href="/host" exact badge={waiting}>
+          Today
+        </NavLink>
+        <NavLink href="/host/calendar">Calendar</NavLink>
+        <NavLink href="/host/listings">Listings</NavLink>
+        <NavLink href="/host/earnings">Earnings</NavLink>
+        <NavLink href="/inbox" badge={unread} badgeLabel="unread">
+          Inbox
+        </NavLink>
+      </nav>
+      <div className="ml-auto flex items-center gap-2.5">
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center rounded-full px-3.5 font-medium text-ink no-underline hover:bg-subtle hover:text-ink"
+          className="hidden min-h-11 items-center rounded-field px-3.5 font-medium text-ink no-underline hover:bg-subtle hover:text-ink sm:inline-flex"
         >
           Switch to travelling
         </Link>

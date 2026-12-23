@@ -63,7 +63,7 @@ export function AccountSettings() {
       <div className="flex flex-col gap-6 md:flex-row md:items-start md:gap-10">
         <nav
           aria-label="Account sections"
-          className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:w-[240px] md:shrink-0 md:flex-col md:gap-0.5 md:overflow-visible md:p-0"
+          className="relative -mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:w-[240px] md:shrink-0 md:flex-col md:gap-0.5 md:overflow-visible md:p-0"
         >
           {SECTIONS.map((s) => {
             const current = s.id === section;

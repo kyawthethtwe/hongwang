@@ -88,6 +88,8 @@ export interface PlaceDto {
   slug: string;
   name: string; // "Ari"
   label: string; // "Ari, Bangkok"
+  /** Its BTS or MRT station, "BTS Ari"; null for the whole city. */
+  station: string | null;
   center: LatLng;
   /** 'west,south,east,north' */
   bbox: string;

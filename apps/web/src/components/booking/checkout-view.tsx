@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Banner, Skeleton } from '@/components/ui/feedback';
 import { Checkbox, RadioCard } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
+import { TurnsToBooked } from '@/components/ui/turning-sign';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { loginHref } from '@/lib/auth/next-path';
 import { countdown, formatDay, formatStayShort, formatTHB } from '@/lib/format';
@@ -60,7 +61,7 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
   if (b.viewerRole !== 'guest') {
     return (
       <Shell>
-        <h1 className="m-0 font-display text-[34px] font-bold">This checkout is for the guest</h1>
+        <h1 className="m-0 font-display text-[34px] font-medium">This checkout is for the guest</h1>
         <p className="m-0 text-ink-2">Only {b.guest.firstName} can pay for booking {b.ref}.</p>
         {b.viewerRole === 'host' && (
           <Button asChild variant="outline" className="self-start">
@@ -93,12 +94,12 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
         ? [
             { label: `${host} accepted`, state: 'done' },
             { label: payStep, state: paid ? 'done' : 'current' },
-            { label: 'Stay confirmed', state: paid ? 'current' : 'later' },
+            { label: 'Stay confirmed', state: paid ? 'done' : 'later' },
           ]
         : [
             { label: 'Dates chosen', state: 'done' },
             { label: payStep, state: paid ? 'done' : 'current' },
-            { label: 'Booking confirmed', state: paid ? 'current' : 'later' },
+            { label: 'Booking confirmed', state: paid ? 'done' : 'later' },
           ];
   const today = todayInBangkok();
   const policy = (
@@ -118,8 +119,13 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
         <ChevronLeft aria-hidden className="size-[18px]" />
         Back to listing
       </Link>
-      <h1 className="mt-2 mb-5 font-display text-[30px] leading-[1.15] font-bold tracking-[-0.02em] sm:text-4xl">{heading}</h1>
-      <ProgressSteps steps={steps} />
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+        <div>
+          <h1 className="mt-0 mb-5 font-display text-[30px] leading-[1.15] font-medium sm:text-4xl">{heading}</h1>
+          <ProgressSteps steps={steps} />
+        </div>
+        {paid && <TurnsToBooked className="mb-6" />}
+      </div>
 
       <div className="mb-7">
         {paid ? (
@@ -204,7 +210,7 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
               </Button>
               {(b.status === 'rejected' || b.status === 'expired' || b.status === 'cancelled') && (
                 <Button asChild size="lg" variant="outline-dark">
-                  <Link href="/">Find other rooms</Link>
+                  <Link href="/search">Find other rooms</Link>
                 </Button>
               )}
             </div>
@@ -263,7 +269,7 @@ function PaySection({
     <>
       {monthly && <PaymentSchedule booking={{ ...booking, monthly }} />}
       <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
-        <legend className="mb-3 p-0 text-xl font-semibold">Pay with</legend>
+        <legend className="mb-3 p-0 font-display text-xl font-medium">Pay with</legend>
         {METHODS.map((m) => (
           <RadioCard
             key={m.id}
@@ -333,7 +339,7 @@ function Unlocked({ booking: b }: { booking: BookingDto }) {
   const host = b.host.firstName;
   return (
     <section aria-label="Your booking details" className="flex flex-col gap-[18px]">
-      <h2 className="m-0 text-xl font-semibold">Now unlocked</h2>
+      <h2 className="m-0 font-display text-xl font-medium">Now unlocked</h2>
       <dl className="m-0 flex flex-col gap-3.5">
         <div>
           <dt className="font-semibold">Address</dt>
@@ -380,7 +386,7 @@ function CheckoutError({ error, bookingId }: { error: unknown; bookingId: string
   const status = error instanceof ApiError ? error.status : 0;
   return (
     <Shell>
-      <h1 className="m-0 font-display text-[34px] font-bold">
+      <h1 className="m-0 font-display text-[34px] font-medium">
         {status === 401 ? 'Sign in to pay' : status === 404 || status === 403 ? 'We couldn’t find this booking' : 'Something went wrong'}
       </h1>
       <p className="m-0 text-ink-2">

@@ -19,12 +19,12 @@ export function AuditView() {
   const items = log.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <>
-      <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Audit log</h1>
+      <h1 className="m-0 font-display text-[30px] font-medium tracking-[-0.01em]">Audit log</h1>
       <p className="-mt-2.5 mb-0 text-muted">Every admin action, newest first. Entries can’t be edited or deleted.</p>
       {log.isError ? (
         <Banner tone="danger">{errorMessage(log.error)}</Banner>
       ) : (
-        <div className="overflow-x-auto rounded-sheet border border-line bg-surface px-5 py-1">
+        <div className="relative overflow-x-auto rounded-sheet border border-line bg-surface px-5 py-1">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead>
               <tr className="text-left text-ink-2">

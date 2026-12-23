@@ -88,7 +88,7 @@ export function tripCardContent(b: BookingDto, now: number, today = todayInBangk
       return { note: `${by}${when}. ${money}`, primary: { label: 'View details', href: trip } };
     }
     case 'rejected':
-      return { note: `${host} could not host these dates. You were not charged.`, primary: { label: 'Find similar rooms', href: '/' } };
+      return { note: `${host} could not host these dates. You were not charged.`, primary: { label: 'Find similar rooms', href: '/search' } };
     case 'expired':
       return {
         note: b.holdExpiresAt
@@ -105,7 +105,7 @@ export function TripCard({ booking: b, now }: { booking: BookingDto; now: number
   const { note, primary, secondary } = tripCardContent(b, now);
   return (
     <article className="flex flex-wrap items-center gap-5 rounded-panel border border-line p-4">
-      <div className="relative h-[124px] w-full flex-none overflow-hidden rounded-[12px] sm:w-[168px]">
+      <div className="relative h-[124px] w-full flex-none overflow-hidden rounded-button sm:w-[168px]">
         <ListingImage src={b.listing.coverPhotoUrl} alt="" sizes="(min-width: 640px) 168px, 100vw" tint={tintFor(b.listing.id)} label="" />
       </div>
       <div className="flex min-w-0 flex-[999_1_320px] flex-col gap-1.5">

@@ -10,22 +10,22 @@ export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 export function PageTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
     <h1
-      className={cn('m-0 font-display text-[34px] leading-[1.15] font-bold tracking-[-0.02em]', className)}
+      className={cn('m-0 font-display text-[30px] leading-[1.2] font-medium tracking-[-0.01em]', className)}
       {...props}
     />
   );
 }
 
 export function SectionTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn('m-0 text-xl font-semibold', className)} {...props} />;
+  return <h2 className={cn('m-0 font-display text-xl font-medium', className)} {...props} />;
 }
 
 /** Stat tile: label, big number, sub line (host dashboard, earnings). */
 export function Stat({ label, value, sub, className }: { label: React.ReactNode; value: React.ReactNode; sub?: React.ReactNode; className?: string }) {
   return (
-    <Card className={cn('px-5 py-[18px]', className)}>
+    <Card className={cn('px-4 py-3.5 sm:px-5 sm:py-[18px]', className)}>
       <p className="m-0 text-sm font-medium text-ink-2">{label}</p>
-      <p className="m-0 mt-1 font-display text-[32px] leading-[1.1] font-bold">{value}</p>
+      <p className="m-0 mt-1 text-[22px] leading-[1.15] font-semibold tracking-[-0.01em] sm:text-[28px]">{value}</p>
       {sub && <p className="m-0 mt-1 text-[13px] text-muted">{sub}</p>}
     </Card>
   );
@@ -81,8 +81,8 @@ export function Chip({
       type="button"
       aria-pressed={pressed}
       className={cn(
-        'min-h-11 cursor-pointer rounded-full border px-4 text-sm font-medium transition-colors',
-        pressed ? 'border-ink bg-ink text-white' : 'border-line-strong bg-surface text-ink hover:border-ink',
+        'min-h-11 cursor-pointer rounded-field border px-4 text-sm font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.97]',
+        pressed ? 'border-brand bg-brand text-white' : 'border-line-strong bg-surface text-ink hover:border-brand',
         className,
       )}
       {...props}

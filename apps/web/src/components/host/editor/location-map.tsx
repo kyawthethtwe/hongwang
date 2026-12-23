@@ -3,11 +3,10 @@
 import type { LatLng } from '@hongwang/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Map, { Marker, NavigationControl } from 'react-map-gl/maplibre';
+import { MAP_STYLE_URL, tintMap } from '@/components/map/map-config';
 
 /** Central Bangkok, used until the host places the pin. */
 export const BANGKOK: LatLng = { lat: 13.7563, lng: 100.5018 };
-
-const STYLE_URL = process.env.NEXT_PUBLIC_MAP_STYLE_URL ?? 'https://tiles.openfreemap.org/styles/positron';
 
 /**
  * MapLibre map with a draggable pin for the exact front door (design C4 Location).
@@ -18,7 +17,8 @@ export default function LocationMap({ value, onChange }: { value: LatLng | null;
   return (
     <Map
       initialViewState={{ latitude: pin.lat, longitude: pin.lng, zoom: value ? 16 : 12 }}
-      mapStyle={STYLE_URL}
+      mapStyle={MAP_STYLE_URL}
+      onStyleData={tintMap}
       style={{ width: '100%', height: '100%' }}
       onClick={(e) => onChange({ lat: e.lngLat.lat, lng: e.lngLat.lng })}
       cooperativeGestures

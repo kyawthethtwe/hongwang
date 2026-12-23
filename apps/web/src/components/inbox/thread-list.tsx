@@ -39,7 +39,7 @@ export function ThreadList({
   return (
     <section aria-label="Conversations" className={cn('flex min-h-0 flex-col border-line lg:border-r', className)}>
       <div className="px-5 pt-5 pb-3">
-        <h1 className="m-0 mb-3 font-display text-[28px] font-bold tracking-[-0.02em]">Inbox</h1>
+        <h1 className="m-0 mb-3 font-display text-[28px] font-medium tracking-[-0.01em]">Inbox</h1>
         <label className="flex flex-col gap-1 text-[13px] font-semibold text-ink-2">
           Search messages
           <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="font-normal" />
@@ -49,7 +49,7 @@ export function ThreadList({
         {loading ? (
           <div className="flex flex-col gap-2 p-2" aria-busy>
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-[76px] rounded-[12px]" />
+              <Skeleton key={i} className="h-[76px] rounded-button" />
             ))}
           </div>
         ) : error ? (
@@ -92,7 +92,7 @@ function ThreadRow({ thread: t, active }: { thread: ThreadDto; active: boolean }
       href={`/inbox/${t.id}`}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex w-full items-start gap-3 rounded-[12px] p-3 text-ink no-underline hover:bg-canvas hover:text-ink',
+        'flex w-full items-start gap-3 rounded-button p-3 text-ink no-underline hover:bg-canvas hover:text-ink',
         active && 'bg-subtle hover:bg-subtle',
       )}
     >

@@ -80,7 +80,7 @@ export function PricingSection(props: SectionProps) {
           )}
         </Field>
       </div>
-      <div className="flex flex-col gap-1.5 rounded-[14px] bg-canvas px-[18px] py-4" aria-live="polite">
+      <div className="flex flex-col gap-1.5 rounded-card bg-canvas px-[18px] py-4" aria-live="polite">
         <p className="m-0 font-semibold">
           {priceSatang
             ? `Guests see ${formatTHB(priceSatang)} a night. You earn ${formatTHB(hostEarns(priceSatang))} a night after the ${HOST_FEE_RATE * 100}% host fee.`

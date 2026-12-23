@@ -63,7 +63,7 @@ function AboutStep({ onboarding, onNext }: { onboarding: HostOnboardingDto; onNe
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
-      <h2 className="m-0 text-[22px] font-semibold">About you</h2>
+      <h2 className="m-0 font-display text-[22px] font-medium">About you</h2>
       <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0" aria-describedby={touched && !relation ? 'relation-error' : undefined}>
         <legend className="mb-2 p-0 font-semibold">How are you connected to the place?</legend>
         {HOST_RELATIONS.map((r) => (
@@ -101,7 +101,7 @@ function PayoutsStep({ account, onNext }: { account: PayoutAccountDto | null; on
   return (
     <div className="flex flex-col gap-5">
       <div>
-        <h2 className="m-0 text-[22px] font-semibold">Get paid</h2>
+        <h2 className="m-0 font-display text-[22px] font-medium">Get paid</h2>
         <p className="m-0 mt-1 text-ink-2">
           Payouts go to your bank account 24 hours after each guest checks in, as a transfer in Thai baht.
         </p>
@@ -149,7 +149,7 @@ function ReviewStep({ kyc, onRetake }: { kyc: HostOnboardingDto['kycStatus']; on
         <Badge tone="warn" className="self-start px-3 text-[13px]">
           {kyc === 'rejected' ? 'Retake needed' : 'ID check not started'}
         </Badge>
-        <h2 className="m-0 text-[22px] font-semibold">{kyc === 'rejected' ? 'We need new photos of your ID' : 'Verify your identity to publish'}</h2>
+        <h2 className="m-0 font-display text-[22px] font-medium">{kyc === 'rejected' ? 'We need new photos of your ID' : 'Verify your identity to publish'}</h2>
         <p className="m-0 text-ink-2">You can keep drafting listings. They can go live once your ID is verified.</p>
         <Button size="lg" className="self-start px-5" onClick={onRetake}>
           {kyc === 'rejected' ? 'Retake the photos' : 'Verify your identity'}
@@ -162,7 +162,7 @@ function ReviewStep({ kyc, onRetake }: { kyc: HostOnboardingDto['kycStatus']; on
       <Badge tone={verified ? 'brand' : 'warn'} className="self-start px-3 text-[13px]">
         {verified ? 'Verified' : 'In review'}
       </Badge>
-      <h2 className="m-0 text-[22px] font-semibold">{verified ? 'Your ID is verified' : 'We’re checking your ID'}</h2>
+      <h2 className="m-0 font-display text-[22px] font-medium">{verified ? 'Your ID is verified' : 'We’re checking your ID'}</h2>
       <p className="m-0 text-ink-2">
         {verified
           ? 'You can publish listings as soon as they pass our listing review.'

@@ -29,7 +29,7 @@ export function RentTable({ booking: b }: { booking: BookingDto }) {
 
   return (
     <section aria-labelledby="rent-title" className="flex flex-col gap-3.5 rounded-panel border border-line bg-surface p-5">
-      <h2 id="rent-title" className="m-0 text-lg font-semibold">
+      <h2 id="rent-title" className="m-0 font-display text-lg font-medium">
         Rent
       </h2>
       {s.terminatedOn && ended ? (
@@ -44,7 +44,7 @@ export function RentTable({ booking: b }: { booking: BookingDto }) {
           {formatDay(late.endsOn)} and you get the days stayed from the deposit.
         </Banner>
       ) : null}
-      <div className="overflow-x-auto rounded-card border border-line">
+      <div className="relative overflow-x-auto rounded-card border border-line">
         <table className="w-full min-w-[560px] border-collapse text-left text-[15px]">
           <thead>
             <tr className="bg-canvas text-sm text-ink-2">

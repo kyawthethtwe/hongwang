@@ -147,7 +147,7 @@ function Manage({ b }: { b: BookingDto }) {
   }
   return (
     <section aria-labelledby="manage-title" className={`${card} flex flex-col gap-3`}>
-      <h2 id="manage-title" className="m-0 text-lg font-semibold">
+      <h2 id="manage-title" className="m-0 font-display text-lg font-medium">
         Manage
       </h2>
       {body}
@@ -172,7 +172,7 @@ function Payout({ b }: { b: BookingDto }) {
   return (
     <aside aria-labelledby="payout-title" className="min-w-0 flex-[1_1_320px]">
       <div className={`${card} flex flex-col gap-3.5`}>
-        <h2 id="payout-title" className="m-0 text-lg font-semibold">
+        <h2 id="payout-title" className="m-0 font-display text-lg font-medium">
           Your payout
         </h2>
         <dl className="m-0 flex flex-col gap-2.5">
@@ -308,18 +308,18 @@ export function ReservationView({ id }: { id: string }) {
                   <GuestRating rating={b.guestRating} />
                   {b.guest.about && <p className="m-0 mt-1.5 text-ink-2">“{b.guest.about}”</p>}
                 </div>
-                <MessageButton target={{ bookingId: b.id }} name={b.guest.firstName} variant="dark" />
+                <MessageButton target={{ bookingId: b.id }} name={b.guest.firstName} />
               </section>
 
               {b.message && (
                 <section aria-label="Message from the guest" className={card}>
-                  <h2 className="m-0 mb-2 text-lg font-semibold">{b.guest.firstName}’s message</h2>
+                  <h2 className="m-0 mb-2 font-display text-lg font-medium">{b.guest.firstName}’s message</h2>
                   <p className="m-0 text-ink-2">“{b.message}”</p>
                 </section>
               )}
 
               <section aria-labelledby="stay-title" className={card}>
-                <h2 id="stay-title" className="m-0 mb-3.5 text-lg font-semibold">
+                <h2 id="stay-title" className="m-0 mb-3.5 font-display text-lg font-medium">
                   Stay details
                 </h2>
                 <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2">

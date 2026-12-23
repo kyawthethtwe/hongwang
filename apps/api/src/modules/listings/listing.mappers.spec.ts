@@ -16,7 +16,7 @@ describe('listing mappers', () => {
   it('detail hides the address, postcode and exact location', () => {
     const d = toListingDetail(row, photos, userRow());
     const json = JSON.stringify(d);
-    expect(json).not.toContain('FULL ADDRESS');
+    expect(json).not.toContain('Soi Hongwang');
     expect(json).not.toContain('10400');
     expect(json).not.toContain('100.5452');
     expect(json).not.toContain('ploy@hongwang.local');
@@ -39,7 +39,7 @@ describe('listing mappers', () => {
 
   it('host DTO includes the exact address and completeness', () => {
     const h = toHostListing(listingRow({ status: 'draft' }), photos);
-    expect(h.addressLine).toBe('[FULL ADDRESS 1]');
+    expect(h.addressLine).toBe('19/2 Soi Hongwang 2, Room 402');
     expect(h.exactLocation).toEqual({ lat: 13.7801, lng: 100.5452 });
     expect(h.completeness.photos).toBe(true);
     expect(h.canSubmit).toBe(true);

@@ -1,21 +1,23 @@
 'use client';
 
-import type { ListingSummaryDto } from '@hongwang/shared';
-import { List, MapIcon } from 'lucide-react';
+import type { ListingSummaryDto, StayType } from '@hongwang/shared';
+import { List, MapIcon, Search } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useMemo, useState } from 'react';
 import { SearchMap } from '@/components/map';
 import { Button } from '@/components/ui/button';
+import { Dialog } from '@/components/ui/overlays';
 import { formatDay, formatStay, pluralize } from '@/lib/format';
 import { useSearchResults } from '@/lib/queries/search';
 import { cn } from '@/lib/utils';
-import { SearchBar } from './search-bar';
+import { SearchBar, type SearchBarValue } from './search-bar';
 import {
   CLEARED_FILTERS,
   hasFilters,
   isMonthly,
   monthsOf,
   searchParsers,
+  searchSummary,
   serializeSearch,
   stayOf,
   toApiSearchQuery,
@@ -24,7 +26,7 @@ import { SearchResults } from './search-results';
 import { SearchToolbar } from './search-toolbar';
 
 /**
- * The search experience on / and /search (design A1, E1 for monthly stays). All state lives in the
+ * The search experience on /search (design A1, E1 for monthly stays). All state lives in the
  * URL (nuqs); the first page is SSR-prefetched into the same TanStack Query key by the server page.
  */
 export function SearchExperience() {
@@ -45,6 +47,7 @@ export function SearchExperience() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [moveSearch, setMoveSearch] = useState(true);
   const [showMap, setShowMap] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   // Re-fit the map only once results for a new place (or a cleared map box) have arrived.
   const [focusKey, setFocusKey] = useState('');
@@ -76,6 +79,7 @@ export function SearchExperience() {
       ? { body: 'Try removing a filter.', action: { label: 'Clear filters', onClick: () => void setState(CLEARED_FILTERS) } }
       : stay
         ? {
+            full: true,
             body: 'Nothing here is free for those dates. Try other dates.',
             action: { label: 'Clear dates', onClick: () => void setState({ checkIn: null, checkOut: null }) },
           }
@@ -88,30 +92,54 @@ export function SearchExperience() {
             ? { body: 'No places here take monthly stays yet. Try a nearby neighbourhood or nightly stays.' }
             : { body: 'No rooms are listed here yet. Try a nearby neighbourhood.' };
 
+  const parts = searchSummary(state, areaName ?? 'Bangkok');
+  const search = {
+    value: {
+      place: state.place,
+      checkIn: state.checkIn,
+      checkOut: state.checkOut,
+      guests: state.guests,
+      stay: state.stay,
+      moveIn: state.moveIn,
+      months: state.months,
+    },
+    placeLabel: place?.label ?? null,
+    onSearch: (v: SearchBarValue) => {
+      setSelectedId(null);
+      setEditing(false);
+      void setState({ ...v, bbox: null });
+    },
+    onModeChange: (stay: StayType) => {
+      setSelectedId(null);
+      // Prices and chips differ between modes, so filters start over.
+      void setState({ ...CLEARED_FILTERS, stay: stay === 'monthly' ? 'monthly' : null });
+    },
+  };
+
   return (
     <div className="flex flex-col">
-      <section aria-label="Search" className="px-4 pt-5 sm:px-10">
-        <SearchBar
-          value={{
-            place: state.place,
-            checkIn: state.checkIn,
-            checkOut: state.checkOut,
-            guests: state.guests,
-            stay: state.stay,
-            moveIn: state.moveIn,
-            months: state.months,
-          }}
-          placeLabel={place?.label ?? null}
-          onSearch={(v) => {
-            setSelectedId(null);
-            void setState({ ...v, bbox: null });
-          }}
-          onModeChange={(stay) => {
-            setSelectedId(null);
-            // Prices and chips differ between modes, so filters start over.
-            void setState({ ...CLEARED_FILTERS, stay: stay === 'monthly' ? 'monthly' : null });
-          }}
-        />
+      <section aria-label="Search" className="px-4 pt-4 sm:px-10 md:pt-5">
+        <div className="max-md:hidden">
+          <SearchBar {...search} />
+        </div>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-label={`Change your search: ${parts.join(', ')}`}
+          onClick={() => setEditing(true)}
+          className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-3 rounded-panel border border-line-strong bg-surface py-1.5 pr-2 pl-4 text-left text-ink md:hidden"
+        >
+          <span className="min-w-0">
+            <span className="block truncate font-semibold">{parts[0]}</span>
+            <span className="block truncate text-sm text-muted">{parts.slice(1).join(' · ')}</span>
+          </span>
+          <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-button bg-brand text-white">
+            <Search className="size-5" />
+          </span>
+        </button>
+        <Dialog open={editing} onOpenChange={setEditing} title="Change your search" className="max-sm:min-h-[70dvh]">
+          <SearchBar {...search} />
+        </Dialog>
       </section>
 
       <SearchToolbar heading={heading} summary={summary} state={state} onChange={(patch) => void setState(patch)} />
@@ -174,7 +202,7 @@ export function SearchExperience() {
         type="button"
         aria-pressed={showMap}
         onClick={() => setShowMap((s) => !s)}
-        className="fixed bottom-6 left-1/2 z-40 inline-flex min-h-12 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-full border-0 bg-ink px-5 font-semibold text-white shadow-float lg:hidden"
+        className="fixed bottom-6 left-1/2 z-40 inline-flex min-h-12 -translate-x-1/2 cursor-pointer items-center gap-2 rounded-card border-0 bg-ink px-5 font-semibold text-white shadow-float lg:hidden"
       >
         {showMap ? <List aria-hidden className="size-[18px]" /> : <MapIcon aria-hidden className="size-[18px]" />}
         {showMap ? 'Show list' : 'Show map'}

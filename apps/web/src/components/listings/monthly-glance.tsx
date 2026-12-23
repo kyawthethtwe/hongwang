@@ -29,7 +29,7 @@ export function MonthlyGlance({ listing }: { listing: ListingDetailDto }) {
 
   return (
     <section aria-labelledby="monthly-glance-title" className="border-b border-line py-7">
-      <h2 id="monthly-glance-title" className="m-0 mb-4 text-xl font-semibold">
+      <h2 id="monthly-glance-title" className="m-0 mb-4 font-display text-xl font-medium">
         Monthly stay at a glance
       </h2>
       <dl className="m-0 grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-x-6 gap-y-4">
@@ -41,7 +41,7 @@ export function MonthlyGlance({ listing }: { listing: ListingDetailDto }) {
         ))}
       </dl>
       <h3 className="m-0 mt-6 mb-2 text-base font-semibold">How paying works</h3>
-      <ol className="m-0 flex flex-col gap-1.5 pl-5 text-ink-2">
+      <ol className="m-0 list-decimal space-y-1.5 pl-5 text-ink-2 marker:text-muted">
         <li>When {host} accepts, you pay the first month{m.depositMonths ? ' and the deposit' : ''}.</li>
         <li>
           Each later month’s rent is {dueDay}, and we remind you {RENT_NOTICE_DAYS} days before. Paid by card, it’s charged on the

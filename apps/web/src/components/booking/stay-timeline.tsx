@@ -101,7 +101,7 @@ export function stayTimeline(b: BookingDto, now: number, today: IsoDate): Timeli
 export function StayTimeline({ steps }: { steps: TimelineStep[] }) {
   return (
     <section aria-labelledby="timeline-title">
-      <h2 id="timeline-title" className="m-0 mb-3.5 text-xl font-semibold">
+      <h2 id="timeline-title" className="m-0 mb-3.5 font-display text-xl font-medium">
         Your stay
       </h2>
       <ol className="m-0 flex list-none flex-col p-0">

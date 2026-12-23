@@ -27,10 +27,10 @@ function SearchPill() {
     <Link
       href={`/search${serializeSearch(search)}`}
       aria-label={`Change your search: ${parts.join(', ')}`}
-      className="order-last flex min-h-11 w-full min-w-0 items-center justify-between gap-2.5 rounded-full border border-line-strong py-1 pr-1.5 pl-4.5 text-sm font-medium text-ink no-underline hover:bg-subtle hover:text-ink xl:order-none xl:w-auto"
+      className="order-last flex min-h-11 w-full min-w-0 items-center justify-between gap-2.5 rounded-card border border-line-strong py-1 pr-1.5 pl-4.5 text-sm font-medium text-ink no-underline hover:bg-subtle hover:text-ink xl:order-none xl:w-auto"
     >
       <span className="truncate">{parts.join(' · ')}</span>
-      <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-brand text-white">
+      <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] bg-brand text-white">
         <Search className="size-4" />
       </span>
     </Link>
