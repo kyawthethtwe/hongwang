@@ -11,13 +11,14 @@ import {
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalPage, LegalSection } from '@/components/legal/legal-page';
+import { percent } from '@/lib/format';
+import { pageMetadata } from '@/lib/seo/metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Terms',
-  description: 'How booking, paying, monthly rent, deposits and cancelling work on Hongwang.',
-};
-
-const percent = (rate: number) => `${Math.round(rate * 100)}%`;
+  description: 'The rules for booking, paying, monthly rent, deposits and cancelling on Hongwang.',
+  path: '/terms',
+});
 
 export default function TermsPage() {
   return (

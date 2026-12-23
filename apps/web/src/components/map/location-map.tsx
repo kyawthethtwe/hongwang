@@ -4,10 +4,8 @@ import type { LatLng } from '@hongwang/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useMemo, useRef, useState } from 'react';
 import Map, { AttributionControl, Layer, Marker, Source, type MapRef } from 'react-map-gl/maplibre';
+import { APPROXIMATE_RADIUS_M } from './approximate-radius';
 import { MAP_STYLE_URL, tintMap, tokenColor } from './map-config';
-
-/** Radius of the "approximate area" circle: covers the 150-350 m offset of the public pin. */
-const RADIUS_M = 450;
 
 function circle(center: LatLng, radiusM: number, steps = 64) {
   const coords: [number, number][] = [];
@@ -23,7 +21,7 @@ function circle(center: LatLng, radiusM: number, steps = 64) {
 /** "Where you'll be" (design A2): an approximate circle around the public pin, never the door. */
 export function LocationMap({ center }: { center: LatLng }) {
   const mapRef = useRef<MapRef>(null);
-  const data = useMemo(() => circle(center, RADIUS_M), [center]);
+  const data = useMemo(() => circle(center, APPROXIMATE_RADIUS_M), [center]);
   const [brand] = useState(() => tokenColor('--color-brand', 'teal'));
   return (
     <div className="relative size-full">

@@ -102,6 +102,8 @@ pnpm --filter @hongwang/web test:e2e  # Playwright golden paths against a runnin
   Motion answers an action (`tw-animate-css`, `animate-sign-*`, `animate-pop`); `globals.css` turns it off for reduced motion.
 - Accessibility as in the design: real `<button>`/`<a>`/`<label>`, 44px touch targets,
   `aria-label` on icon-only buttons, `aria-pressed` on toggles, `role="status"`/`"alert"` on banners.
+- A page search engines may list uses `pageMetadata` (`src/lib/seo/metadata.ts`), goes in `src/app/sitemap.ts` and gets JSON-LD from
+  `src/lib/seo/json-ld.ts`: only facts the page shows, never reviews. Any other new page goes in `UNLISTED_PATHS` (`src/lib/seo/site.ts`).
 - Pages must work at phone width (stack columns, wrap toolbars, scroll wide tables in a box).
 
 ### Dependencies

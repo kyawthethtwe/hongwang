@@ -1,7 +1,8 @@
-import { todayInBangkok, type ParsedSearchQuery, type PlaceDto, type SearchResultDto } from '@hongwang/shared';
+import { todayInBangkok, type AreaDto, type ParsedSearchQuery, type PlaceDto, type SearchResultDto, type SitemapRoomDto } from '@hongwang/shared';
 import { Injectable } from '@nestjs/common';
 import { badRequest } from '../../common/errors';
 import { InjectDb, type Database } from '../../database/database.module';
+import { buildAreaRowsQuery, summarizeAreas, type AreaRow } from './areas';
 import { decodeCursor, encodeCursor } from './cursor';
 import { findPlace, parseBbox, searchPlaces } from './places';
 import {
@@ -9,6 +10,7 @@ import {
   buildLongerStayQuery,
   buildSearchConditions,
   buildSearchQuery,
+  buildSitemapQuery,
   longerStayConditions,
   resolveStay,
   searchOrderBy,
@@ -80,6 +82,20 @@ export class SearchService {
       place,
       longerStays: longer && longer.count > 0 && longer.minMonths ? { count: Number(longer.count), minMonths: Number(longer.minMonths) } : null,
     };
+  }
+
+  async areas(): Promise<AreaDto[]> {
+    const res = await this.db.execute<AreaRow>(buildAreaRowsQuery(this.everyRoom()));
+    return summarizeAreas(res.rows);
+  }
+
+  async sitemap(): Promise<SitemapRoomDto[]> {
+    const res = await this.db.execute<{ id: string; updatedAt: string | Date }>(buildSitemapQuery(this.everyRoom()));
+    return res.rows.map((r) => ({ id: r.id, updatedAt: new Date(r.updatedAt).toISOString() }));
+  }
+
+  private everyRoom() {
+    return buildSearchConditions({ bbox: null, stay: null, today: todayInBangkok() });
   }
 
   places(q: string): PlaceDto[] {

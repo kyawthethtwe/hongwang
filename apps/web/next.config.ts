@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 import { securityHeaders } from './src/lib/security-headers';
+import { noindexHeaders, SITE } from './src/lib/seo/site';
 
 const API_URL = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
@@ -19,7 +20,7 @@ const nextConfig: NextConfig = {
   },
   // Every page except /api/*, whose responses carry the API's own headers (apps/api, helmet).
   async headers() {
-    return [{ source: '/((?!api/).*)', headers }];
+    return [{ source: '/((?!api/).*)', headers }, ...noindexHeaders(SITE.indexing)];
   },
   images: {
     // Next 16 won't optimize images from private IPs; dev serves uploads from localhost:4000.

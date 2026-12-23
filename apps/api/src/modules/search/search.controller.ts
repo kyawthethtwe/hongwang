@@ -1,6 +1,6 @@
-import type { PlaceDto, SearchResultDto } from '@hongwang/shared';
+import type { AreaDto, PlaceDto, SearchResultDto, SitemapRoomDto } from '@hongwang/shared';
 import { Controller, Get, Query } from '@nestjs/common';
-import { OptionalAuth } from '../../common/auth';
+import { OptionalAuth, Public } from '../../common/auth';
 import { PlacesQueryDto, SearchQueryDto } from './dto';
 import { SearchService } from './search.service';
 
@@ -20,5 +20,19 @@ export class SearchController {
   @Get('places')
   places(@Query() query: PlacesQueryDto): PlaceDto[] {
     return this.search.places(query.q);
+  }
+
+  /** GET /search/areas: neighbourhoods that have rooms, for the home page, area pages and the sitemap. */
+  @Public()
+  @Get('areas')
+  areas(): Promise<AreaDto[]> {
+    return this.search.areas();
+  }
+
+  /** GET /search/sitemap: every published room, newest change first. */
+  @Public()
+  @Get('sitemap')
+  sitemap(): Promise<SitemapRoomDto[]> {
+    return this.search.sitemap();
   }
 }

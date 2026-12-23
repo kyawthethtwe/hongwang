@@ -31,6 +31,9 @@ export const formatFileSize = (bytes: number) =>
 
 export const pluralize = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** 0.05 -> '5%' */
+export const percent = (rate: number) => `${Math.round(rate * 100)}%`;
+
 /** '2 days ago', 'in 19 hours' */
 export const fromNow = (isoDateTime: string) => formatDistanceToNowStrict(parseISO(isoDateTime), { addSuffix: true });
 

@@ -15,6 +15,7 @@ room here carries one, and it turns over to เต็ม, "full", when someone b
 
 **Guests**
 - Search by dates, price, room type and nearby stations, in a list and on a map
+- Browse each area on its own page, with its station, prices and rooms free tonight
 - Book instantly, or send a request that the host answers within 24 hours
 - Pay by card or PromptPay, with a PDF receipt for every payment
 - Message the host, save rooms and get an email when one gets cheaper, and leave a review
@@ -125,8 +126,9 @@ DATABASE_URL_TEST=postgres://<your-mac-username>@localhost:5432/hongwang_test
 
 Then the same steps as above, minus `pnpm infra:up`: `pnpm install`, `pnpm db:migrate` (creates the
 PostGIS, btree_gist, citext and pg_trgm extensions), `pnpm db:seed`, `pnpm dev`, and the worker. Copying
-`apps/web/.env.example` is optional; its values are the defaults. The first
-`pnpm --filter @hongwang/api test:e2e` creates `hongwang_test` and migrates it.
+`apps/web/.env.example` is optional; its values are the defaults. Search engines are kept out until
+`SITE_URL` is the public address and `SITE_INDEXING=on`. The first `pnpm --filter @hongwang/api test:e2e`
+creates `hongwang_test` and migrates it.
 
 Good to know:
 - **No mail catcher** in this setup, so the worker's email jobs fail and retry (harmless). Emails

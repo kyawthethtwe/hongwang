@@ -1,5 +1,7 @@
-import { addDays, todayInBangkok, type ListingSummaryDto, type PlaceDto, type SearchResultDto } from '@hongwang/shared';
+import { addDays, todayInBangkok, type AreaDto, type ListingSummaryDto, type SearchResultDto } from '@hongwang/shared';
 import Link from 'next/link';
+import { getAreas } from '@/components/areas/area-data';
+import { AreaTiles } from '@/components/areas/area-tiles';
 import { ListingCard } from '@/components/listings/listing-card';
 import { ListingImage, tintFor } from '@/components/listings/listing-image';
 import { depositLabel } from '@/components/listings/monthly-format';
@@ -9,7 +11,6 @@ import { HeroSign, TurnsToBooked } from '@/components/ui/turning-sign';
 import { serverFetch } from '@/lib/api/server';
 import { formatTHB, pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { summarizeAreas, type AreaSummary } from './areas';
 import { HomeSearch } from './home-search';
 
 const wrap = 'mx-auto w-full max-w-[1440px] px-4 sm:px-10';
@@ -22,13 +23,11 @@ const search = (query: Record<string, string | number>) => serverFetch<SearchRes
 export async function HomePage() {
   const checkIn = todayInBangkok();
   const checkOut = addDays(checkIn, 1);
-  const [tonight, all, monthly, places] = await Promise.all([
+  const [tonight, monthly, areas] = await Promise.all([
     search({ checkIn, checkOut, limit: 6 }),
-    search({ limit: 50 }),
     search({ stay: 'monthly', limit: 3 }),
-    serverFetch<PlaceDto[]>('/search/places', { query: { q: '' }, revalidate: 3600 }).catch(() => []),
+    getAreas().catch(() => []),
   ]);
-  const areas = summarizeAreas(all?.items ?? [], places).slice(0, 12);
 
   return (
     <main>
@@ -76,7 +75,7 @@ export async function HomePage() {
         </section>
       )}
 
-      {areas.length > 0 && <Areas areas={areas} />}
+      {areas.length > 0 && <Areas areas={areas.slice(0, 12)} />}
       {!!monthly?.items.length && <Monthly rooms={monthly.items} total={monthly.total} />}
 
       <section aria-labelledby="host-title" className={cn('bg-ink text-white', !monthly?.items.length && 'mt-16 sm:mt-20')}>
@@ -99,30 +98,13 @@ export async function HomePage() {
   );
 }
 
-function Areas({ areas }: { areas: AreaSummary[] }) {
+function Areas({ areas }: { areas: AreaDto[] }) {
   return (
     <section aria-labelledby="areas-title" className={`${wrap} pt-16 sm:pt-20`}>
       <h2 id="areas-title" className={h2}>
         Find a room by area
       </h2>
-      <ul className="m-0 mt-6 grid list-none grid-cols-2 gap-3 p-0 sm:grid-cols-3 lg:grid-cols-4">
-        {areas.map((a) => (
-          <li key={a.slug}>
-            <Link
-              href={`/search${serializeSearch({ place: a.slug })}`}
-              className="group flex h-full flex-col rounded-card border-2 border-brand p-4 text-brand no-underline transition-colors duration-200 hover:bg-brand hover:text-white focus-visible:bg-brand focus-visible:text-white"
-            >
-              <span className="font-display text-xl leading-tight font-medium transition-colors duration-200 group-hover:text-sign group-focus-visible:text-sign">
-                {a.name}
-              </span>
-              {a.station && <span className="text-sm">{a.station}</span>}
-              <span className="mt-auto pt-3 text-[15px] font-medium">
-                {pluralize(a.rooms, 'room')} from {formatTHB(a.from)}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <AreaTiles areas={areas} />
     </section>
   );
 }
