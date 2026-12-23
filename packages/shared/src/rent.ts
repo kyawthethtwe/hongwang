@@ -19,10 +19,13 @@ export const RENT_REMINDER_DAY = 5;
 
 export const rentNoticeOn = (dueOn: IsoDate): IsoDate => addDays(dueOn, -RENT_NOTICE_DAYS);
 export const rentReminderOn = (dueOn: IsoDate): IsoDate => addDays(dueOn, RENT_REMINDER_DAY);
+/** The stay ends on this day if the rent is still unpaid; a last month cut short ends on its own last day. */
+export function rentEndsOn(dueOn: IsoDate, periodEnd: IsoDate): IsoDate {
+  const day = addDays(dueOn, RENT_GRACE_DAYS);
+  return periodEnd < day ? periodEnd : day;
+}
 /** The last day to pay late rent. */
-export const rentPayBy = (dueOn: IsoDate): IsoDate => addDays(dueOn, RENT_GRACE_DAYS - 1);
-/** The stay ends on this day if the rent is still unpaid. */
-export const rentEndsOn = (dueOn: IsoDate): IsoDate => addDays(dueOn, RENT_GRACE_DAYS);
+export const rentPayBy = (dueOn: IsoDate, periodEnd: IsoDate): IsoDate => addDays(rentEndsOn(dueOn, periodEnd), -1);
 
 export const RENT_STEPS = ['notice', 'charge', 'demand', 'reminder', 'terminate'] as const;
 export type RentStep = (typeof RENT_STEPS)[number];
@@ -31,6 +34,7 @@ export type RentStep = (typeof RENT_STEPS)[number];
 export interface RentMonthState {
   seq: number;
   dueOn: IsoDate;
+  periodEnd: IsoDate;
   status: RentPaymentStatus;
   noticeSent: boolean;
   /** Autopay is on and a card is saved. */
@@ -42,19 +46,22 @@ export interface RentMonthState {
 }
 
 /**
- * The next step for one month on `today` (Bangkok), or null. The notice only goes out before the
- * due day; unpaid on the due day (declined, or no payment by the end of it) sends the demand.
+ * The next step for one month on `today` (Bangkok), or null. The notice only goes out before the due
+ * day; a last month cut shorter than 7 days comes off the deposit on move-out day if unpaid.
  */
 export function nextRentStep(m: RentMonthState, today: IsoDate): RentStep | null {
   if (m.seq < 2) return null;
+  const endsOn = rentEndsOn(m.dueOn, m.periodEnd);
+  const short = endsOn < addDays(m.dueOn, RENT_GRACE_DAYS);
   if (m.status === 'due') {
     if (today < m.dueOn) return !m.noticeSent && today >= rentNoticeOn(m.dueOn) ? 'notice' : null;
     if (m.autopay && !m.chargeTried) return 'charge';
+    if (short && today >= endsOn) return 'terminate';
     return today > m.dueOn || m.chargeFailed ? 'demand' : null;
   }
   if (m.status === 'late') {
-    if (today >= rentEndsOn(m.dueOn)) return 'terminate';
-    if (!m.reminderSent && today >= rentReminderOn(m.dueOn)) return 'reminder';
+    if (today >= endsOn) return 'terminate';
+    if (!short && !m.reminderSent && today >= rentReminderOn(m.dueOn)) return 'reminder';
   }
   return null;
 }

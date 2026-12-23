@@ -52,7 +52,7 @@ export class DisputeSettlement {
     const [other] = await tx
       .select({ id: disputes.id })
       .from(disputes)
-      .where(and(eq(disputes.bookingId, b.id), eq(disputes.status, 'open'), ne(disputes.id, d.id)))
+      .where(and(eq(disputes.bookingId, b.id), eq(disputes.status, 'open'), ne(disputes.source, 'deposit'), ne(disputes.id, d.id)))
       .limit(1);
     const payout = await this.ledger.settleDispute(
       tx,

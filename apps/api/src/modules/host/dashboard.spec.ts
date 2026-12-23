@@ -125,6 +125,7 @@ describe('buildDashboard', () => {
     listings: LISTINGS,
     blocks: [{ listingId: 'studio', date: '2026-12-18' }],
     bookings: [f.lukas, f.january, f.hana, f.done, f.lastMonth, f.aom, f.stale, f.daniel, f.nok],
+    tenancyTasks: [],
   });
 
   it('lists open requests, soonest expiry first, and skips expired ones', () => {
@@ -174,7 +175,7 @@ describe('buildDashboard', () => {
   });
 
   it('handles a brand-new host', () => {
-    const empty = buildDashboard({ now: NOW, greetingName: 'Arthit', listings: [], blocks: [], bookings: [] });
+    const empty = buildDashboard({ now: NOW, greetingName: 'Arthit', listings: [], blocks: [], bookings: [], tenancyTasks: [] });
     expect(empty).toMatchObject({
       pendingRequests: [],
       oldestRequestExpiresAt: null,
@@ -189,7 +190,7 @@ describe('buildDashboard', () => {
 
   it('uses the Bangkok date, not UTC, for "today"', () => {
     // 18:30 UTC on Dec 9 is already 01:30 on Dec 10 in Bangkok.
-    const late = buildDashboard({ now: new Date('2026-12-09T18:30:00Z'), greetingName: 'P', listings: LISTINGS, blocks: [], bookings: [] });
+    const late = buildDashboard({ now: new Date('2026-12-09T18:30:00Z'), greetingName: 'P', listings: LISTINGS, blocks: [], bookings: [], tenancyTasks: [] });
     expect(late.timeline[0]!.days[0]!.date).toBe('2026-12-10');
   });
 });

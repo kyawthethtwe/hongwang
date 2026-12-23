@@ -18,6 +18,7 @@ import { formatMoment, hoursBefore, hoursLeft, listingHref, paidWith, payWindowL
 import { guestCanCancel, GuestStatusBadge } from './booking-status';
 import { CancelBookingDialog } from './cancel-booking-dialog';
 import { BookingPriceLines, PriceRow } from './price-lines';
+import { MoveOutSection } from './move-out-section';
 import { RentSection } from './rent-section';
 import { ReportProblem } from './report-problem';
 import { StayTimeline, stayTimeline } from './stay-timeline';
@@ -63,7 +64,9 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
 
   const today = todayInBangkok();
   const host = b.host.firstName;
-  const canCancel = guestCanCancel(b) && !b.dispute;
+  // Once a monthly guest has moved in, the end of the stay changes under "Moving out".
+  const movedIn = !!b.monthly && b.status === 'confirmed' && today >= b.checkIn;
+  const canCancel = guestCanCancel(b) && !b.dispute && !movedIn;
 
   return (
     <main className="mx-auto box-border max-w-[1120px] px-4 pt-5 pb-14 sm:px-10">
@@ -84,7 +87,12 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
       <div className="flex flex-wrap items-start gap-12">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-7">
           <StayTimeline steps={stayTimeline(b, now, today)} />
-          {b.monthly && (b.status === 'confirmed' || b.status === 'completed') && <RentSection booking={b} />}
+          {b.monthly && (b.status === 'confirmed' || b.status === 'completed') && (
+            <>
+              <RentSection booking={b} />
+              <MoveOutSection booking={b} />
+            </>
+          )}
           <GettingIn booking={b} />
 
           <section aria-labelledby="host-title" className="flex flex-wrap items-center gap-4 border-b border-line pb-6">
@@ -110,7 +118,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
             </h2>
             {canCancel ? (
               <div className="flex flex-wrap gap-2">
-                {b.status !== 'requested' && (
+                {b.status !== 'requested' && !b.monthly && (
                   <Button variant="outline" disabled title={comingSoon} aria-describedby="change-soon">
                     Ask to change dates <span id="change-soon" className="text-xs font-medium text-muted">({comingSoon.toLowerCase()})</span>
                   </Button>
@@ -119,6 +127,8 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
                   {b.status === 'requested' ? 'Cancel request' : 'Cancel booking'}
                 </Button>
               </div>
+            ) : movedIn && !b.dispute ? (
+              <p className="m-0 text-ink-2">You’ve moved in, so this booking can’t be cancelled. To leave early or stay longer, see “Moving out” above.</p>
             ) : b.dispute && b.status === 'confirmed' ? (
               <p className="m-0 text-ink-2">
                 {b.dispute.status === 'decided'

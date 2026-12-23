@@ -7,8 +7,13 @@ import type { Pool } from 'pg';
 import { AuthzModule } from '../../src/authz/ability';
 import { ENV, envSchema, type Env } from '../../src/config/env';
 import { createDatabase, DB, type Database } from '../../src/database/database.module';
+import { StorageService } from '../../src/infra/storage/storage.service';
 import { BookingsModule } from '../../src/modules/bookings/bookings.module';
 import { BookingsService } from '../../src/modules/bookings/bookings.service';
+import { Deposits } from '../../src/modules/move-out/deposits.service';
+import { MoveOutModule } from '../../src/modules/move-out/move-out.module';
+import { MoveOutService } from '../../src/modules/move-out/move-out.service';
+import { StayDates } from '../../src/modules/move-out/stay-dates.service';
 import { NotificationsService } from '../../src/modules/notifications/notifications.service';
 import { PaymentsModule } from '../../src/modules/payments/payments.module';
 import { PaymentsService } from '../../src/modules/payments/payments.service';
@@ -16,7 +21,15 @@ import { RentPayments } from '../../src/modules/rent/rent-payments.service';
 import { RentModule } from '../../src/modules/rent/rent.module';
 import { RentService } from '../../src/modules/rent/rent.service';
 
-/** Real DB; queues and email are jest mocks so no Redis is needed. */
+/** Private files: every key exists unless it ends in 'missing.jpg'. */
+const storage = {
+  newKey: (prefix: string) => `${prefix}photo.jpg`,
+  createPrivateUploadTarget: async (key: string) => ({ uploadUrl: 'http://upload.test', method: 'PUT', headers: {}, key, publicUrl: '' }),
+  existsPrivate: async (key: string) => !key.endsWith('missing.jpg'),
+  privateReadUrl: async (key: string) => `http://files.test/${key}`,
+};
+
+/** Real DB; queues, email and storage are mocks so no Redis is needed. */
 @Global()
 @Module({})
 class TestInfraModule {
@@ -28,6 +41,7 @@ class TestInfraModule {
       { provide: getQueueToken(QUEUES.email), useValue: values.queue },
       { provide: getQueueToken(QUEUES.payouts), useValue: values.queue },
       { provide: NotificationsService, useValue: values.notifications },
+      { provide: StorageService, useValue: storage },
     ];
     return { module: TestInfraModule, global: true, providers, exports: providers.map((p) => p.provide) };
   }
@@ -41,13 +55,16 @@ export interface BookingTestApp {
   payments: PaymentsService;
   rent: RentService;
   rentPayments: RentPayments;
+  moveOut: MoveOutService;
+  /** One run of the worker's rent and move-out job. */
+  tick(now: Date): Promise<void>;
   queue: { add: jest.Mock };
   notifications: { sendEmail: jest.Mock };
   close(): Promise<void>;
 }
 
 /**
- * BookingsModule, PaymentsModule and RentModule wired to the real test database. The pool is big enough for 50
+ * BookingsModule, PaymentsModule, RentModule and MoveOutModule wired to the real test database. The pool is big enough for 50
  * truly concurrent transactions (Postgres' default max_connections is 100).
  * Payments are simulated unless `stripe` is given: then the real Stripe SDK verifies webhook
  * signatures (no network calls as long as the test events carry their charge inline).
@@ -69,7 +86,7 @@ export async function createBookingTestApp(
   const notifications = { sendEmail: jest.fn(async () => undefined) };
 
   const moduleRef = await Test.createTestingModule({
-    imports: [TestInfraModule.register({ env, db, queue, notifications }), ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule, RentModule],
+    imports: [TestInfraModule.register({ env, db, queue, notifications }), ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule, RentModule, MoveOutModule],
   }).compile();
   await moduleRef.init();
 
@@ -81,6 +98,12 @@ export async function createBookingTestApp(
     payments: moduleRef.get(PaymentsService),
     rent: moduleRef.get(RentService),
     rentPayments: moduleRef.get(RentPayments),
+    moveOut: moduleRef.get(MoveOutService),
+    tick: async (now) => {
+      await moduleRef.get(RentPayments).sweep(now);
+      await moduleRef.get(StayDates).expireRequests(now);
+      await moduleRef.get(Deposits).sweep(now);
+    },
     queue,
     notifications,
     close: async () => {

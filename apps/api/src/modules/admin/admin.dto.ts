@@ -1,6 +1,7 @@
 import {
   adminDisputesQuerySchema,
   adminPayoutsQuerySchema,
+  decideDepositInputSchema,
   decideDisputeInputSchema,
   adminUsersQuerySchema,
   auditQuerySchema,
@@ -30,3 +31,4 @@ export class MarkPayoutFailedBody extends createZodDto(markPayoutFailedInputSche
 export class RejectPayoutAccountBody extends createZodDto(rejectPayoutAccountInputSchema) {}
 export class AdminDisputesQueryDto extends createZodDto(adminDisputesQuerySchema) {}
 export class DecideDisputeBody extends createZodDto(decideDisputeInputSchema) {}
+export class DecideDepositBody extends createZodDto(decideDepositInputSchema) {}

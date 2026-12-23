@@ -16,6 +16,7 @@ import { Chargebacks } from '../src/modules/disputes/chargebacks.service';
 import { DisputeEmails } from '../src/modules/disputes/dispute-emails.service';
 import { DisputeSettlement } from '../src/modules/disputes/dispute-settlement.service';
 import { DisputesService } from '../src/modules/disputes/disputes.service';
+import { Deposits } from '../src/modules/move-out/deposits.service';
 import { PayoutLedger } from '../src/modules/payouts/payout-ledger.service';
 import { createBookingTestApp, type BookingTestApp } from './setup/booking-app';
 import { SKIP_ENV, testDatabaseUrl, truncateAll } from './setup/database';
@@ -58,7 +59,7 @@ describeDb('Disputes (real Postgres)', () => {
     const abilities = new AbilityFactory();
     const emails = app.moduleRef.get(DisputeEmails);
     reports = new DisputesService(app.db, abilities, storage, ledger, app.moduleRef.get(BookingReadService), emails);
-    admin = new AdminDisputesService(app.db, abilities, storage, app.moduleRef.get(DisputeSettlement), emails);
+    admin = new AdminDisputesService(app.db, abilities, storage, app.moduleRef.get(DisputeSettlement), emails, app.moduleRef.get(Deposits));
     chargebacks = app.moduleRef.get(Chargebacks);
   });
 

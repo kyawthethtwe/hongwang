@@ -6,11 +6,11 @@ import { InjectDb, type Database, type DbOrTx } from '../../database/database.mo
 import { payments } from '../../database/schema';
 import { StripeService } from './stripe.service';
 
-export type RefundPurpose = 'cancel' | 'late-payment' | 'dispute' | 'rent-late' | 'rent-duplicate';
+export type RefundPurpose = 'cancel' | 'late-payment' | 'dispute' | 'rent-late' | 'rent-duplicate' | 'rent-overpaid' | 'deposit';
 
 /**
  * Owner: Bookings & Payments module. Money going back to the guest, and PaymentIntents that should
- * no longer be payable. Used by cancellation, the timeout worker, late payments and dispute decisions.
+ * no longer be payable. Used by cancellation, the timeout worker, late payments, dispute decisions and deposits.
  */
 @Injectable()
 export class RefundsService {

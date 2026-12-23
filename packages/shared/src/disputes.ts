@@ -4,7 +4,10 @@ import { roundToBaht, type Satang } from './money';
 import { payoutReleaseAt } from './payouts';
 import type { PriceQuote } from './pricing';
 
-/** Disputes (M4 batch 2): a guest's problem report or a card chargeback holds the host's payout. */
+/**
+ * Disputes (M4 batch 2): a guest's problem report or a card chargeback holds the host's payout.
+ * A deposit dispute (M5 batch 3) is about what a monthly host takes off the deposit.
+ */
 
 export const DISPUTE_REASONS = ['not_working', 'not_as_described', 'cleanliness', 'access', 'safety', 'other'] as const;
 export type DisputeReason = (typeof DISPUTE_REASONS)[number];
@@ -19,7 +22,7 @@ export const DISPUTE_REASON_LABELS: Record<DisputeReason, string> = {
 };
 
 /** `chargeback`: the guest's bank disputed the card payment (Stripe `charge.dispute.*`). */
-export const DISPUTE_SOURCES = ['guest', 'chargeback'] as const;
+export const DISPUTE_SOURCES = ['guest', 'chargeback', 'deposit'] as const;
 export type DisputeSource = (typeof DISPUTE_SOURCES)[number];
 
 export const DISPUTE_STATUSES = ['open', 'decided'] as const;

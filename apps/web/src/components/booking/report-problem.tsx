@@ -4,14 +4,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   DISPUTE_REASON_LABELS,
   DISPUTE_REASONS,
-  IDENTITY_CONTENT_TYPES,
   MAX_DISPUTE_PHOTOS,
   openDisputeInputSchema,
   type BookingDto,
   type OpenDisputeInput,
 } from '@hongwang/shared';
-import { ImagePlus, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -24,8 +22,7 @@ import { applyFieldErrors, formErrorMap } from '@/lib/auth/form';
 import { formatTHB } from '@/lib/format';
 import { uploadDisputePhoto, useOpenDispute } from '@/lib/queries/disputes';
 import { formatMoment, paidWith } from './booking-format';
-
-type Photo = { id: string; file: File; preview: string; progress: number; key?: string; error?: string };
+import { PhotoPicker, usePhotoUploads } from './photo-picker';
 
 /** Owner: Disputes module. "Report a problem" on the trip page (design B2), or what happened to the report. */
 export function ReportProblem({ booking: b, now }: { booking: BookingDto; now: number }) {
@@ -84,8 +81,7 @@ export function ReportProblem({ booking: b, now }: { booking: BookingDto; now: n
 
 function ReportProblemDialog({ booking: b, open, onOpenChange }: { booking: BookingDto; open: boolean; onOpenChange: (o: boolean) => void }) {
   const report = useOpenDispute(b.id);
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const uploads = usePhotoUploads((file, onProgress) => uploadDisputePhoto(b.id, file, onProgress), MAX_DISPUTE_PHOTOS);
   const {
     register,
     handleSubmit,
@@ -97,50 +93,9 @@ function ReportProblemDialog({ booking: b, open, onOpenChange }: { booking: Book
     defaultValues: { reason: '' as OpenDisputeInput['reason'], description: '', photoKeys: [] },
   });
 
-  // Free the preview URLs when photos go away.
-  const previews = useRef(new Set<string>());
-  useEffect(() => () => previews.current.forEach((u) => URL.revokeObjectURL(u)), []);
-
-  const uploading = photos.some((p) => !p.key && !p.error);
-
-  function update(id: string, patch: Partial<Photo>) {
-    setPhotos((all) => all.map((p) => (p.id === id ? { ...p, ...patch } : p)));
-  }
-
-  function addFiles(files: FileList | null) {
-    const room = MAX_DISPUTE_PHOTOS - photos.length;
-    const picked = Array.from(files ?? []).slice(0, Math.max(0, room));
-    if (files && files.length > room) toast.error(`You can add up to ${MAX_DISPUTE_PHOTOS} photos.`);
-    for (const file of picked) {
-      const id = crypto.randomUUID();
-      const preview = URL.createObjectURL(file);
-      previews.current.add(preview);
-      if (!(IDENTITY_CONTENT_TYPES as readonly string[]).includes(file.type)) {
-        setPhotos((all) => [...all, { id, file, preview, progress: 0, error: 'Use a JPG, PNG or WebP photo' }]);
-        continue;
-      }
-      setPhotos((all) => [...all, { id, file, preview, progress: 0 }]);
-      uploadDisputePhoto(b.id, file, (progress) => update(id, { progress }))
-        .then((key) => update(id, { key, progress: 100 }))
-        .catch((err: unknown) => update(id, { error: errorMessage(err) }));
-    }
-    if (fileInput.current) fileInput.current.value = '';
-  }
-
-  function remove(id: string) {
-    setPhotos((all) => {
-      const p = all.find((x) => x.id === id);
-      if (p) {
-        URL.revokeObjectURL(p.preview);
-        previews.current.delete(p.preview);
-      }
-      return all.filter((x) => x.id !== id);
-    });
-  }
-
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await report.mutateAsync({ ...values, photoKeys: photos.flatMap((p) => (p.key ? [p.key] : [])) });
+      await report.mutateAsync({ ...values, photoKeys: uploads.keys });
       onOpenChange(false);
       toast.success('Problem reported. We’ll email you the decision.');
     } catch (err) {
@@ -155,7 +110,7 @@ function ReportProblemDialog({ booking: b, open, onOpenChange }: { booking: Book
         if (!o) {
           report.reset();
           reset();
-          setPhotos([]);
+          uploads.reset();
         }
         onOpenChange(o);
       }}
@@ -182,54 +137,14 @@ function ReportProblemDialog({ booking: b, open, onOpenChange }: { booking: Book
           {(p) => <Textarea rows={5} {...p} {...register('description')} />}
         </Field>
 
-        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-          <legend className="mb-2 p-0 font-semibold">
-            Photos <span className="font-normal text-muted">(optional, up to {MAX_DISPUTE_PHOTOS})</span>
-          </legend>
-          <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4">
-            {photos.map((p, i) => (
-              <li key={p.id} className="relative overflow-hidden rounded-[10px] border border-line">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a local blob preview */}
-                <img src={p.preview} alt={`Photo ${i + 1}`} className="block h-24 w-full object-cover" />
-                <span className="block px-2 py-1 text-xs text-ink-2" role={p.error ? 'alert' : undefined}>
-                  {p.error ?? (p.key ? 'Added' : `Uploading ${p.progress}%`)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => remove(p.id)}
-                  aria-label={`Remove photo ${i + 1}`}
-                  className="absolute top-1 right-1 inline-flex size-8 items-center justify-center rounded-full border-0 bg-surface/90 text-ink"
-                >
-                  <X aria-hidden className="size-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-          {photos.length < MAX_DISPUTE_PHOTOS && (
-            <>
-              <input
-                ref={fileInput}
-                type="file"
-                accept={IDENTITY_CONTENT_TYPES.join(',')}
-                multiple
-                className="sr-only"
-                id="dispute-photos"
-                onChange={(e) => addFiles(e.target.files)}
-              />
-              <Button type="button" variant="outline" className="self-start font-medium" onClick={() => fileInput.current?.click()}>
-                <ImagePlus aria-hidden className="size-4" />
-                Add photos
-              </Button>
-            </>
-          )}
-        </fieldset>
+        <PhotoPicker uploads={uploads} legend="Photos" hint={`optional, up to ${MAX_DISPUTE_PHOTOS}`} />
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Close
           </Button>
-          <Button type="submit" loading={report.isPending} disabled={uploading}>
-            {uploading ? 'Uploading photos…' : 'Send report'}
+          <Button type="submit" loading={report.isPending} disabled={uploads.uploading}>
+            {uploads.uploading ? 'Uploading photos…' : 'Send report'}
           </Button>
         </DialogFooter>
       </form>

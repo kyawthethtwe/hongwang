@@ -141,6 +141,13 @@
       "when": 1797349573868,
       "tag": "0019_monthly_rent",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798019432519,
+      "tag": "0020_move_out",
+      "breakpoints": true
     }
   ]
 }

@@ -66,6 +66,8 @@ export interface HostPayoutDto {
   booking: { id: string; ref: string; checkIn: IsoDate; checkOut: IsoDate; listingTitle: string; guestName: string };
   /** A monthly stay's later month (rent less 5%); null for a stay's own payout. */
   rentMonth: { seq: number; start: IsoDate; end: IsoDate } | null;
+  /** Damage kept from a monthly stay's deposit (no host fee). */
+  fromDeposit: boolean;
   /** What the stay earns the host (after any partial refund). */
   amount: Satang;
   /** Fees the host owed, taken off at release. */

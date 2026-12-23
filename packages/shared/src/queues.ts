@@ -60,7 +60,7 @@ export const PAYOUT_JOBS = {
 } as const;
 
 export const RENT_JOBS = {
-  /** Repeatable (every 5 minutes): runs each month's next step (rent.ts nextRentStep). */
+  /** Repeatable (every 5 minutes): each month's next step (rent.ts nextRentStep), then the move-out deadlines. */
   sweep: 'rent-sweep',
 } as const;
 
@@ -110,6 +110,12 @@ export const EMAIL_TEMPLATES = [
   'rent-demand',
   'rent-reminder',
   'stay-ended-unpaid',
+  'notice-given',
+  'stay-longer-request',
+  'stay-longer-answer',
+  'deposit-open',
+  'deposit-items',
+  'deposit-settled',
 ] as const;
 export type EmailTemplate = (typeof EMAIL_TEMPLATES)[number];
 
@@ -229,10 +235,10 @@ export interface EmailTemplateData {
   'payout-account-changed': { firstName: string; bankName: string; last4: string; earningsUrl: string };
   /** The bank details were rejected by an admin, or a transfer came back. */
   'payout-problem': { firstName: string; kind: 'account_rejected' | 'transfer_failed'; reason: string; amount: string | null; earningsUrl: string };
-  /** To the host: a guest reported a problem or the card was disputed; `amount` is the payout on hold. */
+  /** To the host. `amount` is the payout on hold, or for a deposit dispute what the host asked to keep. */
   'dispute-opened': {
     firstName: string;
-    kind: 'guest' | 'chargeback';
+    kind: 'guest' | 'chargeback' | 'deposit';
     guestName: string;
     listingTitle: string;
     stay: string;
@@ -286,6 +292,43 @@ export interface EmailTemplateData {
     hostAmount: string;
     url: string;
   };
+  /** The guest is leaving early: to the guest, with a copy to the host. Days like 'Fri, Apr 9'. */
+  'notice-given': MoveOutEmailBase & {
+    role: 'guest' | 'host';
+    moveOut: string;
+    /** The check-out before the notice; the days in between are open again. */
+    oldMoveOut: string;
+    /** The last month and its rent, e.g. 'Mar 15 – Apr 9', 25, '฿14,516'. */
+    lastMonth: { period: string; days: number; amount: string; paid: boolean };
+    /** False when the stay has no deposit. */
+    hasDeposit: boolean;
+  };
+  /** To the host: the guest asks for more months. */
+  'stay-longer-request': MoveOutEmailBase & { months: number; until: string; checkOut: string; answerBy: string; monthlyPayout: string };
+  /** To the guest: the host's answer, or none in 24 hours. */
+  'stay-longer-answer': MoveOutEmailBase & { answer: 'accepted' | 'declined' | 'expired'; months: number; until: string; checkOut: string };
+  /** To the host on move-out day: send damage items by `sendBy`, or the deposit goes back. */
+  'deposit-open': MoveOutEmailBase & { deposit: string; sendBy: string };
+  /** To the guest: the host's damage items. `back` is what comes back if they agree. */
+  'deposit-items': MoveOutEmailBase & { items: { label: string; amount: string }[]; deposit: string; back: string; respondBy: string };
+  /** To both sides: the deposit is settled. `kept` and `back` are null when they're zero. */
+  'deposit-settled': MoveOutEmailBase & {
+    role: 'guest' | 'host';
+    reason: 'nothing_sent' | 'agreed' | 'no_answer' | 'decided';
+    deposit: string;
+    kept: string | null;
+    back: string | null;
+    /** The admin's note, after a dispute. */
+    note: string | null;
+  };
+}
+
+/** Fields every move-out email gets; `url` is the trip or the reservation page. */
+interface MoveOutEmailBase {
+  firstName: string;
+  otherName: string;
+  listingTitle: string;
+  url: string;
 }
 
 /** Fields every rent email gets. `period` like 'Feb 15 – Mar 15'; money like '฿18,000'. */

@@ -15,6 +15,7 @@ import { DayStateLegend } from './day-state';
 import { PageSkeleton, QueryError } from './query-state';
 import { overlappingRequests, RequestCard } from './request-card';
 import type { RequestOutcome } from './request-actions';
+import { TenancyTasks } from './tenancy-tasks';
 import { Timeline } from './timeline';
 import { UpcomingTable } from './upcoming-table';
 import { leftUntil, useNow } from './use-now';
@@ -126,6 +127,8 @@ export function DashboardView() {
           sub={`${pluralize(data.monthToDate.confirmedCount, 'confirmed stay')}, ${data.monthToDate.onHoldCount} on payment hold`}
         />
       </section>
+
+      {data.tenancyTasks.length > 0 && <TenancyTasks tasks={data.tenancyTasks} now={now} />}
 
       <section aria-labelledby="requests-title" className="flex flex-col gap-3.5">
         <SectionTitle id="requests-title">Requests to respond to</SectionTitle>

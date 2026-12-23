@@ -29,6 +29,7 @@ import {
   AdminPayoutsQueryDto,
   AdminUsersQueryDto,
   AuditQueryDto,
+  DecideDepositBody,
   DecideDisputeBody,
   IdParams,
   MarkPayoutFailedBody,
@@ -202,6 +203,12 @@ export class AdminController {
   @HttpCode(200)
   decideDispute(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams, @Body() body: DecideDisputeBody): Promise<AdminDisputeDetailDto> {
     return this.disputes.decide(admin, id, body);
+  }
+
+  @Post('disputes/:id/decide-deposit')
+  @HttpCode(200)
+  decideDeposit(@CurrentUser() admin: AuthUser, @Param() { id }: IdParams, @Body() body: DecideDepositBody): Promise<AdminDisputeDetailDto> {
+    return this.disputes.decideDeposit(admin, id, body);
   }
 
   @Get('audit')

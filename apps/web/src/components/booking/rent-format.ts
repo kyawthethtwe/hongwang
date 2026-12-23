@@ -36,7 +36,7 @@ export function rentDetail(m: RentPaymentDto, s: Pick<RentScheduleDto, 'autopay'
     case 'terminated':
       return m.termination ? `${m.termination.daysStayed} days stayed, taken from the deposit` : 'Not paid';
     case 'void':
-      return 'The stay ended before this month';
+      return 'The stay ends before this month';
     default:
       if (viewer === 'host') return `Due ${formatDay(m.dueOn)}`;
       return s.autopay && s.card ? `Charged to your ${cardLabel(s.card)} on ${formatDay(m.dueOn)}` : `Due ${formatDay(m.dueOn)}, pay from the link`;

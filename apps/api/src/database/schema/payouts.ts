@@ -2,6 +2,7 @@ import type { LedgerEntryKind, PayoutAccountStatus, PayoutStatus, ThaiBankId } f
 import { sql } from 'drizzle-orm';
 import { check, index, integer, pgTable, text, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { bookings, rentPayments } from './bookings';
+import { depositSettlements } from './move-out';
 import { createdAt, tstz, updatedAt } from './types';
 import { users } from './users';
 
@@ -30,7 +31,7 @@ export const hostPayoutAccounts = pgTable(
   ],
 );
 
-/** One payout per paid booking, plus one per later month of a monthly stay (`rent_payment_id`). */
+/** One per paid booking, plus a monthly stay's later months (`rent_payment_id`) and its deposit (`deposit_settlement_id`). */
 export const payouts = pgTable(
   'payouts',
   {
@@ -41,6 +42,9 @@ export const payouts = pgTable(
     rentPaymentId: uuid('rent_payment_id')
       .unique()
       .references(() => rentPayments.id, { onDelete: 'restrict' }),
+    depositSettlementId: uuid('deposit_settlement_id')
+      .unique()
+      .references(() => depositSettlements.id, { onDelete: 'restrict' }),
     hostId: uuid('host_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
@@ -62,7 +66,7 @@ export const payouts = pgTable(
   (t) => [
     check('payouts_status', sql`${t.status} in ('scheduled', 'on_hold', 'released', 'paid', 'failed', 'cancelled')`),
     check('payouts_amounts', sql`${t.amount} >= 0 AND ${t.deducted} >= 0 AND ${t.deducted} <= ${t.amount}`),
-    uniqueIndex('payouts_one_per_booking').on(t.bookingId).where(sql`${t.rentPaymentId} is null`),
+    uniqueIndex('payouts_one_per_booking').on(t.bookingId).where(sql`${t.rentPaymentId} is null and ${t.depositSettlementId} is null`),
     index('payouts_booking_idx').on(t.bookingId),
     index('payouts_host_idx').on(t.hostId, t.status),
     index('payouts_status_idx').on(t.status, t.releaseAt),

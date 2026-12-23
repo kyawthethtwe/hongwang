@@ -49,12 +49,7 @@ export function RentSection({ booking: b }: { booking: BookingDto }) {
         })}
       </ul>
       {!s.terminatedOn && b.status === 'confirmed' && <Autopay schedule={s} />}
-      <p className="m-0 text-sm text-muted">
-        {s.deposit.held
-          ? `Deposit ${formatTHB(s.deposit.held)}, held by Hongwang${s.deposit.used ? `; ${formatTHB(s.deposit.used)} went to unpaid rent` : ''}. `
-          : ''}
-        Electricity and water are paid to {b.host.firstName} directly.
-      </p>
+      <p className="m-0 text-sm text-muted">Electricity and water are paid to {b.host.firstName} directly.</p>
     </section>
   );
 }
@@ -68,8 +63,7 @@ function RentBanner({ schedule: s, booking: b }: { schedule: RentScheduleDto; bo
       <Banner tone="danger" icon={false} title={`Your stay ended on ${formatDay(s.terminatedOn)}.`}>
         The rent for {ended ? rentPeriod(ended) : 'the month'} wasn’t paid.
         {t ? ` The rent for the ${t.daysStayed} days you stayed, ${formatTHB(t.fromDeposit)}, came off your deposit.` : ''}
-        {t?.stillOwed ? ` ${formatTHB(t.stillOwed)} isn’t covered, and our team will be in touch.` : ''} The rest of the deposit comes back
-        after {b.host.firstName} checks the room.
+        {t?.stillOwed ? ` ${formatTHB(t.stillOwed)} isn’t covered, and our team will be in touch.` : ' See what’s left of it under “Moving out” below.'}
       </Banner>
     );
   }

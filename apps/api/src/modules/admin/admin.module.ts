@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DisputesCoreModule } from '../disputes/disputes-core.module';
 import { ListingsModule } from '../listings/listings.module';
+import { MoveOutCoreModule } from '../move-out/move-out-core.module';
 import { PayoutsCoreModule } from '../payouts/payouts-core.module';
 import { UsersModule } from '../users/users.module';
 import { AdminAuditService } from './admin-audit.service';
@@ -14,7 +15,7 @@ import { AdminController } from './admin.controller';
 
 /** Owner: Admin module. Trust and safety console (design D1); every action is audit-logged. */
 @Module({
-  imports: [ListingsModule, UsersModule, PayoutsCoreModule, DisputesCoreModule],
+  imports: [ListingsModule, UsersModule, PayoutsCoreModule, DisputesCoreModule, MoveOutCoreModule],
   controllers: [AdminController],
   providers: [AdminListingsService, AdminUsersService, AdminReportsService, AdminAuditService, AdminIdentityService, AdminPayoutsService, AdminDisputesService],
 })

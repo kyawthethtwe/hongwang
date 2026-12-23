@@ -5,7 +5,7 @@ import { bookings } from './bookings';
 import { createdAt, tstz, updatedAt } from './types';
 import { users } from './users';
 
-/** A guest's problem report or a card chargeback (M4). While one is open the payout is `on_hold`. */
+/** A guest's problem report or a card chargeback (the payout is `on_hold` while open), or a deposit the guest doesn't agree on. */
 export const disputes = pgTable(
   'disputes',
   {
@@ -36,7 +36,7 @@ export const disputes = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
-    check('disputes_source', sql`${t.source} in ('guest', 'chargeback')`),
+    check('disputes_source', sql`${t.source} in ('guest', 'chargeback', 'deposit')`),
     check('disputes_status', sql`${t.status} in ('open', 'decided')`),
     check('disputes_decision', sql`${t.decision} is null or ${t.decision} in ('full', 'partial', 'none')`),
     check('disputes_decided', sql`(${t.status} = 'decided') = (${t.decision} is not null)`),

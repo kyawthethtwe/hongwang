@@ -1,8 +1,27 @@
+import type { EmailTemplateData } from '@hongwang/shared';
 import { button, callout, p, renderLayout, summary, type EmailRenderer } from './layout';
 import { FOOTERS } from './parts';
 
-/** To the host: a guest reported a problem, or the guest's bank disputed the card payment. */
+type Data = EmailTemplateData['dispute-opened'];
+
+/** The guest doesn't agree with what the host wants to keep of the deposit. */
+const deposit = (d: Data) =>
+  renderLayout({
+    subject: `${d.guestName} asked our team to look at the deposit`,
+    preheader: `They don’t agree with the ${d.amount ?? ''} you asked to keep.`,
+    heading: `${d.guestName} doesn’t agree with the items`,
+    blocks: [
+      p(`Hi ${d.firstName}, ${d.guestName} asked our team to look at what you want to take off the deposit.`),
+      summary(d.listingTitle, d.stay, d.amount ? [['You asked to keep', d.amount]] : []),
+      callout('warn', 'Our team checks your photos and what you both wrote, then decides. We’ll email you.'),
+      button('Open the reservation', d.reservationUrl),
+    ],
+    footer: FOOTERS.host,
+  });
+
+/** To the host: a guest reported a problem, the guest's bank disputed the card payment, or a deposit dispute. */
 export const render: EmailRenderer<'dispute-opened'> = (d) => {
+  if (d.kind === 'deposit') return deposit(d);
   const guest = d.kind === 'guest';
   const held = d.amount ? `Your payout of ${d.amount} is on hold` : 'Your payout for this stay is on hold';
   return renderLayout({

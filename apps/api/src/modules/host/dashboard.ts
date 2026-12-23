@@ -5,6 +5,7 @@ import {
   type BookingStatus,
   type HostDashboardDto,
   type HostOnboardingDto,
+  type HostTenancyTask,
   type IsoDate,
   type KycStatus,
   type PayoutAccountDto,
@@ -33,6 +34,8 @@ export interface DashboardInput {
   blocks: { listingId: string; date: IsoDate }[];
   /** The host's bookings in DASHBOARD_STATUSES with check_out >= monthStart(today). */
   bookings: BookingDto[];
+  /** Requests to stay longer and deposits to check. */
+  tenancyTasks: HostTenancyTask[];
 }
 
 const byCheckIn = (a: BookingDto, b: BookingDto) => a.checkIn.localeCompare(b.checkIn) || a.createdAt.localeCompare(b.createdAt);
@@ -98,6 +101,7 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
       onHoldCount: inMonth.filter((b) => b.status === 'payment_hold').length,
     },
     upcoming,
+    tenancyTasks: input.tenancyTasks,
     timeline,
     listingCount: input.listings.length,
   };

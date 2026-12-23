@@ -2,17 +2,17 @@ import { hostPayoutAfterRefund, PAYOUT_JOBS, payoutReleaseAt, QUEUES, type Payou
 import { InjectQueue } from '@nestjs/bullmq';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Queue } from 'bullmq';
-import { and, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, inArray, lte, sql } from 'drizzle-orm';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
 import { hostLedgerEntries, listings, payouts } from '../../database/schema';
 import type { BookingRow } from '../bookings/booking-transitions';
+import { isStayPayout } from './payouts-core';
 
 export type PayoutRow = typeof payouts.$inferSelect;
 
 const SWEEP_BATCH = 500;
 
-/** The stay's own payout (later months of a monthly stay have their own). */
-const stayPayout = (bookingId: string) => and(eq(payouts.bookingId, bookingId), isNull(payouts.rentPaymentId));
+const stayPayout = (bookingId: string) => and(eq(payouts.bookingId, bookingId), isStayPayout(payouts));
 /** Fire a little after release_at so the `<= now` guard always matches. */
 const SLACK_MS = 2_000;
 
@@ -35,7 +35,7 @@ export class PayoutLedger {
     const [row] = await tx
       .insert(payouts)
       .values({ bookingId: b.id, hostId: b.hostId, amount: b.hostPayout, releaseAt: payoutReleaseAt(b.checkIn, listing?.checkInFrom ?? '14:00') })
-      .onConflictDoNothing({ target: payouts.bookingId, where: sql`${payouts.rentPaymentId} is null` })
+      .onConflictDoNothing({ target: payouts.bookingId, where: isStayPayout(payouts) })
       .returning();
     return row ?? null;
   }
@@ -50,6 +50,20 @@ export class PayoutLedger {
       .insert(payouts)
       .values({ bookingId: m.bookingId, rentPaymentId: m.id, hostId: m.hostId, amount: m.amount, releaseAt: m.releaseAt })
       .onConflictDoNothing({ target: payouts.rentPaymentId })
+      .returning();
+    return row ?? null;
+  }
+
+  /** Damage kept from a monthly stay's deposit (no host fee), in the transaction that settles it. Once per settlement. */
+  async scheduleDeposit(
+    tx: DbOrTx,
+    d: { settlementId: string; bookingId: string; hostId: string; amount: Satang; releaseAt: Date },
+  ): Promise<PayoutRow | null> {
+    if (d.amount <= 0) return null;
+    const [row] = await tx
+      .insert(payouts)
+      .values({ bookingId: d.bookingId, depositSettlementId: d.settlementId, hostId: d.hostId, amount: d.amount, releaseAt: d.releaseAt })
+      .onConflictDoNothing({ target: payouts.depositSettlementId })
       .returning();
     return row ?? null;
   }
