@@ -5,7 +5,7 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "env": ["SITE_URL", "SITE_INDEXING", "API_INTERNAL_URL", "STORAGE_ORIGINS"],
+      "env": ["SITE_URL", "SITE_INDEXING", "GOOGLE_SITE_VERIFICATION", "API_INTERNAL_URL", "STORAGE_ORIGINS"],
       "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
     },
     "dev": {
