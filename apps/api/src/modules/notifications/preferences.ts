@@ -19,7 +19,7 @@ export interface StoredPreference {
 
 export type PreferenceChange = UpdateNotificationPrefsInput['changes'][number];
 
-const CHANNEL_NAMES: Record<NotificationChannel, string> = { email: 'by email', line: 'on LINE', push: 'as push notifications' };
+const CHANNEL_NAMES: Record<NotificationChannel, string> = { email: 'by email' };
 
 export const isLocked = (event: NotificationEvent, channel: NotificationChannel) =>
   NOTIFICATION_EVENT_INFO[event].lockedChannels.includes(channel);

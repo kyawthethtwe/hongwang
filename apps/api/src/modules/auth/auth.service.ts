@@ -6,12 +6,11 @@ import {
   type EmailTemplate,
   type GoogleAuthError,
   type MeDto,
-  type PhoneSendCodeResponse,
 } from '@hongwang/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { AuthUser } from '../../common/auth';
-import { AppException, badRequest, conflict, forbidden, isUniqueViolation } from '../../common/errors';
+import { AppException, conflict, forbidden, isUniqueViolation } from '../../common/errors';
 import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database } from '../../database/database.module';
 import { users, verificationTokens } from '../../database/schema';
@@ -19,14 +18,12 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { SessionsService } from '../users/sessions.service';
 import type { UserRow } from '../users/users.mappers';
 import { UsersService } from '../users/users.service';
-import type { LoginDto, PhoneVerifyDto, RegisterDto, ResetPasswordDto } from './auth.dto';
+import type { LoginDto, RegisterDto, ResetPasswordDto } from './auth.dto';
 import type { IssuedTokens } from './cookies';
 import { googleNames, resolveGoogleLink, type GoogleProfile } from './google';
 import { GoogleOAuthService } from './google-oauth.service';
-import { checkOtp, generateOtp, hashOtp, OTP_MAX_ATTEMPTS, OTP_RESEND_COOLDOWN_SEC, OTP_TTL_SEC, otpErrorMessage, resendWaitSec } from './otp';
 import { hashPassword, verifyPassword } from './passwords';
 import type { RequestMeta } from './request-meta';
-import { SmsService } from './sms.service';
 import { TokenService } from './token.service';
 import { randomToken, sha256 } from './tokens';
 
@@ -45,11 +42,10 @@ export type RefreshOutcome = { ok: true; result: AuthResult } | { ok: false; cle
 /** `result` is null when a signed-in user connected Google (no new session). */
 export type GoogleSignInOutcome = { ok: true; result: AuthResult | null } | { ok: false; error: GoogleAuthError };
 
-const invalidCode = (message: string, field?: string) =>
-  new AppException(400, ERROR_CODES.invalidCode, message, field ? [{ path: [field], message }] : undefined);
+const invalidCode = (message: string) => new AppException(400, ERROR_CODES.invalidCode, message);
 
 /**
- * Owner: Auth & Accounts module. Registration, password and phone sign-in, refresh-token rotation,
+ * Owner: Auth & Accounts module. Registration, password sign-in, refresh-token rotation,
  * email verification, password reset and Google sign-in. Cookies are set by AuthController.
  */
 @Injectable()
@@ -62,7 +58,6 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly sessions: SessionsService,
     private readonly tokens: TokenService,
-    private readonly sms: SmsService,
     private readonly google: GoogleOAuthService,
     private readonly notifications: NotificationsService,
   ) {}
@@ -119,7 +114,6 @@ export class AuthService {
           passwordChangedAt: new Date(),
           firstName: input.firstName,
           lastName: input.lastName,
-          lineOptIn: input.lineOptIn ?? false,
         })
         .returning()) as [UserRow];
     } catch (err) {
@@ -162,104 +156,6 @@ export class AuthService {
   async logout(caller: AuthUser | undefined, refreshCookie: string | undefined): Promise<void> {
     if (caller) await this.sessions.revoke(caller.id, caller.sessionId);
     await this.sessions.revokeByCookie(refreshCookie);
-  }
-
-  // ---- phone ----
-
-  async sendPhoneCode(phone: string): Promise<PhoneSendCodeResponse> {
-    const now = new Date();
-    const [last] = await this.db
-      .select({ createdAt: verificationTokens.createdAt })
-      .from(verificationTokens)
-      .where(and(eq(verificationTokens.kind, 'phone_otp'), eq(verificationTokens.target, phone)))
-      .orderBy(desc(verificationTokens.createdAt))
-      .limit(1);
-    const wait = resendWaitSec(last?.createdAt, now);
-    if (wait > 0) {
-      throw new AppException(429, ERROR_CODES.rateLimited, `You can ask for a new code in ${wait} seconds.`, { resendInSec: wait });
-    }
-
-    const code = generateOtp();
-    const existing = await this.users.findByPhone(phone);
-    await this.db.transaction(async (tx) => {
-      // A new code replaces any earlier one.
-      await tx
-        .update(verificationTokens)
-        .set({ consumedAt: now })
-        .where(and(eq(verificationTokens.kind, 'phone_otp'), eq(verificationTokens.target, phone), isNull(verificationTokens.consumedAt)));
-      await tx.insert(verificationTokens).values({
-        kind: 'phone_otp',
-        target: phone,
-        userId: existing?.id ?? null,
-        tokenHash: hashOtp(this.env.JWT_REFRESH_SECRET, phone, code),
-        expiresAt: new Date(now.getTime() + OTP_TTL_SEC * 1000),
-      });
-    });
-    await this.sms.send(phone, `Your Hongwang code is ${code}. It expires in ${OTP_TTL_SEC / 60} minutes. Don't share it with anyone.`);
-    return { expiresInSec: OTP_TTL_SEC, resendInSec: OTP_RESEND_COOLDOWN_SEC };
-  }
-
-  /** Signs in by phone, or creates the account (first and last name needed then). */
-  async verifyPhone(input: PhoneVerifyDto, meta: RequestMeta): Promise<AuthResult> {
-    const now = new Date();
-    const [row] = await this.db
-      .select()
-      .from(verificationTokens)
-      .where(
-        and(
-          eq(verificationTokens.kind, 'phone_otp'),
-          eq(verificationTokens.target, input.phone),
-          isNull(verificationTokens.consumedAt),
-        ),
-      )
-      .orderBy(desc(verificationTokens.createdAt))
-      .limit(1);
-    if (!row) throw invalidCode('Ask for a code first, or ask for a new one.', 'code');
-    if (row.expiresAt <= now) throw invalidCode(otpErrorMessage({ status: 'expired' }), 'code');
-
-    // Count the attempt atomically so parallel guesses can't exceed the limit.
-    const [counted] = await this.db
-      .update(verificationTokens)
-      .set({ attempts: sql`${verificationTokens.attempts} + 1` })
-      .where(
-        and(eq(verificationTokens.id, row.id), lt(verificationTokens.attempts, OTP_MAX_ATTEMPTS), isNull(verificationTokens.consumedAt)),
-      )
-      .returning({ attempts: verificationTokens.attempts });
-    if (!counted) throw invalidCode(otpErrorMessage({ status: 'locked' }), 'code');
-
-    const check = checkOtp({ ...row, attempts: counted.attempts }, hashOtp(this.env.JWT_REFRESH_SECRET, input.phone, input.code), now);
-    if (check.status !== 'ok') throw invalidCode(otpErrorMessage(check), 'code');
-
-    const existing = await this.users.findByPhone(input.phone);
-    if (!existing && (!input.firstName || !input.lastName)) {
-      // Keep the code: the client asks for a name and sends the same code again.
-      throw badRequest('Tell us your name to finish creating your account', [
-        ...(!input.firstName ? [{ path: ['firstName'], message: 'Enter your first name' }] : []),
-        ...(!input.lastName ? [{ path: ['lastName'], message: 'Enter your last name' }] : []),
-      ]);
-    }
-    if (existing?.suspendedAt) throw forbidden('This account is suspended. Contact support if you think this is a mistake.');
-
-    const user = await this.db.transaction(async (tx) => {
-      const [consumed] = await tx
-        .update(verificationTokens)
-        .set({ consumedAt: now })
-        .where(and(eq(verificationTokens.id, row.id), isNull(verificationTokens.consumedAt)))
-        .returning({ id: verificationTokens.id });
-      if (!consumed) throw invalidCode(otpErrorMessage({ status: 'consumed' }), 'code');
-
-      if (existing) {
-        if (existing.phoneVerifiedAt) return existing;
-        const [u] = await tx.update(users).set({ phoneVerifiedAt: now }).where(eq(users.id, existing.id)).returning();
-        return u!;
-      }
-      const [u] = await tx
-        .insert(users)
-        .values({ phone: input.phone, phoneVerifiedAt: now, firstName: input.firstName!, lastName: input.lastName! })
-        .returning();
-      return u!;
-    });
-    return this.signIn(user, meta, !existing);
   }
 
   // ---- password reset ----
@@ -478,7 +374,7 @@ export class AuthService {
     const user = await this.users.findById(caller.id);
     if (!user || user.deletedAt) throw new AppException(401, ERROR_CODES.unauthorized, 'Please sign in');
     if (!user.googleId) return;
-    if (!user.passwordHash && !user.phone) {
+    if (!user.passwordHash) {
       throw conflict('Set a password first, so you can still sign in after disconnecting Google.');
     }
     await this.db.update(users).set({ googleId: null }).where(eq(users.id, user.id));

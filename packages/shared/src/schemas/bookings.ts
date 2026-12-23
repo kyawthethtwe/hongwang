@@ -151,12 +151,10 @@ export interface BookingMonthlyDto {
   waterRate: Satang;
 }
 
-/** Address and contact details, only present once the booking is confirmed. */
+/** The address and check-in details, only present once the booking is confirmed. */
 export interface BookingUnlockedDto {
   address: string;
   location: { lat: number; lng: number } | null;
-  hostPhone: string | null;
-  guestPhone: string | null;
   checkInFrom: string;
   checkOutBy: string;
 }

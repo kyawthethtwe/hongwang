@@ -108,5 +108,5 @@ export const AMENITY_LABELS: Record<Amenity, string> = {
   fridge: 'Fridge',
 };
 
-export const NOTIFICATION_CHANNELS = ['email', 'line', 'push'] as const;
+export const NOTIFICATION_CHANNELS = ['email'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];

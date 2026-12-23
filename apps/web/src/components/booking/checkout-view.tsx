@@ -126,7 +126,7 @@ export function CheckoutView({ bookingId, returnedFromStripe = false }: { bookin
           <Banner tone="success" title="Payment received. Your stay is confirmed.">
             {monthly
               ? `${formatTHB(b.pricing.total)} paid: the first month${monthly.deposit ? ` and ${host}’s ${monthly.depositMonths}-month deposit, which we hold for you` : ''}. The address and keys are on your stay page from now on.`
-              : `The address and ${host}’s contact details are now unlocked.`}
+              : 'The address is now unlocked.'}
           </Banner>
         ) : confirming ? (
           <div role="status" className="flex items-center gap-3.5 rounded-card border border-brand-line bg-brand-soft px-5 py-4 text-brand-ink">
@@ -334,13 +334,6 @@ function Unlocked({ booking: b }: { booking: BookingDto }) {
         <div>
           <dt className="font-semibold">Address</dt>
           <dd className="m-0 mt-0.5 text-ink-2">{u?.address ?? 'Shown in your trip'}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold">Your host</dt>
-          <dd className="m-0 mt-0.5 text-ink-2">
-            {host}
-            {u?.hostPhone ? ` · phone ${u.hostPhone}` : ''}
-          </dd>
         </div>
         <div>
           <dt className="font-semibold">{b.monthly ? 'Move in' : 'Check-in'}</dt>

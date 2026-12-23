@@ -36,7 +36,7 @@ export type SuspendUserInput = z.infer<typeof suspendUserInputSchema>;
 export const resolveReportInputSchema = z.object({ note: z.string().trim().min(1, 'Say what you did').max(500) });
 export type ResolveReportInput = z.infer<typeof resolveReportInputSchema>;
 
-/** Name, email, phone or booking ref; empty lists the newest accounts. */
+/** Name, email or booking ref; empty lists the newest accounts. */
 export const adminUsersQuerySchema = z.object({ q: z.string().trim().max(100).optional() });
 export type AdminUsersQuery = z.infer<typeof adminUsersQuerySchema>;
 
@@ -151,7 +151,6 @@ export interface AdminListingDetailDto {
 
 export interface AdminUserDto extends AdminPersonDto {
   email: string | null;
-  phone: string | null;
   roles: ('guest' | 'host' | 'admin')[];
   kycStatus: KycStatus;
   status: 'active' | 'suspended' | 'deleted';

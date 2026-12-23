@@ -16,7 +16,6 @@ import { sessions, users } from '../src/database/schema';
 import type { StorageService } from '../src/infra/storage/storage.service';
 import { AuthService } from '../src/modules/auth/auth.service';
 import { GoogleOAuthService } from '../src/modules/auth/google-oauth.service';
-import { SmsService } from '../src/modules/auth/sms.service';
 import { TokenService } from '../src/modules/auth/token.service';
 import { REFRESH_REUSE_GRACE_MS } from '../src/modules/auth/tokens';
 import { ListingsService } from '../src/modules/listings/listings.service';
@@ -30,7 +29,7 @@ const describeDb = skipReason ? describe.skip : describe;
 
 const META = { userAgent: 'jest', ip: '127.0.0.1' };
 const PASSWORD = 'correct-horse-battery-1';
-const ANN = { firstName: 'Ann', lastName: 'Lee', email: 'ann@e2e.test', password: PASSWORD, lineOptIn: false };
+const ANN = { firstName: 'Ann', lastName: 'Lee', email: 'ann@e2e.test', password: PASSWORD };
 
 describeDb('AuthService (real Postgres)', () => {
   let db: Database;
@@ -58,7 +57,6 @@ describeDb('AuthService (real Postgres)', () => {
       usersService,
       sessionsService,
       new TokenService(new JwtService({}), env),
-      new SmsService(env),
       new GoogleOAuthService(env),
       notifications,
     );
@@ -158,6 +156,19 @@ describeDb('AuthService (real Postgres)', () => {
     const [row] = await db.select().from(users).where(eq(users.id, response.user.id));
     expect(row!.emailVerifiedAt).toBeInstanceOf(Date);
     expect(sendEmail.mock.calls.filter((c) => (c[0] as { template: string }).template === 'password-reset')).toHaveLength(1);
+  });
+
+  it('disconnecting Google needs a password first', async () => {
+    const [u] = await db
+      .insert(users)
+      .values({ email: 'gail@e2e.test', firstName: 'Gail', googleId: 'g-1' })
+      .returning();
+    const caller = { id: u!.id, role: 'user', sessionId: 's' } as const;
+    await expect(auth.googleDisconnect(caller)).rejects.toMatchObject({ status: 409 });
+
+    await db.update(users).set({ passwordHash: 'set' }).where(eq(users.id, u!.id));
+    await auth.googleDisconnect(caller);
+    expect((await db.select().from(users).where(eq(users.id, u!.id)))[0]!.googleId).toBeNull();
   });
 
   /** forgotPassword runs in the background (equal timing for unknown emails): wait for its email. */

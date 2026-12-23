@@ -100,13 +100,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
               <h2 id="host-title" className="m-0 text-lg font-semibold">
                 {host} is your host
               </h2>
-              <p className="m-0 mt-0.5 text-ink-2">
-                {b.unlocked?.hostPhone
-                  ? `Phone ${b.unlocked.hostPhone}`
-                  : b.unlocked
-                    ? 'Contact details are in your confirmation email'
-                    : 'Contact details unlock when you pay'}
-              </p>
+              <p className="m-0 mt-0.5 text-ink-2">Ask anything about your stay</p>
             </div>
             <MessageButton target={{ bookingId: b.id }} name={host} variant="primary" />
           </section>
@@ -301,7 +295,7 @@ function GettingIn({ booking: b }: { booking: BookingDto }) {
         </>
       ) : (
         <p className="m-0 text-ink-2">
-          The exact address, check-in details and {host}’s phone number appear here once your payment is confirmed.
+          The exact address and check-in details appear here once your payment is confirmed.
         </p>
       )}
     </section>

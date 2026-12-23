@@ -65,7 +65,7 @@ describe('email templates', () => {
 
     const confirmed = renderEmail('booking-confirmed-guest', samples['booking-confirmed-guest'][0].data);
     expect(confirmed.text).toContain('Check-in: Sat, Dec 12, from 14:00');
-    expect(confirmed.text).toContain('Ploy’s contact details are now unlocked');
+    expect(confirmed.text).toContain('The address is now unlocked');
 
     const hostCancel = renderEmail('booking-cancelled-host', samples['booking-cancelled-host'][1]!.data);
     expect(hostCancel.text).toContain('A ฿372 fee comes out of your next payout, and Dec 12 – 15 stay blocked');

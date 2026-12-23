@@ -12,14 +12,13 @@ import { useSession, useSetSession } from '@/lib/auth/session';
 import { cn } from '@/lib/utils';
 import { AuthCard, AuthHeading, LegalNote } from './auth-card';
 import { ForgotPasswordForm } from './forgot-password-form';
-import { PhoneSignIn } from './phone-sign-in';
 import { SignInForm } from './sign-in-form';
 import { SignUpForm } from './sign-up-form';
 
-export const LOGIN_MODES = ['signin', 'signup', 'phone', 'reset'] as const;
+export const LOGIN_MODES = ['signin', 'signup', 'reset'] as const;
 export type LoginMode = (typeof LOGIN_MODES)[number];
 
-const COPY: Record<Exclude<LoginMode, 'phone'>, [string, string]> = {
+const COPY: Record<LoginMode, [string, string]> = {
   signin: ['Welcome back', 'Sign in to see your trips and messages.'],
   signup: ['Create your account', 'Book rooms, message hosts and keep your trips in one place.'],
   reset: ['Reset your password', 'Tell us your email and we will send a link to set a new one.'],
@@ -33,7 +32,7 @@ const GOOGLE_ERRORS: Record<GoogleAuthError, string> = {
   suspended: 'This account is suspended. Contact support if you think this is a mistake.',
 };
 
-/** /login (design A4): sign in, create account, phone code, reset. `next` is already sanitised. */
+/** /login (design A4): sign in, create account, reset. `next` is already sanitised. */
 export function LoginView({ next, error }: { next: string | null; error: string | null }) {
   const router = useRouter();
   const setSession = useSetSession();
@@ -81,32 +80,24 @@ export function LoginView({ next, error }: { next: string | null; error: string 
         </div>
       )}
 
-      {mode !== 'phone' && <AuthHeading title={COPY[mode][0]} subtitle={COPY[mode][1]} />}
+      <AuthHeading title={COPY[mode][0]} subtitle={COPY[mode][1]} />
       {errorText && showTabs && <Banner tone="danger">{errorText}</Banner>}
 
       {mode === 'signin' && <SignInForm onSignedIn={onSignedIn} onForgot={go('reset')} />}
       {mode === 'signup' && <SignUpForm onSignedIn={onSignedIn} />}
-      {mode === 'phone' && <PhoneSignIn onSignedIn={onSignedIn} onUseEmail={go('signin')} />}
       {mode === 'reset' && <ForgotPasswordForm onBack={go('signin')} />}
 
-      {showTabs && (
+      {showTabs && providers.data?.google && (
         <>
           <div className="flex items-center gap-3 text-[13px] text-muted">
             <span aria-hidden className="h-px flex-1 bg-line" />
             or
             <span aria-hidden className="h-px flex-1 bg-line" />
           </div>
-          <div className="flex flex-col gap-2.5">
-            {providers.data?.google && (
-              // Full navigation: the API redirects to Google and back.
-              <a href={googleHref} className={buttonVariants({ variant: 'outline', size: 'lg', block: true })}>
-                Continue with Google
-              </a>
-            )}
-            <button type="button" onClick={go('phone')} className={buttonVariants({ variant: 'outline', size: 'lg', block: true })}>
-              Continue with phone number
-            </button>
-          </div>
+          {/* Full navigation: the API redirects to Google and back. */}
+          <a href={googleHref} className={buttonVariants({ variant: 'outline', size: 'lg', block: true })}>
+            Continue with Google
+          </a>
         </>
       )}
 

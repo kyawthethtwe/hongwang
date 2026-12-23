@@ -17,8 +17,6 @@ describe('mergePreferences', () => {
       sub: 'Requests, holds, confirmations, check-in codes',
       channels: {
         email: { enabled: true, locked: true },
-        line: { enabled: false, locked: false },
-        push: { enabled: true, locked: false },
       },
     });
     expect(prefs.find((p) => p.event === 'news')!.channels.email).toEqual({ enabled: false, locked: false });
@@ -27,17 +25,15 @@ describe('mergePreferences', () => {
   it('applies stored rows over defaults, but never turns a locked channel off', () => {
     const prefs = mergePreferences([
       { event: 'messages', channel: 'email', enabled: false },
-      { event: 'news', channel: 'line', enabled: true },
+      { event: 'news', channel: 'email', enabled: true },
       { event: 'booking_updates', channel: 'email', enabled: false },
-      { event: 'booking_updates', channel: 'line', enabled: true },
+      { event: 'messages', channel: 'retired_channel', enabled: true },
       { event: 'retired_event', channel: 'email', enabled: true },
     ]);
     const by = (e: string) => prefs.find((p) => p.event === e)!.channels;
-    expect(by('messages').email.enabled).toBe(false);
-    expect(by('messages').push.enabled).toBe(true);
-    expect(by('news').line.enabled).toBe(true);
+    expect(by('messages')).toEqual({ email: { enabled: false, locked: false } });
+    expect(by('news').email.enabled).toBe(true);
     expect(by('booking_updates').email).toEqual({ enabled: true, locked: true });
-    expect(by('booking_updates').line.enabled).toBe(true);
     expect(prefs).toHaveLength(NOTIFICATION_EVENTS.length);
   });
 
@@ -45,14 +41,14 @@ describe('mergePreferences', () => {
     expect(resolveEnabled('booking_updates', 'email', false)).toBe(true);
     expect(resolveEnabled('price_drops', 'email', undefined)).toBe(true);
     expect(resolveEnabled('price_drops', 'email', false)).toBe(false);
-    expect(resolveEnabled('price_drops', 'push', undefined)).toBe(false);
+    expect(resolveEnabled('news', 'email', undefined)).toBe(false);
   });
 });
 
 describe('normalizeChanges', () => {
   it('rejects turning off a locked channel with 400 VALIDATION_FAILED and a field path', () => {
     const changes: UpdateNotificationPrefsInput['changes'] = [
-      { event: 'messages', channel: 'push', enabled: false },
+      { event: 'messages', channel: 'email', enabled: false },
       { event: 'booking_updates', channel: 'email', enabled: false },
     ];
     let error: unknown;
@@ -72,14 +68,14 @@ describe('normalizeChanges', () => {
   it('keeps the last change per event and channel, and skips locked channels being enabled', () => {
     expect(
       normalizeChanges([
-        { event: 'messages', channel: 'push', enabled: false },
+        { event: 'messages', channel: 'email', enabled: false },
         { event: 'booking_updates', channel: 'email', enabled: true },
-        { event: 'news', channel: 'line', enabled: true },
-        { event: 'messages', channel: 'push', enabled: true },
+        { event: 'news', channel: 'email', enabled: true },
+        { event: 'messages', channel: 'email', enabled: true },
       ]),
     ).toEqual([
-      { event: 'news', channel: 'line', enabled: true },
-      { event: 'messages', channel: 'push', enabled: true },
+      { event: 'news', channel: 'email', enabled: true },
+      { event: 'messages', channel: 'email', enabled: true },
     ]);
   });
 });
@@ -93,16 +89,16 @@ describe('NotificationPreferencesService', () => {
   });
 
   it('update upserts the changed rows, then returns the merged table', async () => {
-    const fake = fakeDb([undefined, [{ event: 'news', channel: 'line', enabled: true }]]);
+    const fake = fakeDb([undefined, [{ event: 'news', channel: 'email', enabled: true }]]);
     const prefs = await new NotificationPreferencesService(fake.db as never).update(USER, {
-      changes: [{ event: 'news', channel: 'line', enabled: true }],
+      changes: [{ event: 'news', channel: 'email', enabled: true }],
     });
     expect(fake.chains[0]!.map((c) => c.op)).toEqual(['insert', 'values', 'onConflictDoUpdate']);
-    expect(fake.call(0, 'values')).toEqual([[{ userId: USER, event: 'news', channel: 'line', enabled: true }]]);
+    expect(fake.call(0, 'values')).toEqual([[{ userId: USER, event: 'news', channel: 'email', enabled: true }]]);
     const conflict = fake.call(0, 'onConflictDoUpdate')![0] as { target: unknown[]; set: Record<string, unknown> };
     expect(conflict.target).toHaveLength(3);
     expect(Object.keys(conflict.set).sort()).toEqual(['enabled', 'updatedAt']);
-    expect(prefs.find((p) => p.event === 'news')!.channels.line.enabled).toBe(true);
+    expect(prefs.find((p) => p.event === 'news')!.channels.email.enabled).toBe(true);
   });
 
   it('update with a locked channel turned off fails before touching the database', async () => {

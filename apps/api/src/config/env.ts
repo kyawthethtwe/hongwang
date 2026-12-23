@@ -45,7 +45,6 @@ export const envSchema = z.object({
   GOOGLE_CLIENT_ID: optional,
   GOOGLE_CLIENT_SECRET: optional,
 
-  SMS_DRIVER: z.enum(['log']).default('log'),
   AUTO_APPROVE_LISTINGS: bool.default(true),
   /** Keys the hash of ID document numbers (duplicate checks without storing the number). */
   KYC_HASH_SECRET: z.string().min(32).default(DEV_KYC_HASH_SECRET),

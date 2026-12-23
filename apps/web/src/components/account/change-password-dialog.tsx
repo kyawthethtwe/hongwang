@@ -23,7 +23,7 @@ function schemaFor(hasPassword: boolean) {
     });
 }
 
-/** Change (or, for phone and Google accounts, set) the password. Signs out every other session. */
+/** Change (or, for Google accounts, set) the password. Signs out every other session. */
 export function ChangePasswordDialog({ hasPassword, trigger }: { hasPassword: boolean; trigger: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   return (

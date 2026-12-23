@@ -19,7 +19,6 @@ function toAdminUser(u: UserRow, isHost: boolean): AdminUserDto {
     id: u.id,
     name: shortName(u.firstName, u.lastName),
     email: u.email,
-    phone: u.phone,
     roles: ['guest', ...(isHost ? (['host'] as const) : []), ...(u.role === 'admin' ? (['admin'] as const) : [])],
     kycStatus: u.kycStatus,
     status: u.deletedAt ? 'deleted' : u.suspendedAt ? 'suspended' : 'active',
@@ -38,7 +37,7 @@ export class AdminUsersService {
     private readonly sessions: SessionsService,
   ) {}
 
-  /** Name, email, phone or booking ref; the newest 50 without a query. */
+  /** Name, email or booking ref; the newest 50 without a query. */
   async search(admin: AuthUser, q?: string): Promise<AdminUserDto[]> {
     assertCan(this.abilities.for(admin), 'moderate', 'User');
     const term = q?.trim();
@@ -51,7 +50,6 @@ export class AdminUsersService {
           ? or(
               ilike(sql`${users.firstName} || ' ' || ${users.lastName}`, like),
               ilike(users.email, like),
-              eq(users.phone, term),
               sql`EXISTS (SELECT 1 FROM bookings b WHERE b.ref = ${term.toUpperCase()} AND (b.guest_id = ${users.id} OR b.host_id = ${users.id}))`,
             )
           : undefined,

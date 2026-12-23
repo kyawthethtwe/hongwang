@@ -60,15 +60,6 @@ export class UsersService {
     return row ?? null;
   }
 
-  async findByPhone(phone: string, db: DbOrTx = this.db): Promise<UserRow | null> {
-    const [row] = await db
-      .select()
-      .from(users)
-      .where(and(eq(users.phone, phone), isNull(users.deletedAt)))
-      .limit(1);
-    return row ?? null;
-  }
-
   async findByGoogleId(googleId: string, db: DbOrTx = this.db): Promise<UserRow | null> {
     const [row] = await db
       .select()
@@ -116,7 +107,6 @@ export class UsersService {
     if (input.lastName !== undefined) patch.lastName = input.lastName;
     if (input.about !== undefined) patch.about = input.about || null;
     if (input.locale !== undefined) patch.locale = input.locale;
-    if (input.currency !== undefined) patch.currency = input.currency;
     if (input.timezone !== undefined) patch.timezone = input.timezone;
 
     let oldAvatarKey: string | null = null;
@@ -213,7 +203,7 @@ export class UsersService {
   }
 
   /**
-   * Soft delete. Frees the email, phone and Google id for reuse, removes the profile details,
+   * Soft delete. Frees the email and Google id for reuse, removes the profile details,
    * takes the user's listings off the site, deletes their bank details and signs out every session.
    * Booking and payout rows (receipts) keep pointing at the user row. Refused while money is owed to them.
    */
@@ -247,16 +237,12 @@ export class UsersService {
       await tx
         .update(users)
         .set({
-          // users_email_or_phone lets a deleted user have neither.
           email: null,
-          phone: null,
           googleId: null,
           passwordHash: null,
           emailVerifiedAt: null,
-          phoneVerifiedAt: null,
           avatarUrl: null,
           about: null,
-          lineOptIn: false,
           deletedAt: now,
         })
         .where(eq(users.id, userId));

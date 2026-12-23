@@ -148,7 +148,7 @@ export class BookingEmails {
 
   /** `jobId` makes the email once-only: BullMQ ignores a second job with the same id. No ':' allowed. */
   private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data'], opts: { jobId?: string; receipt?: EmailJob['receipt'] } = {}) {
-    if (!to.email) return; // phone-only account: nothing to send to
+    if (!to.email) return; // deleted account: nothing to send to
     const { jobId, receipt } = opts;
     const job = { template, to: to.email, data, userId: to.id, ...(receipt ? { receipt } : {}) };
     await (jobId ? this.notifications.sendEmail(job, { jobId }) : this.notifications.sendEmail(job));

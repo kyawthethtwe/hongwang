@@ -155,6 +155,13 @@
       "when": 1798027261692,
       "tag": "0021_receipts",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798030432876,
+      "tag": "0022_remove_phone",
+      "breakpoints": true
     }
   ]
 }

@@ -66,8 +66,8 @@ export function identityChecks(s: {
   ];
 }
 
-/** "Joined Dec 9 · 1 draft listing · Phone verified" */
-export function accountSummary(joinedAt: Date, listingStatuses: string[], phoneVerified: boolean, now = new Date()): string {
+/** "Joined Dec 9 · 1 draft listing" */
+export function accountSummary(joinedAt: Date, listingStatuses: string[], now = new Date()): string {
   const sameYear = joinedAt.getUTCFullYear() === now.getUTCFullYear();
   const joined = joinedAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'Asia/Bangkok' });
   const count = (status: string) => listingStatuses.filter((s) => s === status).length;
@@ -77,7 +77,7 @@ export function accountSummary(joinedAt: Date, listingStatuses: string[], phoneV
     count('in_review') && plural(count('in_review'), 'listing waiting for review', 'listings waiting for review'),
     count('draft') && plural(count('draft'), 'draft listing', 'draft listings'),
   ].filter(Boolean);
-  return [`Joined ${joined}`, ...(listings.length ? listings : ['No listings yet']), phoneVerified ? 'Phone verified' : 'Phone not verified'].join(' · ');
+  return [`Joined ${joined}`, ...(listings.length ? listings : ['No listings yet'])].join(' · ');
 }
 
 export function toStatusDto(kycStatus: KycStatus, latest: KycSubmissionRow | undefined): IdentityStatusDto {

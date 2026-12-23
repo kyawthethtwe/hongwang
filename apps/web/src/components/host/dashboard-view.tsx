@@ -178,9 +178,7 @@ export function DashboardView() {
         ) : (
           <p className="m-0 text-muted">No upcoming stays yet.</p>
         )}
-        <p className="m-0 text-[13px] text-muted">
-          Payouts release 24 hours after check-in. Guest phone numbers unlock once a stay is confirmed.
-        </p>
+        <p className="m-0 text-[13px] text-muted">Payouts release 24 hours after check-in.</p>
       </section>
     </div>
   );

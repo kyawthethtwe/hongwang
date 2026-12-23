@@ -110,7 +110,7 @@ function Changes({ before, after }: { before: string; after: string }) {
 function suggestion(d: AdminListingDetailDto): string {
   const fields = [...new Set(d.contactFlags.map((f) => (f.field === 'houseRules' ? 'house rules' : f.field)))];
   return fields.length
-    ? `Please remove the contact details from your ${fields.join(' and ')}. Guests can message you on Hongwang, and contact details unlock after booking.`
+    ? `Please remove the contact details from your ${fields.join(' and ')}. Guests can message you on Hongwang, and you can share contact details there once a booking is confirmed.`
     : '';
 }
 

@@ -86,7 +86,7 @@ export class AdminIdentityService {
         );
     return {
       ...toQueueItem(s, shortName(u.firstName, u.lastName), row.resubmitted),
-      account: accountSummary(u.createdAt, own.map((l) => l.status), !!u.phoneVerifiedAt, now),
+      account: accountSummary(u.createdAt, own.map((l) => l.status), now),
       kycStatus: u.kycStatus,
       legalName: s.legalName,
       documentLast4: s.documentLast4,

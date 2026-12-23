@@ -8,8 +8,8 @@ import { NOTIFICATION_CHANNELS, type NotificationChannel } from '../enums';
  *   PUT /users/me/notification-preferences    UpdateNotificationPrefsInput   -> NotificationPreferenceDto[]
  *
  * Booking and payment emails are always sent (they hold receipts and check-in details), so their
- * email channel is `locked`: PUT rejects turning it off with 400 VALIDATION_FAILED. LINE and push
- * choices are stored now and delivered later. Labels and sub-lines follow design B6.
+ * email channel is `locked`: PUT rejects turning it off with 400 VALIDATION_FAILED.
+ * Labels and sub-lines follow design B6.
  */
 
 export const NOTIFICATION_EVENTS = [
@@ -29,10 +29,10 @@ export const NOTIFICATION_EVENT_INFO: Record<
     label: 'Booking updates',
     sub: 'Requests, holds, confirmations, check-in codes',
     lockedChannels: ['email'],
-    defaults: ['email', 'push'],
+    defaults: ['email'],
   },
-  messages: { label: 'Messages', sub: 'New messages from hosts or guests', lockedChannels: [], defaults: ['email', 'push'] },
-  reminders: { label: 'Trip reminders', sub: 'Check-in details and reviews to write', lockedChannels: [], defaults: ['email', 'push'] },
+  messages: { label: 'Messages', sub: 'New messages from hosts or guests', lockedChannels: [], defaults: ['email'] },
+  reminders: { label: 'Trip reminders', sub: 'Check-in details and reviews to write', lockedChannels: [], defaults: ['email'] },
   price_drops: { label: 'Saved rooms', sub: 'Price drops and availability', lockedChannels: [], defaults: ['email'] },
   news: { label: 'Tips and offers', sub: 'Occasional news from Hongwang', lockedChannels: [], defaults: [] },
 };
