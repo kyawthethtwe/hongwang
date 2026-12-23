@@ -1,8 +1,6 @@
 export * from './enums';
 export * from './money';
 export * from './dates';
-// Phone parsing is the separate entry '@hongwang/shared/phone' (src/phone.ts): it carries
-// libphonenumber-js metadata that only a few pages need.
 export * from './booking-state';
 export * from './pricing';
 export * from './monthly';
@@ -31,4 +29,4 @@ export * from './payouts';
 export * from './schemas/payouts';
 export * from './disputes';
 export * from './schemas/disputes';
-// Contact masking is the separate entry '@hongwang/shared/mask', like phone.
+// Contact masking is the separate entry '@hongwang/shared/mask': it carries libphonenumber-js metadata.

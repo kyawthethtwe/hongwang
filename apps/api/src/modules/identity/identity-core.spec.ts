@@ -42,11 +42,11 @@ describe('identity checks', () => {
 
   it('summarises the account', () => {
     const now = new Date('2026-12-06T05:00:00Z');
-    expect(accountSummary(new Date('2026-12-09T03:00:00Z'), ['draft'], true, now)).toBe('Joined Dec 9 · 1 draft listing · Phone verified');
-    expect(accountSummary(new Date('2025-11-20T03:00:00Z'), ['in_review', 'published', 'published'], false, now)).toBe(
-      'Joined Nov 20, 2025 · 2 live listings · 1 listing waiting for review · Phone not verified',
+    expect(accountSummary(new Date('2026-12-09T03:00:00Z'), ['draft'], now)).toBe('Joined Dec 9 · 1 draft listing');
+    expect(accountSummary(new Date('2025-11-20T03:00:00Z'), ['in_review', 'published', 'published'], now)).toBe(
+      'Joined Nov 20, 2025 · 2 live listings · 1 listing waiting for review',
     );
-    expect(accountSummary(new Date('2026-01-02T03:00:00Z'), [], true, now)).toBe('Joined Jan 2 · No listings yet · Phone verified');
+    expect(accountSummary(new Date('2026-01-02T03:00:00Z'), [], now)).toBe('Joined Jan 2 · No listings yet');
   });
 
   it('tells the host where they stand, hiding fraud notes and blocking retries after fraud', () => {

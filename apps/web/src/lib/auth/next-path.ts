@@ -14,7 +14,7 @@ export function safeNextPath(raw: string | string[] | null | undefined): string 
 }
 
 /** `/login?next=…` for a path, keeping its query. */
-export function loginHref(next?: string | null, mode?: 'signin' | 'signup' | 'phone' | 'reset'): string {
+export function loginHref(next?: string | null, mode?: 'signin' | 'signup' | 'reset'): string {
   const qs = new URLSearchParams();
   if (mode && mode !== 'signin') qs.set('mode', mode);
   const safe = safeNextPath(next);

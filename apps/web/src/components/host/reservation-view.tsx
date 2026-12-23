@@ -296,14 +296,7 @@ export function ReservationView({ id }: { id: string }) {
                   <GuestRating rating={b.guestRating} />
                   {b.guest.about && <p className="m-0 mt-1.5 text-ink-2">“{b.guest.about}”</p>}
                 </div>
-                <div className="flex flex-col gap-2">
-                  <MessageButton target={{ bookingId: b.id }} name={b.guest.firstName} variant="dark" />
-                  {b.unlocked?.guestPhone && (
-                    <span className="text-sm text-ink-2">
-                      Phone <a href={`tel:${b.unlocked.guestPhone}`}>{b.unlocked.guestPhone}</a>
-                    </span>
-                  )}
-                </div>
+                <MessageButton target={{ bookingId: b.id }} name={b.guest.firstName} variant="dark" />
               </section>
 
               {b.message && (

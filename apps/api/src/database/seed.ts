@@ -102,17 +102,17 @@ const HOST_TEXTS = [
 ];
 
 const USERS = {
-  ploy: { firstName: 'Ploy', lastName: 'Kittisak', email: 'ploy@hongwang.local', phone: '+66811110001', kyc: 'verified', about: 'Designer and long-time Ari resident. Happy to share café tips.' },
-  krit: { firstName: 'Krit', lastName: 'Wongsa', email: 'krit@hongwang.local', phone: '+66811110002', kyc: 'verified', about: null },
-  somchai: { firstName: 'Somchai', lastName: 'Rattana', email: 'somchai@hongwang.local', phone: '+66811110003', kyc: 'verified', about: null },
-  arthit: { firstName: 'Arthit', lastName: 'Thongdee', email: 'arthit@hongwang.local', phone: '+66811110004', kyc: 'none', about: null },
-  daniel: { firstName: 'Daniel', lastName: 'Morris', email: 'daniel@hongwang.local', phone: '+66812345678', kyc: 'none', about: 'Product designer from Singapore. Quiet guest, early riser.' },
-  nok: { firstName: 'Nok', lastName: 'Prasert', email: 'nok@hongwang.local', phone: '+66811110006', kyc: 'none', about: null },
-  hana: { firstName: 'Hana', lastName: 'Kimura', email: 'hana@hongwang.local', phone: '+66811110007', kyc: 'none', about: null },
-  mia: { firstName: 'Mia', lastName: 'Schmidt', email: 'mia@hongwang.local', phone: '+66811110008', kyc: 'none', about: null },
-  fern: { firstName: 'Fern', lastName: 'Nattaya', email: 'fern@hongwang.local', phone: '+66811110009', kyc: 'verified', about: 'Trust and safety', role: 'admin' },
-  nicha: { firstName: 'Nicha', lastName: 'Wongchai', email: 'nicha@hongwang.local', phone: '+66811110010', kyc: 'pending', about: null },
-  jay: { firstName: 'Jay', lastName: 'Pongsak', email: 'jay@hongwang.local', phone: '+66811110011', kyc: 'none', about: null, suspended: '3 chargebacks' },
+  ploy: { firstName: 'Ploy', lastName: 'Kittisak', email: 'ploy@hongwang.local', kyc: 'verified', about: 'Designer and long-time Ari resident. Happy to share café tips.' },
+  krit: { firstName: 'Krit', lastName: 'Wongsa', email: 'krit@hongwang.local', kyc: 'verified', about: null },
+  somchai: { firstName: 'Somchai', lastName: 'Rattana', email: 'somchai@hongwang.local', kyc: 'verified', about: null },
+  arthit: { firstName: 'Arthit', lastName: 'Thongdee', email: 'arthit@hongwang.local', kyc: 'none', about: null },
+  daniel: { firstName: 'Daniel', lastName: 'Morris', email: 'daniel@hongwang.local', kyc: 'none', about: 'Product designer from Singapore. Quiet guest, early riser.' },
+  nok: { firstName: 'Nok', lastName: 'Prasert', email: 'nok@hongwang.local', kyc: 'none', about: null },
+  hana: { firstName: 'Hana', lastName: 'Kimura', email: 'hana@hongwang.local', kyc: 'none', about: null },
+  mia: { firstName: 'Mia', lastName: 'Schmidt', email: 'mia@hongwang.local', kyc: 'none', about: null },
+  fern: { firstName: 'Fern', lastName: 'Nattaya', email: 'fern@hongwang.local', kyc: 'verified', about: 'Trust and safety', role: 'admin' },
+  nicha: { firstName: 'Nicha', lastName: 'Wongchai', email: 'nicha@hongwang.local', kyc: 'pending', about: null },
+  jay: { firstName: 'Jay', lastName: 'Pongsak', email: 'jay@hongwang.local', kyc: 'none', about: null, suspended: '3 chargebacks' },
 } as const;
 
 /** ~250 m deterministic offset so the public pin never reveals the front door. */
@@ -160,10 +160,8 @@ async function main() {
           firstName: u.firstName,
           lastName: u.lastName,
           email: u.email,
-          phone: u.phone,
           passwordHash,
           emailVerifiedAt: now,
-          phoneVerifiedAt: now,
           kycStatus: u.kyc,
           about: u.about,
           role: 'role' in u ? u.role : 'user',

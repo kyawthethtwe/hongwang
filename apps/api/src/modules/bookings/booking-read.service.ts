@@ -76,8 +76,6 @@ export class BookingReadService {
       ? {
           address: [l.addressLine, l.subdistrict, l.district, l.province, l.postcode].filter(Boolean).join(', '),
           location: toLatLng(l.location),
-          hostPhone: viewerRole !== 'host' ? r.host.phone : null,
-          guestPhone: viewerRole !== 'guest' ? r.guest.phone : null,
           checkInFrom: l.checkInFrom,
           checkOutBy: l.checkOutBy,
         }

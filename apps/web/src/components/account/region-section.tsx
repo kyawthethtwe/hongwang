@@ -11,17 +11,12 @@ const LANGUAGES = [
   { value: 'en', label: 'English' },
   { value: 'th', label: 'ไทย', lang: 'th' },
 ] as const;
-const CURRENCIES = [
-  { value: 'THB', label: 'Thai baht (฿)' },
-  { value: 'USD', label: 'US dollar ($)' },
-  { value: 'SGD', label: 'Singapore dollar (S$)' },
-] as const;
 const TIMEZONES = [
   { value: 'Asia/Bangkok', label: 'Asia/Bangkok (UTC+7)' },
   { value: 'Asia/Singapore', label: 'Asia/Singapore (UTC+8)' },
 ] as const;
 
-/** Language, currency and time zone; each change saves straight away. */
+/** Language and time zone; each change saves straight away. */
 export function RegionSection({ user }: { user: MeDto }) {
   const update = useUpdateProfile();
 
@@ -52,23 +47,7 @@ export function RegionSection({ user }: { user: MeDto }) {
             </Select>
           )}
         </Field>
-        <Field label="Currency">
-          {(p) => (
-            <Select
-              {...p}
-              value={user.currency}
-              disabled={update.isPending}
-              onChange={(e) => save({ currency: e.currentTarget.value as UpdateProfileInput['currency'] })}
-            >
-              {CURRENCIES.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field label="Time zone" className="sm:col-span-2">
+        <Field label="Time zone">
           {(p) => (
             <Select
               {...p}
@@ -85,7 +64,7 @@ export function RegionSection({ user }: { user: MeDto }) {
           )}
         </Field>
       </div>
-      <Note>You always pay in Thai baht. Other currencies are shown as estimates.</Note>
+      <Note>Prices and payments are always in Thai baht.</Note>
     </div>
   );
 }

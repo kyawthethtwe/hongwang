@@ -1,4 +1,4 @@
-import { ERROR_CODES, type AuthProvidersDto, type AuthResponse, type GoogleAuthError, type MeDto, type PhoneSendCodeResponse } from '@hongwang/shared';
+import { ERROR_CODES, type AuthProvidersDto, type AuthResponse, type GoogleAuthError, type MeDto } from '@hongwang/shared';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Logger, Post, Query, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -10,8 +10,6 @@ import {
   GoogleCallbackQueryDto,
   GoogleStartQueryDto,
   LoginDto,
-  PhoneSendCodeDto,
-  PhoneVerifyDto,
   RegisterDto,
   ResetPasswordDto,
   VerifyEmailDto,
@@ -93,24 +91,6 @@ export class AuthController {
   @Get('me')
   me(@CurrentUser() user: AuthUser): Promise<MeDto> {
     return this.auth.me(user);
-  }
-
-  @Public()
-  @Throttle(STRICT)
-  @Post('phone/send-code')
-  @HttpCode(200)
-  sendPhoneCode(@Body() body: PhoneSendCodeDto): Promise<PhoneSendCodeResponse> {
-    return this.auth.sendPhoneCode(body.phone);
-  }
-
-  @Public()
-  @Throttle(STRICT)
-  @Post('phone/verify')
-  @HttpCode(200)
-  async verifyPhone(@Body() body: PhoneVerifyDto, @ReqMeta() meta: RequestMeta, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
-    const { response, tokens } = await this.auth.verifyPhone(body, meta);
-    setAuthCookies(res, this.env, tokens);
-    return response;
   }
 
   @Public()

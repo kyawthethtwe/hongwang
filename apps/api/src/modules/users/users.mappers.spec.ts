@@ -10,9 +10,7 @@ function userRow(over: Partial<UserRow> = {}): UserRow {
     passwordHash: '$argon2id$v=19$...',
     firstName: 'Daniel',
     lastName: 'Morris',
-    phone: '+66812345678',
     emailVerifiedAt: created,
-    phoneVerifiedAt: null,
     googleId: null,
     avatarUrl: null,
     about: 'Quiet guest',
@@ -42,16 +40,13 @@ describe('toMeDto', () => {
       email: 'daniel@example.com',
       firstName: 'Daniel',
       lastName: 'Morris',
-      phone: '+66812345678',
       emailVerified: true,
-      phoneVerified: false,
       avatarUrl: null,
       about: 'Quiet guest',
       role: 'user',
       kycStatus: 'none',
       isHost: true,
       locale: 'en',
-      currency: 'THB',
       timezone: 'Asia/Bangkok',
       hasPassword: true,
       passwordChangedAt: created.toISOString(),
@@ -61,12 +56,11 @@ describe('toMeDto', () => {
     expect(JSON.stringify(dto)).not.toMatch(/argon2|g-123|cus_1/);
   });
 
-  it('phone or Google accounts have no password', () => {
-    const dto = toMeDto(userRow({ passwordHash: null, email: null, emailVerifiedAt: null, phoneVerifiedAt: created }), { isHost: false });
+  it('Google accounts have no password', () => {
+    const dto = toMeDto(userRow({ passwordHash: null, emailVerifiedAt: null }), { isHost: false });
     expect(dto.hasPassword).toBe(false);
     expect(dto.passwordChangedAt).toBeNull();
     expect(dto.emailVerified).toBe(false);
-    expect(dto.phoneVerified).toBe(true);
     expect(dto.isHost).toBe(false);
   });
 });

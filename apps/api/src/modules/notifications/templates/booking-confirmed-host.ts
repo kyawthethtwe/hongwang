@@ -1,5 +1,5 @@
 import { button, note, p, renderLayout, type EmailRenderer } from './layout';
-import { bookingSummary, FOOTERS, possessive, shortRange } from './parts';
+import { bookingSummary, FOOTERS, shortRange } from './parts';
 
 /** To the host once the guest has paid. */
 export const render: EmailRenderer<'booking-confirmed-host'> = (d) =>
@@ -8,7 +8,7 @@ export const render: EmailRenderer<'booking-confirmed-host'> = (d) =>
     preheader: `${d.otherName} paid. You earn ${d.payout}.`,
     heading: 'Your room is booked',
     blocks: [
-      p(`Hi ${d.firstName}, ${d.otherName} paid, so ${d.listingTitle} is booked for ${d.checkIn} – ${d.checkOut}. ${possessive(d.otherName)} phone number is now in the reservation.`),
+      p(`Hi ${d.firstName}, ${d.otherName} paid, so ${d.listingTitle} is booked for ${d.checkIn} – ${d.checkOut}. You can message ${d.otherName} from the reservation.`),
       bookingSummary(d, [['You earn', d.payout]]),
       note('Payouts release 24 hours after check-in.'),
       button('View reservation', d.reservationUrl),

@@ -138,7 +138,7 @@ export interface AdminIdentityQueueItemDto {
 }
 
 export interface AdminIdentityDetailDto extends AdminIdentityQueueItemDto {
-  /** "Joined Dec 9 · 1 draft listing · Phone verified" */
+  /** "Joined Dec 9 · 1 draft listing" */
   account: string;
   kycStatus: KycStatus;
   legalName: string;

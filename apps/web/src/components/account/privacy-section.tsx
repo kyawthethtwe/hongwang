@@ -75,7 +75,7 @@ function DeleteAccountDialog() {
         if (!o) setError(null);
       }}
       title="Delete your account?"
-      description="This signs you out everywhere, removes your profile, email and phone number, and takes your listings off Hongwang. It can’t be undone."
+      description="This signs you out everywhere, removes your profile and email, and takes your listings off Hongwang. It can’t be undone."
       trigger={
         <Button variant="danger-outline" className="self-start">
           Delete account

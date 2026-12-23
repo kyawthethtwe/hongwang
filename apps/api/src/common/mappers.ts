@@ -3,7 +3,7 @@ import type { users } from '../database/schema';
 
 type UserRow = typeof users.$inferSelect;
 
-/** What anyone may see about a user. Never includes email or phone. */
+/** What anyone may see about a user. Never includes the email. */
 export function toPublicUser(u: Pick<UserRow, 'id' | 'firstName' | 'lastName' | 'avatarUrl' | 'about' | 'kycStatus' | 'createdAt'>): PublicUserDto {
   const lastInitial = u.lastName ? `${u.lastName[0]!.toUpperCase()}.` : '';
   return {

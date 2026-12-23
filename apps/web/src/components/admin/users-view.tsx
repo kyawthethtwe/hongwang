@@ -25,7 +25,7 @@ export function UsersView() {
     <>
       <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Users</h1>
       <label className="flex max-w-[420px] flex-col gap-1.5 text-sm font-semibold">
-        Search by name, email, phone or booking ref
+        Search by name, email or booking ref
         <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="font-normal" />
       </label>
       {users.isError ? (
@@ -65,7 +65,7 @@ export function UsersView() {
                       <button type="button" className="min-h-11 font-medium text-brand underline-offset-4 hover:underline" onClick={() => setOpen(u.id)}>
                         {u.name}
                       </button>
-                      <span className="block text-xs text-muted">{u.email ?? u.phone}</span>
+                      <span className="block text-xs text-muted">{u.email}</span>
                     </td>
                     <td className={cell}>{u.roles.map((r) => r[0]!.toUpperCase() + r.slice(1)).join(', ')}</td>
                     <td className={cell}>{KYC[u.kycStatus]}</td>
@@ -160,7 +160,7 @@ function UserDetail({ id, onClose }: { id: string | null; onClose: () => void })
   const detail = useAdminUser(id);
   const d = detail.data;
   return (
-    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()} title={d?.name ?? 'User'} description={d ? `${d.email ?? d.phone ?? ''} · joined ${d.joinedAt.slice(0, 7)}` : undefined}>
+    <Dialog open={!!id} onOpenChange={(o) => !o && onClose()} title={d?.name ?? 'User'} description={d ? `${d.email ? `${d.email} · ` : ''}joined ${d.joinedAt.slice(0, 7)}` : undefined}>
       {!d ? (
         <Skeleton className="h-32" />
       ) : (

@@ -39,7 +39,7 @@ export function SecuritySection({ user }: { user: MeDto }) {
               ? user.passwordChangedAt
                 ? `Last changed ${fromNow(user.passwordChangedAt)}`
                 : 'Set'
-              : 'Not set. You sign in with your phone or Google.'
+              : 'Not set. You sign in with Google.'
           }
           action={
             <ChangePasswordDialog

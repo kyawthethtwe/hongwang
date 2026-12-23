@@ -1,6 +1,6 @@
 /**
- * Account deletion against real Postgres: the users_email_or_phone check (migration 0006) lets a
- * deleted user keep neither email nor phone, and the host's listings come down in the same
+ * Account deletion against real Postgres: the users_email_unless_deleted check (migration 0022)
+ * lets only a deleted user have no email, and the host's listings come down in the same
  * transaction (ListingsService.removeAllForHost). Implementation plan, M0 5.2.
  *
  *   DATABASE_URL_TEST=postgres://hongwang:hongwang@localhost:5433/hongwang_test pnpm --filter @hongwang/api test:e2e
@@ -51,9 +51,8 @@ describeDb('UsersService.deleteAccount (real Postgres)', () => {
     await truncateAll(db);
   });
 
-  it('clears email and phone, takes the listings down and ends every session', async () => {
+  it('clears the email, takes the listings down and ends every session', async () => {
     const host = await createUser(db, 'host');
-    await db.update(users).set({ phone: '+66811119999' }).where(eq(users.id, host.id));
     const live = await createListing(db, host.id);
     const draft = await createListing(db, host.id, { status: 'draft', title: 'Half-finished draft' });
     await sessionsService.create(host.id, { userAgent: 'jest', ip: '127.0.0.1' });
@@ -61,7 +60,7 @@ describeDb('UsersService.deleteAccount (real Postgres)', () => {
     await service.deleteAccount(host.id);
 
     const [row] = await db.select().from(users).where(eq(users.id, host.id));
-    expect(row).toMatchObject({ email: null, phone: null, googleId: null, passwordHash: null });
+    expect(row).toMatchObject({ email: null, googleId: null, passwordHash: null });
     expect(row!.deletedAt).toBeInstanceOf(Date);
     const rows = await db.select().from(listings).where(eq(listings.hostId, host.id));
     expect(rows.map((l) => [l.id, l.status, l.deletedAt instanceof Date]).sort()).toEqual(
@@ -134,12 +133,10 @@ describeDb('UsersService.deleteAccount (real Postgres)', () => {
     expect(await db.select().from(hostPayoutAccounts)).toEqual([]);
   });
 
-  it('still refuses an active user with neither email nor phone', async () => {
+  it('still refuses an active user without an email', async () => {
     const user = await createUser(db, 'guest');
-    await expect(
-      db.update(users).set({ email: null, phone: null }).where(eq(users.id, user.id)),
-    ).rejects.toMatchObject({
-      cause: expect.objectContaining({ code: '23514', constraint: 'users_email_or_phone' }),
+    await expect(db.update(users).set({ email: null }).where(eq(users.id, user.id))).rejects.toMatchObject({
+      cause: expect.objectContaining({ code: '23514', constraint: 'users_email_unless_deleted' }),
     });
   });
 });

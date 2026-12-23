@@ -16,6 +16,7 @@ import { pgEnum } from 'drizzle-orm/pg-core';
 
 export const userRoleEnum = pgEnum('user_role', USER_ROLES);
 export const kycStatusEnum = pgEnum('kyc_status', KYC_STATUSES);
+// 'phone_otp' is no longer used; dropping a Postgres enum value means rebuilding the type.
 export const verificationKindEnum = pgEnum('verification_kind', ['email_verify', 'password_reset', 'phone_otp']);
 export const listingStatusEnum = pgEnum('listing_status', LISTING_STATUSES);
 export const roomTypeEnum = pgEnum('room_type', ROOM_TYPES);

@@ -1,8 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  // `phone` and `mask` are separate entries to keep libphonenumber-js out of the root bundle.
-  entry: ['src/index.ts', 'src/phone.ts', 'src/mask.ts'],
+  // `mask` is a separate entry to keep libphonenumber-js out of the root bundle.
+  entry: ['src/index.ts', 'src/mask.ts'],
   format: ['esm', 'cjs'],
   dts: true,
   sourcemap: true,

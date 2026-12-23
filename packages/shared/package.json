@@ -12,11 +12,6 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
-    "./phone": {
-      "types": "./dist/phone.d.ts",
-      "import": "./dist/phone.js",
-      "require": "./dist/phone.cjs"
-    },
     "./mask": {
       "types": "./dist/mask.d.ts",
       "import": "./dist/mask.js",
@@ -25,9 +20,6 @@
   },
   "typesVersions": {
     "*": {
-      "phone": [
-        "./dist/phone.d.ts"
-      ],
       "mask": [
         "./dist/mask.d.ts"
       ]

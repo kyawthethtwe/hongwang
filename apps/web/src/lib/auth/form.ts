@@ -9,9 +9,6 @@ const FIELD_NAMES: Record<string, string> = {
   password: 'a password',
   newPassword: 'a new password',
   currentPassword: 'your current password',
-  phone: 'your mobile number',
-  national: 'your mobile number',
-  code: 'the 6-digit code',
 };
 
 const errorMap: z.core.$ZodErrorMap = (iss) => {

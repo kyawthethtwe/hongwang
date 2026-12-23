@@ -113,10 +113,9 @@ export function BeforeYouBook({ listing }: { listing: ListingDetailDto }) {
           </dd>
         </div>
         <div>
-          <dt className="font-semibold">Contact details stay private</dt>
+          <dt className="font-semibold">The exact address stays private</dt>
           <dd className="m-0 mt-0.5 text-ink-2">
-            The exact address and {listing.host.firstName}’s phone unlock when your booking is confirmed. Until then, message
-            through Hongwang.
+            It unlocks when your booking is confirmed. Until then, message {listing.host.firstName} through Hongwang.
           </dd>
         </div>
         <div>
