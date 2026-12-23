@@ -294,3 +294,8 @@ export function buildCountQuery(conditions: SQL[]): SQL {
 export function buildLongerStayQuery(conditions: SQL[]): SQL {
   return sql`SELECT count(*)::int AS count, min(l.min_months)::int AS "minMonths" FROM listings l WHERE ${whereSql(conditions)}`;
 }
+
+/** A sitemap file holds 50,000 addresses at most; the web app adds its own pages to these. */
+export function buildSitemapQuery(conditions: SQL[]): SQL {
+  return sql`SELECT l.id, l.updated_at AS "updatedAt" FROM listings l WHERE ${whereSql(conditions)} ORDER BY l.updated_at DESC, l.id LIMIT 49000`;
+}

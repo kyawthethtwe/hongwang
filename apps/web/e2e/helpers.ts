@@ -33,7 +33,7 @@ export async function signIn(page: Page, email: string) {
 }
 
 /** The API through the web origin's /api rewrite, with the page's session cookies. */
-async function api<T>(request: APIRequestContext, path: string): Promise<T> {
+export async function api<T>(request: APIRequestContext, path: string): Promise<T> {
   const res = await request.get(`/api${path}`);
   expect(res.ok(), `GET ${path} -> ${res.status()}`).toBe(true);
   return (await res.json()) as T;

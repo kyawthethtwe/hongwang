@@ -78,6 +78,7 @@ const FOOTER_LINKS = [
   ['/search', 'Rooms'],
   ['/search?stay=monthly', 'Monthly stays'],
   ['/host', 'Host a room'],
+  ['/help', 'Help'],
   ['/terms', 'Terms'],
   ['/privacy', 'Privacy'],
 ] as const;
@@ -94,7 +95,8 @@ export function SiteFooter() {
         ))}
       </nav>
       <p className="m-0 w-full text-sm text-muted">
-        A portfolio project, so no real money changes hands. Prices are in Thai baht, before cleaning and service fees.
+        This is a demo site: the rooms, hosts and reviews are made up, and no real money changes hands. Prices are in Thai baht,
+        before cleaning and service fees.
       </p>
     </footer>
   );

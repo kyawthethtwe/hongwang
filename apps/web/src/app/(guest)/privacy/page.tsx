@@ -2,11 +2,13 @@ import { DATA_EXPORT_KEEP_DAYS, IDENTITY_RETENTION_DAYS } from '@hongwang/shared
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { LegalPage, LegalSection } from '@/components/legal/legal-page';
+import { pageMetadata } from '@/lib/seo/metadata';
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Privacy',
   description: 'What Hongwang keeps about you, who sees it, and how to download or delete it.',
-};
+  path: '/privacy',
+});
 
 export default function PrivacyPage() {
   return (

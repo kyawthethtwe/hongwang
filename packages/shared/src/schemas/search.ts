@@ -4,7 +4,7 @@ import type { Satang } from '../money';
 import { MAX_STAY_MONTHS, MIN_STAY_MONTHS, MONTHLY_DEPOSIT_MONTHS, STAY_TYPES } from '../monthly';
 import type { Page } from './common';
 import { isoDateSchema } from './common';
-import type { LatLng, ListingSummaryDto } from './listings';
+import type { LatLng, ListingSummaryDto, TransitInfo } from './listings';
 
 /**
  * Search contract. Owner: Listings & Search module.
@@ -16,6 +16,8 @@ import type { LatLng, ListingSummaryDto } from './listings';
  * `stay=monthly` (design E1): `moveIn` + `months` replace the dates and prices are per month; places
  * whose shortest stay is longer than `months` are counted in `longerStays`.
  *   GET    /search/places         PlacesQuery      -> PlaceDto[]     (area autocomplete, built-in Bangkok list)
+ *   GET    /search/areas          -                -> AreaDto[]      (areas with rooms, most rooms first)
+ *   GET    /search/sitemap        -                -> SitemapRoomDto[]
  *   GET    /saved                 SavedQuery       -> SavedListingDto[]  (dates optional: stayTotal + available)
  *   GET    /saved/ids             -                -> string[]
  *   PUT    /saved/:listingId      -                -> 204
@@ -93,6 +95,25 @@ export interface PlaceDto {
   center: LatLng;
   /** 'west,south,east,north' */
   bbox: string;
+}
+
+/** An area with rooms to show: a home page tile, its own page (/bangkok/ari) and a sitemap entry. */
+export interface AreaDto extends Pick<PlaceDto, 'slug' | 'name' | 'station' | 'center'> {
+  rooms: number;
+  /** Cheapest and dearest night. */
+  priceFrom: Satang;
+  priceTo: Satang;
+  monthly: { rooms: number; priceFrom: Satang } | null;
+  /** The shortest walk from one of its rooms. */
+  nearest: TransitInfo | null;
+  /** Newest change to one of its rooms, ISO timestamp. */
+  updatedAt: string;
+}
+
+/** A published room, for sitemap.xml. */
+export interface SitemapRoomDto {
+  id: string;
+  updatedAt: string;
 }
 
 export const savedQuerySchema = z.object({

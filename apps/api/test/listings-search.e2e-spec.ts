@@ -79,6 +79,15 @@ describeDb('search, availability, saved and host calendar (real Postgres)', () =
       expect((await titles({ place: 'bangkok' })).sort()).toEqual(['Ari studio', 'Thong Lo 1-bed']);
     });
 
+    it('lists areas and the sitemap from published rooms only', async () => {
+      const ari = await createListing(app.db, host.id, { title: 'Ari studio', basePrice: 90_000, ...ARI });
+      await createListing(app.db, host.id, { title: 'Ari draft', status: 'draft', basePrice: 10_000, ...ARI });
+      await createListing(app.db, host.id, { title: 'Ari deleted', deletedAt: new Date(), ...ARI });
+
+      expect(await search.areas()).toEqual([expect.objectContaining({ slug: 'ari', station: 'BTS Ari', rooms: 1, priceFrom: 90_000 })]);
+      expect(await search.sitemap()).toEqual([{ id: ari.id, updatedAt: ari.updatedAt.toISOString() }]);
+    });
+
     it('hides rooms whose nights are held or blocked, but not ones with only a request', async () => {
       const held = await createListing(app.db, host.id, { title: 'Held', ...ARI });
       const blocked = await createListing(app.db, host.id, { title: 'Blocked', ...ARI });
