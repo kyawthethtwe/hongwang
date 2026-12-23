@@ -22,7 +22,7 @@ export function RentSection({ booking: b }: { booking: BookingDto }) {
 
   return (
     <section aria-labelledby="rent-title" className="flex flex-col gap-4">
-      <h2 id="rent-title" className="m-0 text-xl font-semibold">
+      <h2 id="rent-title" className="m-0 font-display text-xl font-medium">
         Rent
       </h2>
       <RentBanner schedule={s} booking={b} />

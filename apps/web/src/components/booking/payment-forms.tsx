@@ -150,10 +150,10 @@ export function SimulatedPayForm({
         </div>
       )}
       {method === 'promptpay' && (
-        <div className="flex flex-wrap items-center gap-5 rounded-[14px] bg-canvas p-5">
+        <div className="flex flex-wrap items-center gap-5 rounded-card bg-canvas p-5">
           <div
             aria-hidden
-            className="flex size-[168px] flex-col items-center justify-center gap-2 rounded-[12px] border-2 border-dashed border-disabled bg-surface text-center text-[13px] text-ink-2"
+            className="flex size-[168px] flex-col items-center justify-center gap-2 rounded-button border-2 border-dashed border-disabled bg-surface text-center text-[13px] text-ink-2"
           >
             <QrCode className="size-10" />
             QR code

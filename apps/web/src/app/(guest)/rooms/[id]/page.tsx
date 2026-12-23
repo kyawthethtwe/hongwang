@@ -4,18 +4,24 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { getPlaces } from '@/components/areas/area-data';
+import { areaPath } from '@/components/areas/area-text';
 import { ListingAvailability } from '@/components/listings/listing-availability';
 import { AboutPlace, Amenities, BeforeYouBook, HostSummary } from '@/components/listings/listing-details';
 import { ListingGallery } from '@/components/listings/listing-gallery';
 import { MonthlyGlance } from '@/components/listings/monthly-glance';
 import { ReserveCardSlot } from '@/components/listings/reserve-card-slot';
+import { roomSummary } from '@/components/listings/room-summary';
 import { SavePill } from '@/components/listings/save-button';
 import { ListingReviews } from '@/components/reviews/listing-reviews';
 import { ShareButton } from '@/components/listings/share-button';
 import { LocationMap } from '@/components/map';
 import { loadSearchParams, serializeSearch } from '@/components/search/search-params';
+import { JsonLd } from '@/components/seo/json-ld';
 import { serverFetch } from '@/lib/api/server';
 import { pluralize } from '@/lib/format';
+import { breadcrumbJsonLd, HOME, roomJsonLd } from '@/lib/seo/json-ld';
+import { pageMetadata } from '@/lib/seo/metadata';
 
 type Props = {
   params: Promise<{ id: string }>;
@@ -33,29 +39,35 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const listing = await getListing(id);
   if (!listing) return { title: 'Room not found' };
-  const description = listing.description.slice(0, 160) || `${listing.title} in ${listing.area}, Bangkok`;
-  return {
-    title: listing.title,
-    description,
-    openGraph: {
-      title: listing.title,
-      description,
-      images: listing.coverPhotoUrl ? [{ url: listing.coverPhotoUrl }] : undefined,
-    },
-  };
+  return pageMetadata({
+    title: listing.title.includes(listing.area) ? listing.title : `${listing.title}, ${listing.area}`,
+    description: roomSummary(listing),
+    path: `/rooms/${listing.id}`,
+    picture: listing.coverPhotoUrl ? { url: listing.coverPhotoUrl, alt: listing.title } : null,
+  });
 }
 
 /** Listing detail (design A2). */
 export default async function RoomPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const [listing, search] = await Promise.all([getListing(id), loadSearchParams(searchParams)]);
+  const [listing, search, places] = await Promise.all([getListing(id), loadSearchParams(searchParams), getPlaces().catch(() => [])]);
   if (!listing) notFound();
 
   const backHref = `/search${serializeSearch(search)}`;
-  const where = [listing.area, listing.district, listing.province].filter((v, i, a) => v && a.indexOf(v) === i).join(', ');
+  const [area, ...city] = [listing.area, listing.district, listing.province].filter((v, i, a) => v && a.indexOf(v) === i);
+  const where = [area, ...city].join(', ');
+  const place = places.find((p) => p.name === listing.area);
 
   return (
     <div className="mx-auto box-border max-w-[1200px] px-4 pt-5 pb-14 sm:px-10">
+      <JsonLd data={roomJsonLd(listing)} />
+      <JsonLd
+        data={breadcrumbJsonLd([
+          HOME,
+          ...(place ? [{ name: `Rooms in ${place.name}`, path: areaPath(place.slug) }] : []),
+          { name: listing.title, path: `/rooms/${listing.id}` },
+        ])}
+      />
       <Link href={backHref} className="inline-flex min-h-11 items-center gap-1.5 font-medium no-underline">
         <ChevronLeft aria-hidden className="size-[18px]" />
         Back to results
@@ -63,7 +75,7 @@ export default async function RoomPage({ params, searchParams }: Props) {
 
       <div className="mt-2 mb-5 flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1.5">
-          <h1 className="m-0 font-display text-[30px] leading-[1.15] font-bold tracking-[-0.02em] sm:text-4xl">{listing.title}</h1>
+          <h1 className="m-0 font-display text-[30px] leading-[1.15] font-medium tracking-[-0.01em] sm:text-4xl">{listing.title}</h1>
           <p className="m-0 flex flex-wrap items-center gap-2 text-ink-2">
             {listing.rating !== null ? (
               <>
@@ -77,8 +89,13 @@ export default async function RoomPage({ params, searchParams }: Props) {
             ) : (
               <span className="font-semibold text-ink">New</span>
             )}
-            <span aria-hidden>·</span>
-            <span>{where}</span>
+            <span aria-hidden className="max-sm:hidden">
+              ·
+            </span>
+            <span className="max-sm:w-full">
+              {place ? <Link href={areaPath(place.slug)}>{area}</Link> : area}
+              {city.map((c) => `, ${c}`)}
+            </span>
           </p>
         </div>
         <div className="flex gap-2">
@@ -105,7 +122,7 @@ export default async function RoomPage({ params, searchParams }: Props) {
           <BeforeYouBook listing={listing} />
           <ListingReviews listingId={listing.id} rating={listing.rating} count={listing.reviewCount} />
           <section aria-labelledby="location-title" className="pt-7">
-            <h2 id="location-title" className="m-0 mb-1 text-xl font-semibold">
+            <h2 id="location-title" className="m-0 mb-1 font-display text-xl font-medium">
               Where you’ll be
             </h2>
             <p className="m-0 mb-4 text-muted">{where}. The exact address is shared after your booking is confirmed.</p>

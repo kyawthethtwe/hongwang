@@ -86,7 +86,7 @@ export function SavedRooms() {
         title="Nothing saved yet"
         action={
           <Button asChild size="lg" className="mt-1.5">
-            <Link href="/">Explore rooms</Link>
+            <Link href="/search">Explore rooms</Link>
           </Button>
         }
       >
@@ -95,13 +95,14 @@ export function SavedRooms() {
     );
   } else {
     body = (
-      <div className={grid}>
+      <div className={cn(grid, stay && 'gap-y-10 pt-3')}>
         {items.map((item, i) => (
           <ListingCard
             key={item.id}
             listing={item}
             href={`/rooms/${item.id}${roomQuery}`}
             nights={stay?.nights ?? null}
+            free={item.available}
             action={
               <button
                 type="button"

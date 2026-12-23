@@ -1,73 +1,113 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
 
 /*
- * Hongwang design tokens, taken from the design canvas (linked in docs/architecture.md).
+ * Hongwang design tokens: the enamel "ห้องว่าง" (room free) sign outside Bangkok buildings.
  * Use these utilities (bg-brand, text-ink, border-line, rounded-card ...) instead of raw hex.
  */
 @theme {
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-inter), sans-serif;
+  --font-sans: var(--font-anuphan), system-ui, sans-serif;
+  --font-display: var(--font-mitr), var(--font-anuphan), sans-serif;
 
-  /* brand (the accent: buttons, logo tile, selected states, links) */
-  --color-brand: #0f6b63;
-  --color-brand-hover: #0a4f49;
-  --color-brand-soft: #e3efec;
-  --color-brand-line: #a9cfc7;
-  --color-brand-ink: #0a3f3a;
+  /* brand: the sign's enamel blue (buttons, links, selected states, booked nights) */
+  --color-brand: #1e3fbf;
+  --color-brand-hover: #17319b;
+  --color-brand-soft: #e1e9fd;
+  --color-brand-line: #a9bdf5;
+  --color-brand-ink: #142c8a;
+  /* the sign's lettering; never text on white */
+  --color-sign: #ffcb1f;
 
   /* text */
-  --color-ink: #142020;
-  --color-ink-2: #3e4a48;
-  --color-muted: #5a6664;
-  --color-placeholder: #6b7573;
-  --color-disabled: #9aa3a1;
+  --color-ink: #111c55;
+  --color-ink-2: #2a3673;
+  --color-muted: #4c5788;
+  --color-placeholder: #626c9b;
+  --color-disabled: #99a2c4;
 
   /* lines and surfaces */
-  --color-line: #e3e5e1;
-  --color-line-strong: #c9cfca;
-  --color-line-card: #d5d9d4;
-  --color-line-soft: #eef0ed;
+  --color-line: #d7def2;
+  --color-line-strong: #8390c8;
+  --color-line-card: #cbd5f0;
+  --color-line-soft: #eaeffc;
   --color-surface: #ffffff;
-  --color-canvas: #f6f7f5; /* host + admin page background */
-  --color-subtle: #eef1ee; /* active nav pill */
-  --color-map: #e6ece6;
+  --color-canvas: #f3f6fe; /* host + admin page background */
+  --color-subtle: #e5ebfb; /* active nav item, hover */
+  --color-sky: #cfdcfa; /* home hero, footer */
+  --color-map: #dfe7f7;
 
   /* status tones */
-  --color-warn-bg: #fdf1dc;
-  --color-warn-line: #efcf92;
-  --color-warn-ink: #6b4500;
-  --color-warn-icon: #8a5a00;
-  /* Review stars (design B4) */
-  --color-star: #e0a100;
-  --color-star-line: #b07e00;
-  --color-danger-bg: #fbe9e7;
-  --color-danger-line: #ebb8b1;
-  --color-danger-ink: #5c1a12;
-  --color-danger: #b4472a;
-  --color-info-bg: #e6e9f2;
-  --color-info-line: #c5cce0;
-  --color-info-ink: #1e2c55;
-  --color-heart: #c8324b;
-  /* host calendar: payment hold nights (design C2, C5) */
-  --color-hold: #f0a92e;
-  --color-hold-ink: #3a2600;
+  --color-warn-bg: #fff4cf;
+  --color-warn-line: #f0d06a;
+  --color-warn-ink: #573f00;
+  --color-warn-icon: #8a6400;
+  --color-star: #eeb000;
+  --color-star-line: #a87a00;
+  --color-danger-bg: #fdeaec;
+  --color-danger-line: #f1b9c0;
+  --color-danger-ink: #6e1022;
+  --color-danger: #c0243c;
+  --color-danger-hover: #9b1a2f;
+  --color-info-bg: #dff3f3;
+  --color-info-line: #a2d5d7;
+  --color-info-ink: #0b4a50;
+  --color-heart: #d6274f;
+  /* host calendar: payment hold nights */
+  --color-hold: #ffcb1f;
+  --color-hold-ink: #3a2a00;
 
-  /* placeholder photo tints from the design */
-  --color-tint-1: #dce7e3;
-  --color-tint-2: #e8e2d6;
-  --color-tint-3: #dde3ec;
-  --color-tint-4: #e3e8d8;
-  --color-tint-5: #eadbd3;
-  --color-tint-6: #dce4e8;
+  /* placeholder photo tints */
+  --color-tint-1: #dbe5fc;
+  --color-tint-2: #fdf0c4;
+  --color-tint-3: #dfe3f5;
+  --color-tint-4: #d9eef0;
+  --color-tint-5: #fbe3e2;
+  --color-tint-6: #e6e4fa;
 
-  --radius-field: 10px;
-  --radius-button: 12px;
-  --radius-card: 16px;
-  --radius-panel: 18px;
-  --radius-sheet: 20px;
+  --radius-small: 5px;
+  --radius-field: 8px;
+  --radius-button: 8px;
+  --radius-card: 10px;
+  --radius-panel: 12px;
+  --radius-sheet: 14px;
 
-  --shadow-pop: 0 1px 4px rgb(20 32 32 / 0.16);
-  --shadow-float: 0 8px 28px rgb(20 32 32 / 0.14);
+  --shadow-pop: 0 1px 4px rgb(17 28 85 / 0.18);
+  --shadow-float: 0 10px 30px rgb(17 28 85 / 0.16);
+
+  --ease-sign: cubic-bezier(0.4, 0, 0.15, 1);
+  --animate-sign-swing: sign-swing 2.6s cubic-bezier(0.3, 0, 0.3, 1) 0.25s both;
+  --animate-sign-nudge: sign-nudge 1s cubic-bezier(0.3, 0, 0.3, 1);
+  --animate-pop: pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  /* A hung sign settling after someone lets go of it. */
+  @keyframes sign-swing {
+    0% { transform: rotate(9deg); }
+    22% { transform: rotate(-6deg); }
+    44% { transform: rotate(3.6deg); }
+    66% { transform: rotate(-1.8deg); }
+    84% { transform: rotate(0.7deg); }
+    100% { transform: none; }
+  }
+  @keyframes sign-nudge {
+    30% { transform: rotate(-5deg); }
+    60% { transform: rotate(3deg); }
+    85% { transform: rotate(-1deg); }
+  }
+  @keyframes pop {
+    0% { transform: scale(0.7); }
+    100% { transform: none; }
+  }
+}
+
+/* Read by tokenColor() for the map's paint; outside @theme, which drops tokens no class uses. */
+:root {
+  --map-land: #eef3fd;
+  --map-water: #b4c9f6;
+  --map-park: #d8ebe4;
+  --map-building: #e3eafa;
+  --map-road: #ffffff;
+  --map-road-edge: #d3dcf3;
+  --map-label: #4c5788;
 }
 
 @layer base {
@@ -76,7 +116,7 @@
   }
   body {
     @apply bg-surface text-ink font-sans antialiased;
-    font-size: 15px;
+    font-size: 16px;
     line-height: 1.5;
   }
   a {
@@ -97,6 +137,37 @@
   h2,
   h3 {
     text-wrap: balance;
+  }
+}
+
+/* A room card's photo growing into the room page, and shrinking back. */
+::view-transition-group(.room-photo) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-sign);
+}
+::view-transition-old(.room-photo),
+::view-transition-new(.room-photo) {
+  height: 100%;
+  overflow: clip;
+  object-fit: cover;
+  border-radius: var(--radius-card);
+}
+
+/* Unlayered, so it wins over every animation and transition utility. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 

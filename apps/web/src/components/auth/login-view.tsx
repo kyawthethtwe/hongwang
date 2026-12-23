@@ -6,10 +6,10 @@ import { parseAsStringLiteral, useQueryState } from 'nuqs';
 import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { buttonVariants } from '@/components/ui/button';
+import { Segmented } from '@/components/ui/segmented';
 import { Banner } from '@/components/ui/feedback';
 import { useProviders } from '@/lib/auth/queries';
 import { useSession, useSetSession } from '@/lib/auth/session';
-import { cn } from '@/lib/utils';
 import { AuthCard, AuthHeading, LegalNote } from './auth-card';
 import { ForgotPasswordForm } from './forgot-password-form';
 import { SignInForm } from './sign-in-form';
@@ -62,22 +62,16 @@ export function LoginView({ next, error }: { next: string | null; error: string 
   return (
     <AuthCard>
       {showTabs && (
-        <div className="grid grid-cols-2 gap-1 rounded-[14px] bg-subtle p-1">
-          {(['signin', 'signup'] as const).map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === m}
-              onClick={go(m)}
-              className={cn(
-                'min-h-11 cursor-pointer rounded-field border-0 font-semibold text-ink transition-colors',
-                mode === m ? 'bg-surface shadow-pop' : 'bg-transparent hover:bg-surface/60',
-              )}
-            >
-              {m === 'signin' ? 'Sign in' : 'Create account'}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label="Sign in or create an account"
+          value={mode === 'signup' ? 'signup' : 'signin'}
+          options={[
+            ['signin', 'Sign in'],
+            ['signup', 'Create account'],
+          ]}
+          onChange={(m) => go(m)()}
+          className="grid"
+        />
       )}
 
       <AuthHeading title={COPY[mode][0]} subtitle={COPY[mode][1]} />

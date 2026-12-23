@@ -172,7 +172,7 @@ export function EditorView({ id }: { id: string }) {
               className="box-border flex min-w-0 flex-[999_1_560px] flex-col gap-5 rounded-sheet border border-line bg-surface p-5 sm:p-7"
             >
               <div>
-                <h1 id="section-title" className="m-0 font-display text-[28px] leading-[1.2] font-bold tracking-[-0.02em]">
+                <h1 id="section-title" className="m-0 font-display text-[28px] leading-[1.2] font-medium tracking-[-0.01em]">
                   {STEP_META[step].title}
                 </h1>
                 <p className="m-0 mt-1 text-ink-2">{STEP_META[step].hint}</p>

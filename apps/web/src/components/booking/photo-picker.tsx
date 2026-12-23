@@ -73,7 +73,7 @@ export function PhotoPicker({ uploads, legend, hint, error }: { uploads: PhotoUp
       {photos.length > 0 && (
         <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4">
           {photos.map((p, i) => (
-            <li key={p.id} className="relative overflow-hidden rounded-[10px] border border-line">
+            <li key={p.id} className="relative overflow-hidden rounded-field border border-line">
               {/* eslint-disable-next-line @next/next/no-img-element -- a local blob preview */}
               <img src={p.preview} alt={`Photo ${i + 1}`} className="block h-24 w-full object-cover" />
               <span className="block px-2 py-1 text-xs text-ink-2" role={p.error ? 'alert' : undefined}>

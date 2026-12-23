@@ -61,7 +61,7 @@ export function AvailabilitySection(props: SectionProps) {
         control={control}
         name="instantBook"
         render={({ field }) => (
-          <div className="flex items-start gap-3 rounded-[14px] border border-line-card px-4 py-3.5">
+          <div className="flex items-start gap-3 rounded-card border border-line-card px-4 py-3.5">
             <span className="flex-1">
               <label htmlFor={switchId} className="block cursor-pointer font-semibold">
                 Instant book

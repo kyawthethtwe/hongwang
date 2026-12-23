@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils';
 
 /** Section heading on /account (design B6: 22px, semibold). */
 export function SectionHeading({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn('m-0 text-[22px] font-semibold', className)} {...props} />;
+  return <h2 className={cn('m-0 font-display text-[22px] font-medium', className)} {...props} />;
 }
 
 /** "Password / Last changed 3 months ago .......... [Change password]" row. */

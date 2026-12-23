@@ -53,7 +53,7 @@ function PhotoTile({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={photo.url} alt={photo.caption ?? `Photo ${index + 1}`} className="size-full object-cover" />
         {index === 0 && (
-          <span className="absolute top-2 left-2 rounded-full bg-surface px-2 py-[3px] text-xs font-semibold">Cover photo</span>
+          <span className="absolute top-2 left-2 rounded-small bg-surface px-2 py-[3px] text-xs font-semibold">Cover photo</span>
         )}
         <button
           type="button"
@@ -86,7 +86,7 @@ function PhotoTile({
             const next = caption.trim() || null;
             if (next !== (photo.caption ?? null)) onCaption(next);
           }}
-          className="min-h-10 rounded-[8px] border border-line-strong px-2.5 text-sm font-normal text-ink focus:border-brand focus:outline-none"
+          className="min-h-10 rounded-small border border-line-strong px-2.5 text-sm font-normal text-ink focus:border-brand focus:outline-none"
         />
       </label>
     </figure>

@@ -17,7 +17,7 @@ export function ShareButton() {
     <button
       type="button"
       onClick={share}
-      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-line-strong bg-surface px-4 font-medium text-ink hover:bg-canvas"
+      className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-field border border-line-strong bg-surface px-4 font-medium text-ink hover:bg-canvas"
     >
       <Share aria-hidden className="size-[18px]" />
       Share

@@ -94,7 +94,7 @@ function Header({ thread: t }: { thread: ThreadDto }) {
           <ChevronLeft aria-hidden className="size-5" />
         </Link>
         <div className="min-w-0">
-          <h2 className="m-0 truncate text-lg font-semibold">{t.other.displayName}</h2>
+          <h2 className="m-0 truncate font-display text-lg font-medium">{t.other.displayName}</h2>
           <p className="m-0 truncate text-sm text-muted">{threadContext(t)}</p>
         </div>
       </div>
@@ -145,7 +145,7 @@ function ReportButton({ thread: t }: { thread: ThreadDto }) {
           <Button variant="outline" onClick={() => setOpen(false)}>
             Cancel
           </Button>
-          <Button type="submit" variant="dark" loading={report.isPending} disabled={!reason.trim()}>
+          <Button type="submit" loading={report.isPending} disabled={!reason.trim()}>
             Send report
           </Button>
         </DialogFooter>
@@ -220,7 +220,7 @@ function MessageList({
       {loading ? (
         [0, 1, 2].map((i) => (
           <li key={i} className={cn('flex', i % 2 ? 'justify-end' : 'justify-start')}>
-            <Skeleton className="h-14 w-2/3 rounded-[16px]" />
+            <Skeleton className="h-14 w-2/3 rounded-card" />
           </li>
         ))
       ) : error ? (
@@ -255,7 +255,7 @@ function Bubble({ m, name, seen }: { m: MessageDto; name: string; seen: boolean 
       <div className={cn('flex max-w-[85%] flex-col gap-1 sm:max-w-[70%]', m.mine ? 'items-end' : 'items-start')}>
         <p
           className={cn(
-            'm-0 rounded-[16px] px-3.5 py-2.5 break-words whitespace-pre-wrap',
+            'm-0 rounded-card px-3.5 py-2.5 break-words whitespace-pre-wrap',
             m.mine ? 'bg-brand text-white' : 'border border-line bg-surface text-ink',
           )}
         >
@@ -334,8 +334,8 @@ function ConversationSkeleton({ className }: { className?: string }) {
         <Skeleton className="mt-2 h-4 w-64" />
       </div>
       <div className="flex flex-1 flex-col gap-3 bg-canvas p-6">
-        <Skeleton className="h-14 w-2/3 rounded-[16px]" />
-        <Skeleton className="h-14 w-1/2 self-end rounded-[16px]" />
+        <Skeleton className="h-14 w-2/3 rounded-card" />
+        <Skeleton className="h-14 w-1/2 self-end rounded-card" />
       </div>
     </section>
   );

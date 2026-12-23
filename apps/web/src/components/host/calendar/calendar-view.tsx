@@ -113,7 +113,7 @@ export function CalendarView() {
           <section
             aria-label={monthLabel}
             aria-busy={calendar.isFetching}
-            className="min-w-0 flex-[999_1_640px] rounded-panel border border-line bg-surface p-4"
+            className="min-w-0 flex-[999_1_640px] rounded-panel border border-line bg-surface p-2.5 sm:p-4"
           >
             {cal ? (
               <MonthGrid days={cal.days} today={today} selected={selected} onSelectedChange={setSelected} />
@@ -139,7 +139,7 @@ export function CalendarView() {
               />
             ) : (
               <>
-                <h2 className="m-0 text-lg font-semibold">Pricing and settings</h2>
+                <h2 className="m-0 font-display text-lg font-medium">Pricing and settings</h2>
                 {cal ? (
                   <dl className="m-0 flex flex-col gap-2.5">
                     <div className="flex justify-between gap-3">

@@ -8,6 +8,7 @@ import type { LatLng, PlaceDto } from '@hongwang/shared';
 interface PlaceDef {
   slug: string;
   name: string;
+  station?: string;
   lat: number;
   lng: number;
   radiusKm: number;
@@ -16,27 +17,27 @@ interface PlaceDef {
 }
 
 const PLACE_DEFS: PlaceDef[] = [
-  { slug: 'ari', name: 'Ari', lat: 13.7797, lng: 100.5446, radiusKm: 2, aliases: ['aree', 'phahon yothin'] },
-  { slug: 'saphan-khwai', name: 'Saphan Khwai', lat: 13.7937, lng: 100.5497, radiusKm: 1.5, aliases: ['saphan kwai', 'pradiphat'] },
-  { slug: 'sanam-pao', name: 'Sanam Pao', lat: 13.7726, lng: 100.5422, radiusKm: 1.2 },
-  { slug: 'pradiphat', name: 'Pradiphat', lat: 13.7889, lng: 100.5403, radiusKm: 1.2, aliases: ['pradipat'] },
-  { slug: 'victory-monument', name: 'Victory Monument', lat: 13.7649, lng: 100.5383, radiusKm: 1.5, aliases: ['anusawari', 'phaya thai'] },
-  { slug: 'siam', name: 'Siam', lat: 13.7456, lng: 100.5341, radiusKm: 1.5, aliases: ['pathum wan', 'chit lom', 'ratchaprasong'] },
-  { slug: 'asok', name: 'Asok', lat: 13.737, lng: 100.5603, radiusKm: 1.5, aliases: ['asoke', 'sukhumvit', 'nana', 'sukhumvit 21'] },
-  { slug: 'phrom-phong', name: 'Phrom Phong', lat: 13.7305, lng: 100.5697, radiusKm: 1.2, aliases: ['phromphong', 'prompong', 'sukhumvit 39'] },
-  { slug: 'thong-lo', name: 'Thong Lo', lat: 13.7242, lng: 100.5785, radiusKm: 1.5, aliases: ['thonglor', 'thong lor', 'thonglo', 'sukhumvit 55'] },
-  { slug: 'ekkamai', name: 'Ekkamai', lat: 13.7196, lng: 100.5851, radiusKm: 1.5, aliases: ['ekamai', 'sukhumvit 63'] },
-  { slug: 'on-nut', name: 'On Nut', lat: 13.7056, lng: 100.601, radiusKm: 1.5, aliases: ['onnut', 'phra khanong'] },
-  { slug: 'silom', name: 'Silom', lat: 13.7286, lng: 100.5343, radiusKm: 1.5, aliases: ['sala daeng', 'saladaeng', 'lumphini'] },
-  { slug: 'sathorn', name: 'Sathorn', lat: 13.721, lng: 100.529, radiusKm: 1.5, aliases: ['sathon', 'chong nonsi'] },
-  { slug: 'bang-rak', name: 'Bang Rak', lat: 13.7262, lng: 100.518, radiusKm: 1.2, aliases: ['bangrak', 'si phraya', 'sam yan'] },
-  { slug: 'charoen-krung', name: 'Charoen Krung', lat: 13.731, lng: 100.514, radiusKm: 1.2, aliases: ['charoenkrung', 'new road'] },
-  { slug: 'talat-noi', name: 'Talat Noi', lat: 13.7334, lng: 100.5137, radiusKm: 0.8, aliases: ['talad noi', 'talat noi'] },
-  { slug: 'yaowarat', name: 'Yaowarat', lat: 13.74, lng: 100.509, radiusKm: 1.2, aliases: ['chinatown', 'samphanthawong', 'wat mangkon'] },
-  { slug: 'old-town', name: 'Old Town', lat: 13.7525, lng: 100.4935, radiusKm: 2, aliases: ['rattanakosin', 'khao san', 'banglamphu', 'phra nakhon'] },
-  { slug: 'ratchada', name: 'Ratchada', lat: 13.766, lng: 100.5715, radiusKm: 2, aliases: ['ratchadaphisek', 'huai khwang', 'thailand cultural centre'] },
-  { slug: 'chatuchak', name: 'Chatuchak', lat: 13.7999, lng: 100.5534, radiusKm: 2, aliases: ['jatujak', 'mo chit', 'mochit'] },
-  { slug: 'riverside', name: 'Riverside', lat: 13.7187, lng: 100.5143, radiusKm: 2, aliases: ['chao phraya', 'saphan taksin', 'khlong san', 'iconsiam'] },
+  { slug: 'ari', name: 'Ari', station: 'BTS Ari', lat: 13.7797, lng: 100.5446, radiusKm: 2, aliases: ['aree', 'phahon yothin'] },
+  { slug: 'saphan-khwai', name: 'Saphan Khwai', station: 'BTS Saphan Khwai', lat: 13.7937, lng: 100.5497, radiusKm: 1.5, aliases: ['saphan kwai', 'pradiphat'] },
+  { slug: 'sanam-pao', name: 'Sanam Pao', station: 'BTS Sanam Pao', lat: 13.7726, lng: 100.5422, radiusKm: 1.2 },
+  { slug: 'pradiphat', name: 'Pradiphat', station: 'BTS Saphan Khwai', lat: 13.7889, lng: 100.5403, radiusKm: 1.2, aliases: ['pradipat'] },
+  { slug: 'victory-monument', name: 'Victory Monument', station: 'BTS Victory Monument', lat: 13.7649, lng: 100.5383, radiusKm: 1.5, aliases: ['anusawari', 'phaya thai'] },
+  { slug: 'siam', name: 'Siam', station: 'BTS Siam', lat: 13.7456, lng: 100.5341, radiusKm: 1.5, aliases: ['pathum wan', 'chit lom', 'ratchaprasong'] },
+  { slug: 'asok', name: 'Asok', station: 'BTS Asok, MRT Sukhumvit', lat: 13.737, lng: 100.5603, radiusKm: 1.5, aliases: ['asoke', 'sukhumvit', 'nana', 'sukhumvit 21'] },
+  { slug: 'phrom-phong', name: 'Phrom Phong', station: 'BTS Phrom Phong', lat: 13.7305, lng: 100.5697, radiusKm: 1.2, aliases: ['phromphong', 'prompong', 'sukhumvit 39'] },
+  { slug: 'thong-lo', name: 'Thong Lo', station: 'BTS Thong Lo', lat: 13.7242, lng: 100.5785, radiusKm: 1.5, aliases: ['thonglor', 'thong lor', 'thonglo', 'sukhumvit 55'] },
+  { slug: 'ekkamai', name: 'Ekkamai', station: 'BTS Ekkamai', lat: 13.7196, lng: 100.5851, radiusKm: 1.5, aliases: ['ekamai', 'sukhumvit 63'] },
+  { slug: 'on-nut', name: 'On Nut', station: 'BTS On Nut', lat: 13.7056, lng: 100.601, radiusKm: 1.5, aliases: ['onnut', 'phra khanong'] },
+  { slug: 'silom', name: 'Silom', station: 'BTS Sala Daeng, MRT Si Lom', lat: 13.7286, lng: 100.5343, radiusKm: 1.5, aliases: ['sala daeng', 'saladaeng', 'lumphini'] },
+  { slug: 'sathorn', name: 'Sathorn', station: 'BTS Chong Nonsi', lat: 13.721, lng: 100.529, radiusKm: 1.5, aliases: ['sathon', 'chong nonsi'] },
+  { slug: 'bang-rak', name: 'Bang Rak', station: 'MRT Sam Yan', lat: 13.7262, lng: 100.518, radiusKm: 1.2, aliases: ['bangrak', 'si phraya', 'sam yan'] },
+  { slug: 'charoen-krung', name: 'Charoen Krung', station: 'BTS Saphan Taksin', lat: 13.731, lng: 100.514, radiusKm: 1.2, aliases: ['charoenkrung', 'new road'] },
+  { slug: 'talat-noi', name: 'Talat Noi', station: 'MRT Hua Lamphong', lat: 13.7334, lng: 100.5137, radiusKm: 0.8, aliases: ['talad noi', 'talat noi'] },
+  { slug: 'yaowarat', name: 'Yaowarat', station: 'MRT Wat Mangkon', lat: 13.74, lng: 100.509, radiusKm: 1.2, aliases: ['chinatown', 'samphanthawong', 'wat mangkon'] },
+  { slug: 'old-town', name: 'Old Town', station: 'MRT Sam Yot', lat: 13.7525, lng: 100.4935, radiusKm: 2, aliases: ['rattanakosin', 'khao san', 'banglamphu', 'phra nakhon'] },
+  { slug: 'ratchada', name: 'Ratchada', station: 'MRT Huai Khwang', lat: 13.766, lng: 100.5715, radiusKm: 2, aliases: ['ratchadaphisek', 'huai khwang', 'thailand cultural centre'] },
+  { slug: 'chatuchak', name: 'Chatuchak', station: 'BTS Mo Chit, MRT Chatuchak Park', lat: 13.7999, lng: 100.5534, radiusKm: 2, aliases: ['jatujak', 'mo chit', 'mochit'] },
+  { slug: 'riverside', name: 'Riverside', station: 'BTS Krung Thon Buri', lat: 13.7187, lng: 100.5143, radiusKm: 2, aliases: ['chao phraya', 'saphan taksin', 'khlong san', 'iconsiam'] },
   { slug: 'bangkok', name: 'Bangkok', lat: 13.7563, lng: 100.5018, radiusKm: 25, aliases: ['krung thep', 'bkk', 'all of bangkok'] },
 ];
 
@@ -77,12 +78,18 @@ export const BANGKOK_PLACES: readonly PlaceDto[] = PLACE_DEFS.map((p) => ({
   slug: p.slug,
   name: p.name,
   label: p.slug === 'bangkok' ? 'Bangkok, Thailand' : `${p.name}, Bangkok`,
+  station: p.station ?? null,
   center: { lat: p.lat, lng: p.lng },
   bbox: bboxAround({ lat: p.lat, lng: p.lng }, p.radiusKm),
 }));
 
 const BY_SLUG = new Map(BANGKOK_PLACES.map((p) => [p.slug, p]));
-const ALIASES = new Map(PLACE_DEFS.map((p) => [p.slug, [p.name, ...(p.aliases ?? [])].map(normalize)]));
+const ALIASES = new Map(PLACE_DEFS.map((p) => [p.slug, [p.name, ...(p.aliases ?? []), ...stationNames(p.station)].map(normalize)]));
+
+/** 'BTS Asok, MRT Sukhumvit' -> ['Asok', 'Sukhumvit'], so a station name finds its area. */
+function stationNames(station = ''): string[] {
+  return station.split(', ').filter(Boolean).map((s) => s.replace(/^(BTS|MRT) /, ''));
+}
 
 /** Lowercase, no accents, no punctuation or spaces: "Thong-Lo " -> "thonglo". */
 export function normalize(s: string): string {

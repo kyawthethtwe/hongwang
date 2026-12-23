@@ -23,7 +23,7 @@ export function UsersView() {
 
   return (
     <>
-      <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Users</h1>
+      <h1 className="m-0 font-display text-[30px] font-medium tracking-[-0.01em]">Users</h1>
       <label className="flex max-w-[420px] flex-col gap-1.5 text-sm font-semibold">
         Search by name, email or booking ref
         <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} className="font-normal" />
@@ -31,7 +31,7 @@ export function UsersView() {
       {users.isError ? (
         <Banner tone="danger">{errorMessage(users.error)}</Banner>
       ) : (
-        <div className="overflow-x-auto rounded-sheet border border-line bg-surface px-5 py-1">
+        <div className="relative overflow-x-auto rounded-sheet border border-line bg-surface px-5 py-1">
           <table className="w-full min-w-[760px] border-collapse text-sm">
             <thead>
               <tr className="text-left text-ink-2">

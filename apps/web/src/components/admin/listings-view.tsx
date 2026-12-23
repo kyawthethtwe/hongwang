@@ -25,7 +25,7 @@ export function ListingReviewsView() {
 
   return (
     <>
-      <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Listing reviews</h1>
+      <h1 className="m-0 font-display text-[30px] font-medium tracking-[-0.01em]">Listing reviews</h1>
       {queue.isLoading ? (
         <Skeleton className="h-40" />
       ) : queue.isError ? (
@@ -42,7 +42,7 @@ export function ListingReviewsView() {
                   aria-current={l.id === id ? 'true' : undefined}
                   onClick={() => void setSelected(l.id)}
                   className={cn(
-                    'flex w-full flex-col gap-1 rounded-[14px] border-2 bg-surface p-3.5 text-left',
+                    'flex w-full flex-col gap-1 rounded-card border-2 bg-surface p-3.5 text-left',
                     l.id === id ? 'border-ink' : 'border-line hover:border-line-strong',
                   )}
                 >
@@ -51,9 +51,9 @@ export function ListingReviewsView() {
                     {l.host.name} · {l.submittedAt ? formatDistanceToNowStrict(parseISO(l.submittedAt), { addSuffix: true }) : 'not submitted'}
                   </span>
                   <span className="flex flex-wrap gap-1.5">
-                    <span className="rounded-full bg-warn-bg px-2 py-0.5 text-xs font-semibold text-warn-ink">{l.resubmitted ? 'Resubmitted' : 'Waiting'}</span>
+                    <span className="rounded-small bg-warn-bg px-2 py-0.5 text-xs font-semibold text-warn-ink">{l.resubmitted ? 'Resubmitted' : 'Waiting'}</span>
                     {l.contactFlags > 0 && (
-                      <span className="rounded-full bg-danger-bg px-2 py-0.5 text-xs font-semibold text-danger-ink">Contact details</span>
+                      <span className="rounded-small bg-danger-bg px-2 py-0.5 text-xs font-semibold text-danger-ink">Contact details</span>
                     )}
                   </span>
                 </button>
@@ -75,7 +75,7 @@ function Flagged({ text, flags }: { text: string; flags: ContactFlagDto[] }) {
   for (const f of [...flags].sort((a, b) => a.start - b.start)) {
     parts.push(text.slice(at, f.start));
     parts.push(
-      <mark key={f.start} className="rounded-[3px] bg-warn-bg px-0.5 text-ink">
+      <mark key={f.start} className="rounded-small bg-warn-bg px-0.5 text-ink">
         {text.slice(f.start, f.end)}
       </mark>,
     );
@@ -133,7 +133,7 @@ function ListingDetail({ id }: { id: string }) {
   return (
     <section aria-label="Listing review detail" className="flex min-w-0 flex-[999_1_420px] flex-col gap-4 rounded-sheet border border-line bg-surface p-[22px]">
       <div>
-        <h2 className="m-0 text-xl font-semibold">{d.title}</h2>
+        <h2 className="m-0 font-display text-xl font-medium">{d.title}</h2>
         <p className="m-0 mt-0.5 text-ink-2">
           {d.host.name} ({KYC_LABEL[d.host.kycStatus]}) · {ROOM_TYPE_LABELS[d.roomType]} · {PROPERTY_TYPE_LABELS[d.propertyType]} · {formatTHB(d.basePrice)}{' '}
           a night · {d.area} · {d.photos.length} photos
@@ -142,20 +142,20 @@ function ListingDetail({ id }: { id: string }) {
       {d.photos.length > 0 && (
         <div className="grid grid-cols-5 gap-1.5">
           {d.photos.slice(0, 5).map((p) => (
-            <div key={p.url} className="relative h-[70px] overflow-hidden rounded-[8px]">
+            <div key={p.url} className="relative h-[70px] overflow-hidden rounded-small">
               <ListingImage src={p.url} alt={p.caption ?? ''} sizes="140px" />
             </div>
           ))}
         </div>
       )}
       {d.previous && pending && (
-        <div className="rounded-[12px] border border-line px-4 py-3.5">
+        <div className="rounded-button border border-line px-4 py-3.5">
           <p className="m-0 mb-1 text-[13px] font-semibold text-ink-2">Description changes since your last review ({format(parseISO(d.previous.reviewedAt), 'EEE, MMM d')})</p>
           <Changes before={d.previous.description} after={d.description} />
           {d.reviewNote && <p className="m-0 mt-2 text-sm text-ink-2">You asked: “{d.reviewNote}”</p>}
         </div>
       )}
-      <div className="rounded-[12px] bg-canvas px-4 py-3.5">
+      <div className="rounded-button bg-canvas px-4 py-3.5">
         <p className="m-0 mb-1 text-[13px] font-semibold text-ink-2">Description</p>
         <p className="m-0 whitespace-pre-line">
           <Flagged text={d.description} flags={d.contactFlags.filter((f) => f.field === 'description')} />

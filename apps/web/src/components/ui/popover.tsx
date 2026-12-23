@@ -25,6 +25,7 @@ export function PopoverContent({ className, align = 'start', sideOffset = 8, ...
         collisionPadding={16}
         className={cn(
           'z-50 max-w-[calc(100vw-32px)] rounded-card border border-line bg-surface p-4 text-ink shadow-float focus:outline-none',
+          'origin-(--radix-popover-content-transform-origin) duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95',
           className,
         )}
         {...props}

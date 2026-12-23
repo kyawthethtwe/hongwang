@@ -55,7 +55,7 @@ export function TripsView() {
                   action={
                     t === 'upcoming' ? (
                       <Button asChild>
-                        <Link href="/">Explore rooms</Link>
+                        <Link href="/search">Explore rooms</Link>
                       </Button>
                     ) : undefined
                   }

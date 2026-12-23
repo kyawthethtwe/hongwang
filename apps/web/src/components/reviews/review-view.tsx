@@ -61,11 +61,11 @@ export function ReviewView({ bookingId, backHref, backLabel }: { bookingId: stri
     <div className="flex flex-col gap-6">
       {back}
       <div className="flex items-center gap-4">
-        <div className="relative h-[72px] w-24 flex-none overflow-hidden rounded-[12px]">
+        <div className="relative h-[72px] w-24 flex-none overflow-hidden rounded-button">
           <ListingImage src={s.listing.coverPhotoUrl} alt="" sizes="96px" tint={tintFor(s.listing.id)} label="" />
         </div>
         <div>
-          <h1 className="m-0 font-display text-[30px] leading-tight font-bold tracking-[-0.02em]">
+          <h1 className="m-0 font-display text-[30px] leading-tight font-medium tracking-[-0.01em]">
             {s.role === 'guest' ? `How was ${s.listing.title}?` : `How was ${other} as a guest?`}
           </h1>
           <p className="m-0 mt-1 text-ink-2">
@@ -75,7 +75,7 @@ export function ReviewView({ bookingId, backHref, backLabel }: { bookingId: stri
       </div>
 
       {s.status !== 'closed' && (
-        <div className="flex gap-3 rounded-[14px] bg-canvas px-[18px] py-4">
+        <div className="flex gap-3 rounded-card bg-canvas px-[18px] py-4">
           <Eye aria-hidden className="mt-0.5 size-5 flex-none text-ink-2" />
           <p className="m-0 text-ink-2">
             Reviews are double-blind. {other} can’t see yours until they’ve reviewed you too, or until {lastDay}, whichever comes
@@ -104,7 +104,7 @@ export function ReviewView({ bookingId, backHref, backLabel }: { bookingId: stri
             <Button variant="outline-dark" onClick={() => setEditing(true)}>
               Edit review
             </Button>
-            <Button asChild variant="dark">
+            <Button asChild>
               <Link href={backHref}>{backLabel}</Link>
             </Button>
           </div>
@@ -261,7 +261,7 @@ function Published({ state: s }: { state: ReviewStateDto }) {
 function ReviewCard({ title, review, privateLabel }: { title: string; review: ReviewContentDto; privateLabel: string }) {
   return (
     <section className="flex flex-col gap-2 rounded-panel border border-line p-5">
-      <h2 className="m-0 text-lg font-semibold">{title}</h2>
+      <h2 className="m-0 font-display text-lg font-medium">{title}</h2>
       {review.rating && <StarRow value={review.rating} />}
       <p className="m-0 whitespace-pre-line">{review.publicText}</p>
       {review.privateNote && (

@@ -83,7 +83,7 @@ export function SelectionPanel({
   return (
     <>
       <div>
-        <h2 className="m-0 text-lg font-semibold">{days.length === 1 ? '1 night selected' : `${days.length} nights selected`}</h2>
+        <h2 className="m-0 font-display text-lg font-medium">{days.length === 1 ? '1 night selected' : `${days.length} nights selected`}</h2>
         <p className="m-0 mt-1 text-ink-2">{listDays(days)}</p>
       </div>
       <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">

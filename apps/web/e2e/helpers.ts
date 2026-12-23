@@ -33,7 +33,7 @@ export async function signIn(page: Page, email: string) {
 }
 
 /** The API through the web origin's /api rewrite, with the page's session cookies. */
-async function api<T>(request: APIRequestContext, path: string): Promise<T> {
+export async function api<T>(request: APIRequestContext, path: string): Promise<T> {
   const res = await request.get(`/api${path}`);
   expect(res.ok(), `GET ${path} -> ${res.status()}`).toBe(true);
   return (await res.json()) as T;
@@ -83,7 +83,7 @@ export async function payAtCheckout(page: Page) {
   const pay = page.getByRole('button', { name: /^Pay ฿/ });
   const stripeFrame = page.locator('iframe[title="Secure payment input frame"]').first();
   // Whichever form appears: Stripe's iframe, or the simulated form's own "Card number" field.
-  await expect(stripeFrame.or(page.getByLabel('Card number'))).toBeVisible({ timeout: 15_000 });
+  await expect(stripeFrame.or(page.getByLabel('Card number', { exact: true }))).toBeVisible({ timeout: 15_000 });
   if (await stripeFrame.isVisible()) {
     const stripe = stripeFrame.contentFrame();
     await stripe.locator('[name="number"]').fill('4242424242424242');

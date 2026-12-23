@@ -13,7 +13,7 @@ export function QueryError({ error, retry, what = 'this page' }: { error: unknow
         tone="info"
         title="Please sign in."
         action={
-          <Button asChild variant="dark">
+          <Button asChild>
             <Link href="/login">Sign in</Link>
           </Button>
         }

@@ -16,7 +16,18 @@ export const SORT_LABELS: Record<SearchSort, string> = {
 };
 
 type Patch = Partial<
-  Pick<SearchState, 'minPrice' | 'maxPrice' | 'roomTypes' | 'amenities' | 'instantBook' | 'nearTransit' | 'petsAllowed' | 'maxDeposit' | 'sort'>
+  Pick<
+    SearchState,
+    | 'minPrice'
+    | 'maxPrice'
+    | 'roomTypes'
+    | 'amenities'
+    | 'instantBook'
+    | 'nearTransit'
+    | 'petsAllowed'
+    | 'maxDeposit'
+    | 'sort'
+  >
 >;
 
 const baht = (n: number) => `฿${n.toLocaleString('en-US')}`;
@@ -54,22 +65,29 @@ export function SearchToolbar({
   const monthly = isMonthly(state);
 
   return (
-    <section aria-label="Filters" className="flex flex-col gap-3.5 px-4 pt-6 pb-2 sm:px-10">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="m-0 font-display text-[30px] leading-[1.2] font-bold tracking-[-0.02em]">{heading}</h1>
-          <p className="m-0 text-muted" aria-live="polite">
-            {summary}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-ink-2">
-          <Label htmlFor={sortId} className="font-normal text-ink-2">
+    <section aria-label="Filters" className="flex flex-col gap-3.5 px-4 pt-4 pb-2 sm:px-10 md:pt-6">
+      <div className="flex flex-col gap-0.5">
+        <h1 className="m-0 font-display text-2xl leading-[1.2] font-medium sm:text-[30px]">
+          {heading}
+        </h1>
+        <p className="m-0 text-muted" aria-live="polite">
+          {summary}
+        </p>
+      </div>
+      {/* One row to swipe on phones; it wraps once there is room. */}
+      <div className="relative -mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] *:shrink-0 md:mx-0 md:flex-wrap md:px-0">
+        <div className="flex items-center gap-2 text-sm text-ink-2 md:order-last md:ml-auto">
+          <Label htmlFor={sortId} className="font-normal text-ink-2 max-md:sr-only">
             Sort by
           </Label>
           <Select
             id={sortId}
             value={state.sort ?? 'recommended'}
-            onChange={(e) => onChange({ sort: e.target.value === 'recommended' ? null : (e.target.value as SearchSort) })}
+            onChange={(e) =>
+              onChange({
+                sort: e.target.value === 'recommended' ? null : (e.target.value as SearchSort),
+              })
+            }
             className="min-h-11 w-auto"
           >
             {SEARCH_SORTS.map((s) => (
@@ -79,8 +97,6 @@ export function SearchToolbar({
             ))}
           </Select>
         </div>
-      </div>
-      <div className="flex flex-wrap gap-2">
         <PriceChip
           per={monthly ? 'month' : 'night'}
           min={state.minPrice}
@@ -89,7 +105,10 @@ export function SearchToolbar({
         />
         {monthly ? (
           <>
-            <Chip pressed={state.maxDeposit !== null} onClick={() => onChange({ maxDeposit: state.maxDeposit !== null ? null : 1 })}>
+            <Chip
+              pressed={state.maxDeposit !== null}
+              onClick={() => onChange({ maxDeposit: state.maxDeposit !== null ? null : 1 })}
+            >
               Deposit 1 month or less
             </Chip>
             <Chip {...roomType('entire_place')}>Entire place</Chip>
@@ -110,8 +129,8 @@ export function SearchToolbar({
       </div>
       {monthly && (
         <p className="m-0 max-w-[880px] rounded-card bg-canvas px-4 py-3 text-sm text-ink-2">
-          Monthly prices are rent only. Electricity and water are paid to the host directly, at their rate per unit. Each host
-          sets their deposit, up to 2 months’ rent, and you get it back within 7 days of moving out.
+          Prices are rent only: you pay the host for electricity and water. The deposit is up to 2
+          months’ rent, back within 7 days of moving out.
         </p>
       )}
     </section>
@@ -141,7 +160,14 @@ function PriceChip({
     }
   }, [open, min, max]);
 
-  const label = min && max ? `${baht(min)} – ${baht(max)}` : min ? `From ${baht(min)}` : max ? `Up to ${baht(max)}` : 'Price';
+  const label =
+    min && max
+      ? `${baht(min)} – ${baht(max)}`
+      : min
+        ? `From ${baht(min)}`
+        : max
+          ? `Up to ${baht(max)}`
+          : 'Price';
   const parse = (s: string) => {
     const n = Number.parseInt(s.replace(/[^0-9]/g, ''), 10);
     return Number.isFinite(n) && n > 0 ? n : null;
@@ -171,7 +197,13 @@ function PriceChip({
           <div className="flex gap-3">
             <div className="flex flex-1 flex-col gap-1.5">
               <Label htmlFor={minId}>Minimum (฿)</Label>
-              <Input id={minId} inputMode="numeric" placeholder="No min" value={lo} onChange={(e) => setLo(e.target.value)} />
+              <Input
+                id={minId}
+                inputMode="numeric"
+                placeholder="No min"
+                value={lo}
+                onChange={(e) => setLo(e.target.value)}
+              />
             </div>
             <div className="flex flex-1 flex-col gap-1.5">
               <Label htmlFor={maxId}>Maximum (฿)</Label>
@@ -191,7 +223,9 @@ function PriceChip({
             </p>
           )}
           <p className="m-0 text-[13px] text-muted">
-            {per === 'month' ? 'Rent only, before electricity and water.' : 'Before cleaning and service fees.'}
+            {per === 'month'
+              ? 'Rent only, before electricity and water.'
+              : 'Before cleaning and service fees.'}
           </p>
           <div className="flex justify-between gap-2">
             <Button

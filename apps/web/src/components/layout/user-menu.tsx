@@ -24,7 +24,7 @@ export function UserMenu({ mode }: { mode: 'guest' | 'host' }) {
   if (isLoading) return <span className="size-11 rounded-full bg-line-soft" aria-hidden />;
   if (!user)
     return (
-      <Button asChild variant="outline" shape="pill" className="px-[18px]">
+      <Button asChild variant="outline" className="px-[18px]">
         <Link href="/login">Sign in</Link>
       </Button>
     );

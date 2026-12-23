@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
  *   brand = Confirmed / Paid, warn = Payment hold / Requested, danger = Cancelled,
  *   info = Scheduled, neutral = Draft / Completed, dark = "Hosting"
  */
-export const badgeVariants = cva('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap', {
+export const badgeVariants = cva('inline-flex items-center gap-1 rounded-small px-2 py-1 text-xs font-semibold whitespace-nowrap', {
   variants: {
     tone: {
       neutral: 'bg-subtle text-ink-2',
@@ -28,7 +28,7 @@ export function Badge({ tone, className, ...props }: React.HTMLAttributes<HTMLSp
 }
 
 const bannerTone = {
-  warn: { box: 'bg-warn-bg border-warn-line text-[#4A3000]', icon: Clock, iconClass: 'text-warn-icon' },
+  warn: { box: 'bg-warn-bg border-warn-line text-warn-ink', icon: Clock, iconClass: 'text-warn-icon' },
   danger: { box: 'bg-danger-bg border-danger-line text-danger-ink', icon: AlertTriangle, iconClass: 'text-danger-ink' },
   success: { box: 'bg-brand-soft border-brand-line text-brand-ink', icon: CheckCircle2, iconClass: 'text-brand-hover' },
   info: { box: 'bg-info-bg border-info-line text-info-ink', icon: Info, iconClass: 'text-info-ink' },
@@ -90,7 +90,7 @@ export function EmptyState({
   return (
     <div className={cn('flex flex-col items-center gap-3 rounded-panel border border-dashed border-line-strong px-6 py-14 text-center', className)}>
       {icon && <div className="text-muted">{icon}</div>}
-      <h2 className="m-0 text-lg font-semibold">{title}</h2>
+      <h2 className="m-0 font-display text-lg font-medium">{title}</h2>
       {children && <p className="m-0 max-w-md text-muted">{children}</p>}
       {action}
     </div>

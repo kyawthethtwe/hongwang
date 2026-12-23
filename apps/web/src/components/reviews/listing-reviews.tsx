@@ -36,8 +36,8 @@ export function ListingReviews({ listingId, rating, count }: { listingId: string
           )}
           {reviews.isLoading ? (
             <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5" aria-busy>
-              <Skeleton className="h-32 rounded-[14px]" />
-              <Skeleton className="h-32 rounded-[14px]" />
+              <Skeleton className="h-32 rounded-card" />
+              <Skeleton className="h-32 rounded-card" />
             </div>
           ) : reviews.isError ? (
             <p role="alert" className="m-0 text-ink-2">
@@ -49,7 +49,7 @@ export function ListingReviews({ listingId, rating, count }: { listingId: string
           ) : (
             <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
               {items.map((r) => (
-                <article key={r.id} className="rounded-[14px] bg-canvas p-[18px]">
+                <article key={r.id} className="rounded-card bg-canvas p-[18px]">
                   <p className="m-0 font-semibold">{r.author.firstName}</p>
                   <p className="m-0 mb-2 text-[13px] text-muted">
                     {format(parseISO(`${r.stayedIn}-01`), 'MMMM yyyy')} · stayed {pluralize(r.nights, 'night')}

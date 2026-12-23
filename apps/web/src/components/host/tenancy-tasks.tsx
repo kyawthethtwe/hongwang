@@ -24,7 +24,7 @@ export function TenancyTasks({ tasks, now }: { tasks: HostTenancyTask[]; now: nu
                 {t.listingTitle} · {leftUntil(t.dueAt, now)} left
               </p>
             </div>
-            <Button asChild variant="dark">
+            <Button asChild>
               <Link href={`/host/reservations/${t.bookingId}`}>{t.kind === 'stay_longer' ? 'Answer' : 'Open'}</Link>
             </Button>
           </li>

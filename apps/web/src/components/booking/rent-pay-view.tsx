@@ -58,7 +58,7 @@ export function RentPayView({ bookingId, seq, returnedFromStripe = false }: { bo
     return (
       <Shell>
         {back}
-        <h1 className="m-0 font-display text-[34px] font-bold">{status === 401 ? 'Sign in to pay your rent' : 'We couldn’t find this rent'}</h1>
+        <h1 className="m-0 font-display text-[34px] font-medium">{status === 401 ? 'Sign in to pay your rent' : 'We couldn’t find this rent'}</h1>
         <p className="m-0 text-ink-2">
           {status === 401 ? 'Your session has ended.' : status === 404 || status === 403 || !month ? 'The link may be out of date.' : errorMessage(query.error)}
         </p>
@@ -77,7 +77,7 @@ export function RentPayView({ bookingId, seq, returnedFromStripe = false }: { bo
     <Shell>
       {back}
       <div>
-        <h1 className="m-0 font-display text-[30px] leading-[1.15] font-bold tracking-[-0.02em] sm:text-4xl">Rent for {rentPeriod(month)}</h1>
+        <h1 className="m-0 font-display text-[30px] leading-[1.15] font-medium tracking-[-0.01em] sm:text-4xl">Rent for {rentPeriod(month)}</h1>
         <p className="m-0 mt-1.5 text-ink-2">
           {b.listing.title} · month {seq} of {s.months.length} · {formatTHB(month.amount)}
         </p>
@@ -153,7 +153,7 @@ function PayRent({ schedule: s, seq, amount, onSubmitted }: { schedule: RentSche
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="m-0 flex flex-col gap-2.5 border-0 p-0">
-        <legend className="mb-3 p-0 text-xl font-semibold">Pay with</legend>
+        <legend className="mb-3 p-0 font-display text-xl font-medium">Pay with</legend>
         {METHODS.map((m) => (
           <RadioCard key={m.id} name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} title={m.title} sub={m.sub} />
         ))}

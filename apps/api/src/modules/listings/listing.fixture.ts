@@ -17,7 +17,7 @@ export function listingRow(over: Partial<ListingRow> = {}): ListingRow {
     beds: 1,
     bathrooms: 1,
     floor: 9,
-    addressLine: '[FULL ADDRESS 1]',
+    addressLine: '19/2 Soi Hongwang 2, Room 402',
     subdistrict: 'Samsen Nai',
     district: 'Phaya Thai',
     province: 'Bangkok',

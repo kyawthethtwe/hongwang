@@ -98,7 +98,7 @@ export function MonthlySection(props: SectionProps) {
 
       <label
         className={cn(
-          'flex cursor-pointer items-start gap-3 rounded-[14px] border-2 bg-surface px-4 py-3.5',
+          'flex cursor-pointer items-start gap-3 rounded-card border-2 bg-surface px-4 py-3.5',
           on ? 'border-brand' : 'border-line-card',
         )}
       >
@@ -114,7 +114,7 @@ export function MonthlySection(props: SectionProps) {
       {on && (
         <>
           <fieldset className="m-0 flex flex-col gap-3.5 border-0 p-0">
-            <legend className="mb-2 p-0 font-display text-lg font-bold">Rent and length</legend>
+            <legend className="mb-2 p-0 font-display text-lg font-medium">Rent and length</legend>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
               <Field label="Rent per month (฿)" error={msg(errors.monthlyPrice)}>
                 {(p) => (
@@ -162,7 +162,7 @@ export function MonthlySection(props: SectionProps) {
                 )}
               </Field>
             </div>
-            <div className="flex flex-col gap-1.5 rounded-[14px] bg-canvas px-[18px] py-4" aria-live="polite">
+            <div className="flex flex-col gap-1.5 rounded-card bg-canvas px-[18px] py-4" aria-live="polite">
               <p className="m-0 font-semibold">
                 {rent
                   ? `Guests see ${formatTHB(rent)} a month. You get ${formatTHB(rent - monthlyHostFee(rent))} a month after the ${fee}% host fee. Electricity and water are paid to you directly.`
@@ -176,7 +176,7 @@ export function MonthlySection(props: SectionProps) {
           </fieldset>
 
           <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-            <legend className="mb-2 p-0 font-display text-lg font-bold">Deposit</legend>
+            <legend className="mb-2 p-0 font-display text-lg font-medium">Deposit</legend>
             <div className="flex flex-wrap gap-3">
               {MONTHLY_DEPOSIT_MONTHS.map((n) => (
                 <RadioCard
@@ -198,7 +198,7 @@ export function MonthlySection(props: SectionProps) {
           </fieldset>
 
           <fieldset className="m-0 flex flex-col gap-3 border-0 p-0">
-            <legend className="mb-2 p-0 font-display text-lg font-bold">Electricity and water</legend>
+            <legend className="mb-2 p-0 font-display text-lg font-medium">Electricity and water</legend>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3.5">
               <Field label="Electricity, ฿ per kWh" error={msg(errors.electricityRate)}>
                 {(p) => (
@@ -239,7 +239,7 @@ export function MonthlySection(props: SectionProps) {
             </p>
           </fieldset>
 
-          <div className="rounded-[14px] border border-line bg-canvas px-[18px] py-4">
+          <div className="rounded-card border border-line bg-canvas px-[18px] py-4">
             <p className="m-0 font-semibold">Requests and leaving early</p>
             <p className="m-0 mt-1 text-ink-2">
               Monthly stays are always requests: you have 24 hours to accept, and the guest pays the first month and the deposit when

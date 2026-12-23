@@ -29,7 +29,7 @@ export async function createListing(db: Database, hostId: string, over: Partial<
       status: 'published',
       title: 'Sunny studio near BTS Ari',
       area: 'Ari',
-      addressLine: '[FULL ADDRESS]',
+      addressLine: '19/2 Soi Hongwang 2, Room 402',
       // Real points, so booking reads (relational queries return GeoJSON) exercise parsePoint.
       location: { x: 100.5452, y: 13.7801 },
       publicLocation: { x: 100.5434, y: 13.7816 },
