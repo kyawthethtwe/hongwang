@@ -14,6 +14,16 @@ describe('siteSettings', () => {
   });
 });
 
+describe('Google ownership code', () => {
+  it('takes the code or the whole tag, and leaves it out when blank', () => {
+    const code = (value?: string) => siteSettings({ GOOGLE_SITE_VERIFICATION: value }).googleVerification;
+    expect(code('abc_123-X')).toBe('abc_123-X');
+    expect(code('<meta name="google-site-verification" content="abc_123-X" />')).toBe('abc_123-X');
+    expect(code(' ')).toBeUndefined();
+    expect(code()).toBeUndefined();
+  });
+});
+
 describe('noindexHeaders', () => {
   it('covers every page while switched off, then only the unlisted ones', () => {
     expect(noindexHeaders(false).map((h) => h.source)).toEqual(['/:path*']);

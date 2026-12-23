@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: { default: 'Hongwang · Rooms in Bangkok', template: '%s · Hongwang' },
   description: 'Book rooms near BTS and MRT stations in Bangkok, by the night or by the month.',
+  verification: { google: SITE.googleVerification },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
