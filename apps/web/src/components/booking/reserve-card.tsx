@@ -32,6 +32,7 @@ import { useAvailability } from '@/lib/queries/listings';
 import { cn } from '@/lib/utils';
 import { reasonMessage } from './booking-format';
 import { PriceLines } from './price-lines';
+import { signFor, StaySign } from './stay-sign';
 import { useDebounced } from './use-now';
 
 export interface ReserveCardProps {
@@ -73,7 +74,7 @@ export function ReserveCard({ listing, initialCheckIn, initialCheckOut, initialG
         <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 shadow-float lg:hidden">
           <div className="min-w-0">
             <p className="m-0">
-              <span className="font-display text-xl font-bold">{formatTHB(listing.basePrice)}</span>{' '}
+              <span className="text-xl font-semibold">{formatTHB(listing.basePrice)}</span>{' '}
               <span className="text-ink-2">night</span>
             </p>
             <p className="m-0 truncate text-[13px] text-muted">
@@ -235,7 +236,7 @@ function ReserveForm({ form, where }: { form: ReserveFormState; where: FormPlace
     return (
       <div role="status" className="flex flex-col gap-3">
         <CheckCircle2 aria-hidden className="size-8 text-brand" />
-        <h2 className="m-0 text-xl font-semibold">Request sent</h2>
+        <h2 className="m-0 font-display text-xl font-medium">Request sent</h2>
         <p className="m-0 text-ink-2">
           {host} has 24 hours to respond. You won’t be charged unless they accept, and then you’ll have 15 minutes to pay.
         </p>
@@ -251,12 +252,17 @@ function ReserveForm({ form, where }: { form: ReserveFormState; where: FormPlace
 
   return (
     <>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="m-0">
-          <span className="font-display text-[28px] font-bold">{formatTHB(listing.basePrice)}</span>{' '}
-          <span className="text-ink-2">night</span>
-        </p>
-        {listing.instantBook && <Badge tone="brand">Instant book</Badge>}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="m-0">
+            <span className="text-[28px] leading-tight font-semibold tracking-[-0.01em]">{formatTHB(listing.basePrice)}</span>{' '}
+            <span className="text-ink-2">night</span>
+          </p>
+          {listing.instantBook && <Badge tone="brand">Instant book</Badge>}
+        </div>
+        {form.stay && (
+          <StaySign free={form.quoteMatches ? signFor(form.reasons) : undefined} className={cn(where === 'card' && '-mt-11')} />
+        )}
       </div>
 
       <DatesAndGuests form={form} where={where} />
@@ -330,11 +336,11 @@ function DatesAndGuests({ form, where }: { form: ReserveFormState; where: FormPl
   const unavailable = useMemo(() => new Set<IsoDate>(availability.data?.unavailable ?? []), [availability.data]);
 
   const field = 'flex min-h-[60px] w-full cursor-pointer flex-col items-start justify-center border-0 bg-transparent px-3.5 py-2.5 text-left';
-  const caption = 'text-[11px] font-bold tracking-[0.04em] text-ink-2';
+  const caption = 'text-xs font-semibold text-ink-2';
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div className="overflow-hidden rounded-[14px] border border-line-strong">
+      <div className="overflow-hidden rounded-card border border-line-strong">
         <PopoverAnchor asChild>
           <div className="grid grid-cols-2 border-b border-line-strong">
             <button
@@ -344,11 +350,11 @@ function DatesAndGuests({ form, where }: { form: ReserveFormState; where: FormPl
               aria-expanded={open}
               onClick={() => setOpen(true)}
             >
-              <span className={caption}>CHECK IN</span>
+              <span className={caption}>Check in</span>
               <span className={range.checkIn ? 'text-ink' : 'text-placeholder'}>{range.checkIn ? formatDay(range.checkIn) : 'Add date'}</span>
             </button>
             <button type="button" className={field} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-              <span className={caption}>CHECK OUT</span>
+              <span className={caption}>Check out</span>
               <span className={range.checkOut ? 'text-ink' : 'text-placeholder'}>
                 {range.checkOut ? formatDay(range.checkOut) : 'Add date'}
               </span>
@@ -356,12 +362,12 @@ function DatesAndGuests({ form, where }: { form: ReserveFormState; where: FormPl
           </div>
         </PopoverAnchor>
         <label htmlFor={`${id}-guests`} className="flex flex-col px-3.5 py-2.5">
-          <span className={caption}>GUESTS</span>
+          <span className={caption}>Guests</span>
           <select
             id={`${id}-guests`}
             value={form.guests}
             onChange={(e) => form.setGuests(Number(e.target.value))}
-            className="min-h-6 cursor-pointer border-0 bg-transparent p-0 text-[15px] text-ink focus:outline-none"
+            className="-ml-1 min-h-6 cursor-pointer border-0 bg-transparent p-0 text-[15px] text-ink focus:outline-none"
           >
             {Array.from({ length: Math.max(1, listing.maxGuests) }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>

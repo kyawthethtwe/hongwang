@@ -69,7 +69,7 @@ describeDb('Download your data (real Postgres)', () => {
     // Kept as text, so a spreadsheet doesn't run it.
     expect(before['messages.csv']).toContain(`'=HYPERLINK`);
     expect(before['payments.csv']!.trim().split('\r\n')).toHaveLength(1);
-    expect(JSON.stringify(before)).not.toMatch(/host-1@e2e\.test|secret@host|FULL ADDRESS/);
+    expect(JSON.stringify(before)).not.toMatch(/host-1@e2e\.test|secret@host|Soi Hongwang/);
 
     await app.payments.simulate(guest, b.id, NOW);
     const hosts = await filesFor(host);

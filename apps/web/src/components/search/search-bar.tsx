@@ -184,7 +184,7 @@ function PlaceField({
   }
 
   return (
-    <div className={cn(fieldBox, 'relative flex-[2_1_220px] border-r border-line')}>
+    <div className={cn(fieldBox, 'relative flex-[2_1_220px] border-line max-sm:basis-full max-sm:border-b sm:border-r')}>
       <label htmlFor={id} className={fieldLabel}>
         Where
       </label>
@@ -239,7 +239,7 @@ function PlaceField({
           id={listId}
           role="listbox"
           aria-label="Neighbourhoods"
-          className="absolute top-full left-0 z-50 m-0 mt-2 max-h-80 w-full min-w-72 list-none overflow-y-auto rounded-card border border-line bg-surface p-1.5 shadow-float"
+          className="absolute top-full left-0 z-50 m-0 mt-2 max-h-80 w-max max-w-[calc(100vw-48px)] min-w-full list-none overflow-y-auto rounded-card border border-line bg-surface p-1.5 shadow-float"
           onMouseDown={() => clearTimeout(blurTimer.current)}
         >
           {items.map((p, i) => (
@@ -252,12 +252,13 @@ function PlaceField({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(p)}
               className={cn(
-                'flex min-h-11 cursor-pointer items-center gap-3 rounded-[8px] px-3 text-[15px]',
+                'flex min-h-11 cursor-pointer items-center gap-3 rounded-small px-3 text-[15px]',
                 i === active && 'bg-subtle',
               )}
             >
               <MapPin aria-hidden className="size-4 shrink-0 text-muted" />
-              {p.label}
+              <span className="flex-1 whitespace-nowrap">{p.name}</span>
+              {p.station && <span className="min-w-0 truncate pl-4 text-sm text-muted">{p.station}</span>}
             </li>
           ))}
         </ul>
@@ -285,7 +286,10 @@ function DatesField({
       aria-haspopup="dialog"
       aria-expanded={open}
       onClick={() => onOpenChange(true)}
-      className={cn(fieldBox, 'flex-[1_1_140px] cursor-pointer border-0 border-r border-line bg-transparent font-normal')}
+      className={cn(
+        fieldBox,
+        'flex-[1_1_140px] cursor-pointer border-0 border-r border-line bg-transparent font-normal max-sm:last:border-r-0',
+      )}
     >
       <span className={fieldLabel}>{label}</span>
       <span className={cn('min-h-6', date ? 'text-ink' : 'text-placeholder')}>{date ? formatDay(date) : placeholder}</span>
@@ -294,7 +298,7 @@ function DatesField({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverAnchor asChild>
-        <div className="flex flex-[2_1_280px]">
+        <div className="flex flex-[2_1_280px] border-line max-sm:basis-full max-sm:border-b">
           {trigger('Check in', range.checkIn, 'Add date')}
           {trigger('Check out', range.checkOut, 'Add date')}
         </div>
@@ -382,7 +386,7 @@ function MonthsField({ value, onChange }: { value: number | null; onChange: (n: 
         id={id}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)}
-        className="min-h-6 w-full cursor-pointer border-0 bg-transparent p-0 text-[15px] text-ink outline-none"
+        className="-ml-1 min-h-6 w-full cursor-pointer border-0 bg-transparent p-0 text-[15px] text-ink outline-none"
       >
         <option value="">Any length</option>
         {MONTH_CHOICES.map((n) => (

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { photosForListing, SEED_PHOTOS } from './seed-photos';
+import { COVERS, photosForListing, SEED_PHOTOS } from './seed-photos';
 
 describe('seed photos', () => {
   it('every manifest entry has its file', () => {
@@ -20,7 +20,17 @@ describe('seed photos', () => {
     expect(photosForListing({ key: 'asok', amenities: [] }, 1)[4]!.view).toBe('city');
   });
 
-  it('neighbouring listings get different covers', () => {
+  it('gives every demo room its own cover', () => {
+    const files = Object.values(COVERS);
+    expect(new Set(files).size).toBe(files.length);
+    for (const key of Object.keys(COVERS)) {
+      const photos = photosForListing({ key, amenities: [] }, 2).map((p) => p.file);
+      expect(photos[0]).toBe(COVERS[key]);
+      expect(new Set(photos).size).toBe(5);
+    }
+  });
+
+  it('neighbouring listings without a chosen cover get different ones', () => {
     const covers = [0, 1, 2, 3].map((i) => photosForListing({ key: `l${i}`, amenities: [] }, i)[0]!.file);
     expect(new Set(covers).size).toBe(4);
   });

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ListingSummaryDto } from '@hongwang/shared';
+import type { ListingSummaryDto, Satang } from '@hongwang/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -10,7 +10,8 @@ import { Checkbox } from '@/components/ui/field';
 import { shortTHB } from '@/components/listings/monthly-format';
 import { formatTHB } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { BANGKOK_VIEW, MAP_STYLE_URL, bboxToBounds, boundsToBbox } from './map-config';
+import { BANGKOK_VIEW, MAP_STYLE_URL, bboxToBounds, boundsToBbox, tintMap } from './map-config';
+import { indexPins, pinsAt, type MapPin } from './pin-groups';
 
 export interface SearchMapProps {
   listings: ListingSummaryDto[];
@@ -33,7 +34,7 @@ export interface SearchMapProps {
 }
 
 /**
- * Results map (design A1): price pins, highlighted pin in brand colour, "Search as I move the map",
+ * Results map (design A1): price pins, neighbours grouped into one tag that opens when pressed, "Search as I move the map",
  * zoom buttons. Client-only (loaded through next/dynamic with ssr: false).
  */
 export function SearchMap({
@@ -54,7 +55,12 @@ export function SearchMap({
     monthly && l.monthly
       ? { short: shortTHB(l.monthly.price), full: `${formatTHB(l.monthly.price)} a month` }
       : { short: formatTHB(l.basePrice), full: `${formatTHB(l.basePrice)} a night` };
+  const price = (satang: Satang) => (monthly ? shortTHB(satang) : formatTHB(satang));
   const mapRef = useRef<MapRef>(null);
+  // Whole zoom levels only, so panning and small zooms don't redraw the tags.
+  const [zoom, setZoom] = useState<number>(BANGKOK_VIEW.zoom);
+  const index = useMemo(() => indexPins(listings, (l) => (monthly && l.monthly ? l.monthly.price : l.basePrice)), [listings, monthly]);
+  const pins = useMemo(() => pinsAt(index, zoom), [index, zoom]);
   const [pendingBbox, setPendingBbox] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -88,6 +94,15 @@ export function SearchMap({
     else setPendingBbox(next);
   }
 
+  function openGroup(group: Extract<MapPin, { kind: 'group' }>) {
+    onSelect(null);
+    mapRef.current?.easeTo({
+      center: [group.lng, group.lat],
+      zoom: index.getClusterExpansionZoom(group.id) + 0.3,
+      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500,
+    });
+  }
+
   const selected = listings.find((l) => l.id === selectedId) ?? null;
 
   return (
@@ -96,7 +111,12 @@ export function SearchMap({
         ref={mapRef}
         mapStyle={MAP_STYLE_URL}
         initialViewState={initialViewState}
-        onLoad={() => setReady(true)}
+        onStyleData={tintMap}
+        onLoad={(e) => {
+          setZoom(Math.round(e.target.getZoom()));
+          setReady(true);
+        }}
+        onZoom={(e) => setZoom(Math.round(e.viewState.zoom))}
         onMoveEnd={onMoveEnd}
         onClick={() => onSelect(null)}
         dragRotate={false}
@@ -105,25 +125,52 @@ export function SearchMap({
         style={{ width: '100%', height: '100%' }}
       >
         <AttributionControl compact position="bottom-right" />
-        {listings.map((l) => {
-          const on = l.id === highlightedId || l.id === selectedId;
+        {pins.map((p) => {
+          const on =
+            p.kind === 'room'
+              ? p.listing.id === highlightedId || p.listing.id === selectedId
+              : p.listingIds.some((id) => id === highlightedId || id === selectedId);
+          const tag = cn(
+            'min-h-10 cursor-pointer rounded-field border-2 px-2.5 font-sans text-sm font-semibold whitespace-nowrap shadow-pop transition-[color,background-color,scale] duration-200',
+            on ? 'scale-110 border-brand bg-brand text-sign' : 'border-brand bg-surface text-brand',
+          );
           return (
-            <Marker key={l.id} longitude={l.location.lng} latitude={l.location.lat} anchor="center" style={{ zIndex: on ? 3 : 2 }}>
-              <button
-                type="button"
-                aria-label={`${l.title}, ${pin(l).full}`}
-                aria-pressed={l.id === selectedId}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelect(l.id === selectedId ? null : l.id);
-                }}
-                className={cn(
-                  'min-h-10 cursor-pointer rounded-full border px-3.5 text-sm font-semibold whitespace-nowrap shadow-pop transition-colors',
-                  on ? 'border-brand bg-brand text-white' : 'border-line-strong bg-surface text-ink hover:border-ink',
-                )}
-              >
-                {pin(l).short}
-              </button>
+            <Marker
+              key={p.kind === 'room' ? p.listing.id : `group-${p.listingIds.join()}`}
+              longitude={p.lng}
+              latitude={p.lat}
+              anchor="center"
+              style={{ zIndex: on ? 3 : 2 }}
+            >
+              {p.kind === 'room' ? (
+                <button
+                  type="button"
+                  aria-label={`${p.listing.title}, ${pin(p.listing).full}`}
+                  aria-pressed={p.listing.id === selectedId}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelect(p.listing.id === selectedId ? null : p.listing.id);
+                  }}
+                  className={cn(tag, 'animate-in fade-in-0 zoom-in-90')}
+                >
+                  {pin(p.listing).short}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`${p.rooms} rooms here, from ${price(p.from)}. Zoom in to see each one.`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openGroup(p);
+                  }}
+                  className={cn(tag, 'flex animate-in items-center gap-2 pl-1.5 fade-in-0 zoom-in-90')}
+                >
+                  <span className={cn('inline-flex h-7 min-w-7 items-center justify-center rounded-small px-1.5', on ? 'bg-sign text-brand' : 'bg-brand text-white')}>
+                    {p.rooms}
+                  </span>
+                  from {price(p.from)}
+                </button>
+              )}
             </Marker>
           );
         })}
@@ -146,7 +193,6 @@ export function SearchMap({
       {!moveSearch && pendingBbox && (
         <div className="absolute top-[72px] left-1/2 -translate-x-1/2">
           <Button
-            variant="dark"
             shape="pill"
             size="sm"
             className="shadow-float"

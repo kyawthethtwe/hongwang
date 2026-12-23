@@ -43,7 +43,7 @@ export function IdentityStep({ name, onNext }: { name: string; onNext: () => voi
 
   const intro = (
     <div>
-      <h2 className="m-0 text-[22px] font-semibold">Verify your identity</h2>
+      <h2 className="m-0 font-display text-[22px] font-medium">Verify your identity</h2>
       <p className="m-0 mt-1 text-ink-2">Guests book with more confidence when hosts are verified. This takes about 3 minutes.</p>
     </div>
   );
@@ -197,7 +197,7 @@ function PhotoSlot({ label, hint, slot, error, onPick }: { label: string; hint: 
     <div className="flex flex-col gap-1.5">
       <label
         className={cn(
-          'relative flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-[14px] border-2 border-dashed p-4 text-center focus-within:outline-2 focus-within:outline-brand',
+          'relative flex min-h-[150px] cursor-pointer flex-col items-center justify-center gap-2 overflow-hidden rounded-card border-2 border-dashed p-4 text-center focus-within:outline-2 focus-within:outline-brand',
           slot?.state === 'done' ? 'border-brand bg-brand-soft' : problem ? 'border-danger-line bg-danger-bg' : 'border-line-strong bg-canvas',
         )}
       >

@@ -34,7 +34,7 @@ export function PayoutsView() {
   const status = (TABS.some((t) => t.value === tab) ? tab : 'released') as PayoutStatus;
   return (
     <>
-      <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Payouts</h1>
+      <h1 className="m-0 font-display text-[30px] font-medium tracking-[-0.01em]">Payouts</h1>
       <p className="-mt-2.5 mb-0 text-muted">
         Hosts are paid by bank transfer 24 hours after check-in. Check new bank accounts, send the transfers from the
         bank, then record each one here.
@@ -45,7 +45,7 @@ export function PayoutsView() {
       <AccountChecks />
       <section aria-labelledby="payout-list-title" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="payout-list-title" className="m-0 text-xl font-semibold">
+          <h2 id="payout-list-title" className="m-0 font-display text-xl font-medium">
             Payouts
           </h2>
           {status === 'released' && <ExportButton />}
@@ -86,7 +86,7 @@ function AccountChecks() {
   const waiting = (accounts.data ?? []).filter((a) => a.status === 'pending');
   return (
     <section aria-labelledby="accounts-title" className="flex flex-col gap-3">
-      <h2 id="accounts-title" className="m-0 text-xl font-semibold">
+      <h2 id="accounts-title" className="m-0 font-display text-xl font-medium">
         Bank accounts to check {waiting.length > 0 && <span className="text-muted">({waiting.length})</span>}
       </h2>
       {waiting.length === 0 ? (
@@ -108,7 +108,7 @@ function AccountCard({ account: a }: { account: AdminPayoutAccountDto }) {
   const verify = useAdminAction(() => apiFetch<AdminPayoutAccountDto>(`/admin/payout-accounts/${a.host.id}/verify`, { method: 'POST' }));
   const matches = !!a.idLegalName && a.idLegalName.trim().toLowerCase() === a.accountName.trim().toLowerCase();
   return (
-    <div className="flex h-full flex-col gap-2.5 rounded-[14px] border border-line bg-surface p-4">
+    <div className="flex h-full flex-col gap-2.5 rounded-card border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-2">
         <span className="font-semibold">{a.host.name}</span>
         <PayoutAccountBadge status={a.status} />
@@ -163,7 +163,7 @@ function PayoutList({ status }: { status: PayoutStatus }) {
       <p className="m-0 text-sm text-ink-2">
         {rows.length} {rows.length === 1 ? 'payout' : 'payouts'}, {formatTHB(total)} in all
       </p>
-      <div className="overflow-x-auto rounded-panel border border-line bg-surface px-4">
+      <div className="relative overflow-x-auto rounded-panel border border-line bg-surface px-4">
         <table className="w-full min-w-[880px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-ink-2">

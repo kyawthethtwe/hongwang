@@ -7,7 +7,7 @@ export function PaymentsSection() {
   return (
     <div className="flex flex-col gap-5">
       <SectionHeading>Payment methods</SectionHeading>
-      <div className="flex items-start gap-3.5 rounded-[14px] border border-line p-4">
+      <div className="flex items-start gap-3.5 rounded-card border border-line p-4">
         <CreditCard aria-hidden className="mt-0.5 size-[22px] shrink-0 text-ink-2" />
         <div>
           <p className="m-0 font-semibold">You choose how to pay at checkout</p>

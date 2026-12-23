@@ -93,7 +93,7 @@ export function NotificationPreferences() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full border-collapse">
           <thead>
             <tr className="text-left text-sm text-ink-2">
@@ -148,7 +148,7 @@ function PreferencesSkeleton() {
   return (
     <div className="flex flex-col gap-4" role="status" aria-live="polite">
       <span className="sr-only">Loading notification settings</span>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <div>
           <div className="flex items-center gap-5 border-b border-line py-3">
             <Skeleton className="h-4 w-16" />
@@ -164,7 +164,7 @@ function PreferencesSkeleton() {
                 <Skeleton className="h-3 w-56 max-w-full" />
               </div>
               {NOTIFICATION_CHANNELS.map((c) => (
-                <Skeleton key={c} className="mx-3 size-5 rounded-[5px]" />
+                <Skeleton key={c} className="mx-3 size-5 rounded-small" />
               ))}
             </div>
           ))}

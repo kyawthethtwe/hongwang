@@ -5,8 +5,25 @@ import {
   REPLY_TIME_LABELS,
   ROOM_TYPE_LABELS,
   type ListingDetailDto,
+  type Amenity,
 } from '@hongwang/shared';
-import { Check } from 'lucide-react';
+import {
+  AirVent,
+  ArrowUpDown,
+  CookingPot,
+  Dumbbell,
+  Fence,
+  KeyRound,
+  LampDesk,
+  Refrigerator,
+  ShowerHead,
+  SquareParking,
+  Tv,
+  WashingMachine,
+  WavesLadder,
+  Wifi,
+  type LucideIcon,
+} from 'lucide-react';
 import { MessageButton } from '@/components/inbox/message-button';
 import { Avatar } from '@/components/ui/surfaces';
 import { pluralize } from '@/lib/format';
@@ -14,7 +31,7 @@ import { pluralize } from '@/lib/format';
 /** Presentational sections of the listing page (design A2). Server components. */
 
 const section = 'border-b border-line py-7';
-const h2 = 'm-0 text-xl font-semibold';
+const h2 = 'm-0 font-display text-xl font-medium';
 
 const ordinal = (n: number) => {
   const s = ['th', 'st', 'nd', 'rd'];
@@ -37,7 +54,7 @@ export function HostSummary({ listing }: { listing: ListingDetailDto }) {
     <section aria-label="Host" className="flex flex-wrap items-center gap-4 border-b border-line pb-7">
       <Avatar name={host.displayName} initials={host.initials} src={host.avatarUrl} size={56} />
       <div>
-        <h2 className="m-0 text-xl leading-[1.3] font-semibold">
+        <h2 className="m-0 font-display text-xl leading-[1.3] font-medium">
           {ROOM_TYPE_LABELS[listing.roomType]} hosted by {host.firstName}
         </h2>
         <p className="m-0 mt-0.5 text-muted">{meta}</p>
@@ -60,7 +77,7 @@ export function AboutPlace({ listing }: { listing: ListingDetailDto }) {
     <section aria-label="About this place" className={`${section} flex flex-col gap-[18px]`}>
       <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
         {facts.map((f) => (
-          <li key={f} className="rounded-full bg-canvas px-3.5 py-2 text-sm font-medium">
+          <li key={f} className="rounded-field bg-canvas px-3.5 py-2 text-sm font-medium">
             {f}
           </li>
         ))}
@@ -70,6 +87,23 @@ export function AboutPlace({ listing }: { listing: ListingDetailDto }) {
   );
 }
 
+const AMENITY_ICONS: Record<Amenity, LucideIcon> = {
+  wifi: Wifi,
+  air_conditioning: AirVent,
+  workspace: LampDesk,
+  kitchen: CookingPot,
+  washer: WashingMachine,
+  pool: WavesLadder,
+  gym: Dumbbell,
+  parking: SquareParking,
+  tv: Tv,
+  balcony: Fence,
+  elevator: ArrowUpDown,
+  keycard_access: KeyRound,
+  hot_water: ShowerHead,
+  fridge: Refrigerator,
+};
+
 export function Amenities({ listing }: { listing: ListingDetailDto }) {
   if (listing.amenities.length === 0) return null;
   return (
@@ -78,12 +112,15 @@ export function Amenities({ listing }: { listing: ListingDetailDto }) {
         What this place offers
       </h2>
       <ul className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-3.5 p-0 sm:grid-cols-2">
-        {listing.amenities.map((a) => (
-          <li key={a} className="flex items-center gap-2.5">
-            <Check aria-hidden className="size-[18px] shrink-0 text-brand" strokeWidth={2.2} />
-            {AMENITY_LABELS[a]}
-          </li>
-        ))}
+        {listing.amenities.map((a) => {
+          const Icon = AMENITY_ICONS[a];
+          return (
+            <li key={a} className="flex items-center gap-3">
+              <Icon aria-hidden className="size-[22px] shrink-0 text-brand" strokeWidth={1.8} />
+              {AMENITY_LABELS[a]}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

@@ -34,7 +34,7 @@ export function IdentityChecksView() {
 
   return (
     <>
-      <h1 className="m-0 font-display text-[30px] font-bold tracking-[-0.02em]">Identity checks</h1>
+      <h1 className="m-0 font-display text-[30px] font-medium tracking-[-0.01em]">Identity checks</h1>
       {queue.isLoading ? (
         <Skeleton className="h-40" />
       ) : queue.isError ? (
@@ -51,7 +51,7 @@ export function IdentityChecksView() {
                   aria-current={k.id === id ? 'true' : undefined}
                   onClick={() => void setSelected(k.id)}
                   className={cn(
-                    'flex w-full flex-col gap-1 rounded-[14px] border-2 bg-surface p-3.5 text-left',
+                    'flex w-full flex-col gap-1 rounded-card border-2 bg-surface p-3.5 text-left',
                     k.id === id ? 'border-ink' : 'border-line hover:border-line-strong',
                   )}
                 >
@@ -60,8 +60,8 @@ export function IdentityChecksView() {
                     {formatDistanceToNowStrict(parseISO(k.submittedAt), { addSuffix: true })} · {HOST_ID_DOCUMENT_LABELS[k.documentType]}
                   </span>
                   <span className="flex flex-wrap gap-1.5">
-                    <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', STATUS[k.status].className)}>{STATUS[k.status].label}</span>
-                    {k.resubmitted && <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-semibold text-ink-2">Resubmitted</span>}
+                    <span className={cn('rounded-small px-2 py-0.5 text-xs font-semibold', STATUS[k.status].className)}>{STATUS[k.status].label}</span>
+                    {k.resubmitted && <span className="rounded-small bg-subtle px-2 py-0.5 text-xs font-semibold text-ink-2">Resubmitted</span>}
                   </span>
                 </button>
               </li>
@@ -92,7 +92,7 @@ function IdentityDetail({ id }: { id: string }) {
   return (
     <section aria-label="Identity check detail" className="flex min-w-0 flex-[999_1_420px] flex-col gap-4 rounded-sheet border border-line bg-surface p-[22px]">
       <div>
-        <h2 className="m-0 text-xl font-semibold">{d.user.name}</h2>
+        <h2 className="m-0 font-display text-xl font-medium">{d.user.name}</h2>
         <p className="m-0 mt-0.5 text-ink-2">{d.account}</p>
       </div>
       {d.previous && (
@@ -101,7 +101,7 @@ function IdentityDetail({ id }: { id: string }) {
           {d.previous.message ? `, “${d.previous.message}”` : ''}
         </p>
       )}
-      <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 rounded-[12px] bg-canvas px-4 py-3.5 text-sm">
+      <dl className="m-0 grid grid-cols-[repeat(auto-fit,minmax(160px,1fr))] gap-3 rounded-button bg-canvas px-4 py-3.5 text-sm">
         {[
           ['Document', HOST_ID_DOCUMENT_LABELS[d.documentType]],
           ['Name on the document', d.legalName],
@@ -120,7 +120,7 @@ function IdentityDetail({ id }: { id: string }) {
             <a key={f.kind} href={f.url} target="_blank" rel="noreferrer noopener" className="group flex flex-col gap-1.5 text-sm text-ink no-underline">
               {/* Private, short-lived links: no image optimizer. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={f.url} alt={f.label} referrerPolicy="no-referrer" className="aspect-[4/3] w-full rounded-[10px] border border-line bg-canvas object-cover group-hover:border-line-strong" />
+              <img src={f.url} alt={f.label} referrerPolicy="no-referrer" className="aspect-[4/3] w-full rounded-field border border-line bg-canvas object-cover group-hover:border-line-strong" />
               {f.label}
             </a>
           ))}

@@ -28,7 +28,7 @@ export function BookingCard({ thread, compact, className }: { thread: ThreadDto;
   }
   return (
     <aside aria-label="Booking" className={cn('flex flex-col gap-3.5 p-5', className)}>
-      <div className="relative h-[140px] overflow-hidden rounded-[12px]">
+      <div className="relative h-[140px] overflow-hidden rounded-button">
         <ListingImage src={thread.listing.photoUrl} alt="" sizes="300px" tint={tintFor(thread.listing.id)} label="" />
       </div>
       <h2 className="m-0 text-[17px] leading-snug font-semibold">{thread.listing.title}</h2>

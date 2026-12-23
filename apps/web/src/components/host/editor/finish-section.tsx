@@ -108,7 +108,7 @@ export function FinishSection({ listing, onBack, onGo }: Pick<SectionProps, 'lis
         <Button variant="outline" size="lg" onClick={onBack}>
           Back
         </Button>
-        <Button asChild variant="dark" size="lg">
+        <Button asChild size="lg">
           <Link href="/host/listings">Back to listings</Link>
         </Button>
       </div>

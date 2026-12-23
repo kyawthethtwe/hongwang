@@ -4,7 +4,7 @@ import type { LatLng } from '@hongwang/shared';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useMemo, useRef, useState } from 'react';
 import Map, { AttributionControl, Layer, Marker, Source, type MapRef } from 'react-map-gl/maplibre';
-import { MAP_STYLE_URL, tokenColor } from './map-config';
+import { MAP_STYLE_URL, tintMap, tokenColor } from './map-config';
 
 /** Radius of the "approximate area" circle: covers the 150-350 m offset of the public pin. */
 const RADIUS_M = 450;
@@ -30,6 +30,7 @@ export function LocationMap({ center }: { center: LatLng }) {
       <Map
         ref={mapRef}
         mapStyle={MAP_STYLE_URL}
+        onStyleData={tintMap}
         initialViewState={{ longitude: center.lng, latitude: center.lat, zoom: 14.3 }}
         scrollZoom={false}
         dragRotate={false}
@@ -43,7 +44,7 @@ export function LocationMap({ center }: { center: LatLng }) {
           <Layer id="approx-area-line" type="line" paint={{ 'line-color': brand, 'line-opacity': 0.5, 'line-width': 2 }} />
         </Source>
         <Marker longitude={center.lng} latitude={center.lat} anchor="center">
-          <span className="rounded-full bg-surface px-3 py-1.5 text-[13px] font-semibold text-ink shadow-pop">Approximate area</span>
+          <span className="rounded-field bg-surface px-3 font-sans py-1.5 text-[13px] font-semibold text-ink shadow-pop">Approximate area</span>
         </Marker>
       </Map>
       <div className="absolute top-3 right-3 flex flex-col overflow-hidden rounded-button bg-surface shadow-pop">

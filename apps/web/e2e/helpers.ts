@@ -83,7 +83,7 @@ export async function payAtCheckout(page: Page) {
   const pay = page.getByRole('button', { name: /^Pay ฿/ });
   const stripeFrame = page.locator('iframe[title="Secure payment input frame"]').first();
   // Whichever form appears: Stripe's iframe, or the simulated form's own "Card number" field.
-  await expect(stripeFrame.or(page.getByLabel('Card number'))).toBeVisible({ timeout: 15_000 });
+  await expect(stripeFrame.or(page.getByLabel('Card number', { exact: true }))).toBeVisible({ timeout: 15_000 });
   if (await stripeFrame.isVisible()) {
     const stripe = stripeFrame.contentFrame();
     await stripe.locator('[name="number"]').fill('4242424242424242');

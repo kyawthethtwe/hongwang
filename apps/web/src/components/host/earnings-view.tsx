@@ -65,7 +65,7 @@ export function EarningsView() {
       ) : (
         <>
           <Notices data={data} />
-          <section aria-label="Summary" className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
+          <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(240px,1fr))] sm:gap-4">
             <Stat
               label="Upcoming payouts"
               value={formatTHB(data.upcoming.amount)}
@@ -138,7 +138,7 @@ function Notices({ data }: { data: EarningsDto }) {
 function AccountCard({ account }: { account: EarningsDto['account'] }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="flex flex-col gap-1 rounded-card border border-line bg-surface p-5">
+    <div className="flex flex-col gap-1 rounded-card border border-line bg-surface px-4 py-3.5 max-sm:col-span-2 sm:p-5">
       <p className="m-0 text-sm font-medium text-ink-2">Payout account</p>
       {account ? (
         <>
@@ -189,7 +189,7 @@ function PayoutTable({ rows, paid }: { rows: HostPayoutDto[]; paid: boolean }) {
     );
   }
   return (
-    <div className="overflow-x-auto">
+    <div className="relative overflow-x-auto">
       <table className="w-full min-w-[760px] border-collapse text-sm">
         <thead>
           <tr className="text-left text-ink-2">

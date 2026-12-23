@@ -65,7 +65,7 @@ export function VerifyEmailStatus({ token }: { token: string | null }) {
       <AuthCard>
         <AuthHeading title="Your email is verified" subtitle="Thanks. Booking updates and receipts will go to this address." />
         <Button asChild size="lg" block className={authSubmitClass}>
-          <Link href="/">Find a room</Link>
+          <Link href="/search">Find a room</Link>
         </Button>
         <Button asChild variant="outline" size="lg" block>
           <Link href="/account">Go to your account</Link>

@@ -81,7 +81,7 @@ export function CancelBookingDialog({ booking, open, onOpenChange }: { booking: 
         <>
           <p className="m-0 text-ink-2">{refundExplanation(booking, q)}</p>
           {charged && (
-            <div className="overflow-x-auto">
+            <div className="relative overflow-x-auto">
               <table className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="text-left text-ink-2">

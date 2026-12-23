@@ -94,9 +94,12 @@ pnpm --filter @hongwang/web test:e2e  # Playwright golden paths against a runnin
   `rounded-card`, `bg-canvas`, `bg-warn-bg` ...). Don't hard-code hex values in components.
 - UI kit in `src/components/ui/`: `Button`, `Input`, `Textarea`, `Select`, `Field`, `Checkbox`,
   `Radio`, `RadioCard`, `Badge`, `Banner`, `Skeleton`, `EmptyState`, `Card`, `Stat`, `PageTitle`,
-  `Avatar`, `Chip`, `PhotoPlaceholder`, `Dialog`, `Tabs`, `DropdownMenu*`. Extend it instead of
-  restyling ad hoc.
-- Headings use `font-display` (Bricolage Grotesque); body is Inter.
+  `Avatar`, `Chip`, `PhotoPlaceholder`, `Dialog` (slides up from the bottom on phones), `Tabs`, `Segmented`, `Sign`,
+  `DropdownMenu*`. Extend it instead of restyling ad hoc.
+- Headings use `font-display` with `font-medium` (Mitr; only 400 and 500 are loaded); body, prices and other
+  figures are Anuphan. Both have Thai and Latin letters.
+- The theme is the enamel "ห้องว่าง" sign: use `Sign` only where it says free or booked, and keep the rest quiet.
+  Motion answers an action (`tw-animate-css`, `animate-sign-*`, `animate-pop`); `globals.css` turns it off for reduced motion.
 - Accessibility as in the design: real `<button>`/`<a>`/`<label>`, 44px touch targets,
   `aria-label` on icon-only buttons, `aria-pressed` on toggles, `role="status"`/`"alert"` on banners.
 - Pages must work at phone width (stack columns, wrap toolbars, scroll wide tables in a box).

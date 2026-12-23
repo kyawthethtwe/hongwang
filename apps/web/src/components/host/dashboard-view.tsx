@@ -98,7 +98,7 @@ export function DashboardView() {
         <p className="m-0 mt-1 text-ink-2">{summaryLine({ ...data, pendingRequests: stillPending }, today)}</p>
       </div>
 
-      <section aria-label="Summary" className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
+      <section aria-label="Summary" className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(220px,1fr))] sm:gap-4">
         <Stat
           label="Requests waiting"
           value={stillPending.length}

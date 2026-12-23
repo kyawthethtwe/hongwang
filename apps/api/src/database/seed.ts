@@ -128,6 +128,10 @@ const ref = (i: number) => {
   return `BK-${Array.from({ length: 6 }, () => REF_ALPHABET[(n = Math.floor(n / 32)) % 32] ?? 'A').join('')}`;
 };
 
+/** A made-up address: there is no Soi Hongwang. */
+const demoAddress = (i: number, type: string | undefined) =>
+  `${12 + i * 7}/${(i % 5) + 1} Soi Hongwang ${i + 1}${type === 'house' || type === 'townhouse' ? '' : `, Room ${3 + i}0${(i % 6) + 1}`}`;
+
 async function main() {
   if (existsSync('.env')) process.loadEnvFile('.env');
   if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed in production');
@@ -195,7 +199,7 @@ async function main() {
           beds: 1,
           bathrooms: 1,
           floor: 3 + i,
-          addressLine: `[FULL ADDRESS ${i + 1}]`,
+          addressLine: demoAddress(i, l.propertyType),
           subdistrict: l.subdistrict,
           district: l.district,
           province: 'Bangkok',

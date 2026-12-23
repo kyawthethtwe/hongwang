@@ -33,7 +33,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3 sm:px-8">
         <div className="flex items-center gap-2.5">
           <Logo href="/admin" />
-          <span className="rounded-full bg-info-ink px-2.5 py-0.5 text-xs font-semibold text-white">Admin</span>
+          <span className="rounded-small bg-info-ink px-2 py-0.5 text-xs font-semibold text-white">Admin</span>
         </div>
         {user && (
           <div className="flex items-center gap-3 text-sm text-ink-2">
@@ -50,7 +50,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       ) : !isAdmin ? (
         <main className="mx-auto max-w-lg p-10 text-center">
-          <h1 className="m-0 font-display text-2xl font-bold">This area is for Hongwang staff</h1>
+          <h1 className="m-0 font-display text-2xl font-medium">This area is for Hongwang staff</h1>
           <p className="text-muted">Your account can’t open the admin console.</p>
           <Link href="/">Back to Hongwang</Link>
         </main>
@@ -58,7 +58,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="flex flex-1 flex-col md:flex-row">
           <nav
             aria-label="Admin sections"
-            className="flex gap-1 overflow-x-auto border-b border-line bg-surface p-3 md:w-[240px] md:flex-none md:flex-col md:border-r md:border-b-0 md:px-3 md:py-5"
+            className="relative flex gap-1 overflow-x-auto border-b border-line bg-surface p-3 md:w-[240px] md:flex-none md:flex-col md:border-r md:border-b-0 md:px-3 md:py-5"
           >
             {SECTIONS.map((s) => {
               const active = pathname.startsWith(s.href);

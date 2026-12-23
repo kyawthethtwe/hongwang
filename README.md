@@ -6,7 +6,10 @@ review listings, IDs, payouts and disputes.
 
 This is a portfolio project: Stripe runs in test mode only, so no real money moves.
 
-![Search results for Bangkok with a map and prices](.github/images/search.webp)
+Hongwang (ห้องว่าง) means "a room is free". It's the sign outside buildings all over Bangkok, so every
+room here carries one, and it turns over to เต็ม, "full", when someone books.
+
+![Home page with a blue ห้องว่าง sign that says 15 rooms are free tonight](.github/images/home.webp)
 
 ## What it does
 
@@ -35,6 +38,7 @@ This is a portfolio project: Stripe runs in test mode only, so no real money mov
 
 | | |
 |---|---|
+| ![Search results with free signs, prices and a map](.github/images/search.webp) **Search** | ![Payment received, and the sign now says booked](.github/images/paid.webp) **Paid: the sign turns to "booked"** |
 | ![Room page with photos, host and price](.github/images/room.webp) **Room page** | ![Host dashboard with two requests waiting](.github/images/host-today.webp) **Host dashboard** |
 | ![Monthly stay with four rent payments](.github/images/monthly-rent.webp) **A monthly stay and its rent** | ![Chat with a hidden phone number](.github/images/inbox.webp) **Inbox: contact details stay hidden until the booking is confirmed** |
 | ![Admin listing review with the changed text marked](.github/images/admin-review.webp) **Admin: reviewing a changed listing** | ![Monthly search with rent, deposit and rates](.github/images/monthly-search.webp) **Searching monthly stays** |

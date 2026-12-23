@@ -35,7 +35,7 @@ export function MoveOutSection({ booking: b }: { booking: BookingDto }) {
 
   return (
     <section aria-labelledby="move-out-title" className="flex flex-col gap-4">
-      <h2 id="move-out-title" className="m-0 text-xl font-semibold">
+      <h2 id="move-out-title" className="m-0 font-display text-xl font-medium">
         Moving out
       </h2>
       <p className="m-0 text-ink-2">
@@ -232,7 +232,7 @@ function DepositCard({ booking: b, deposit: d }: { booking: BookingDto; deposit:
   return (
     <section aria-labelledby="deposit-title" className={panel}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="deposit-title" className="m-0 text-lg font-semibold">
+        <h3 id="deposit-title" className="m-0 font-display text-lg font-medium">
           {d.status === 'proposed' ? `${b.host.firstName} asked to keep ${formatTHB(d.itemsTotal)}` : 'Your deposit'}
         </h3>
         <Badge tone={badge.tone}>{badge.label}</Badge>

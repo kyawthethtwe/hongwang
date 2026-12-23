@@ -49,7 +49,7 @@ export function DepositItems({ items }: { items: DepositDto['items'] }) {
   return (
     <ul className="m-0 flex list-none flex-col gap-3 p-0">
       {items.map((item, n) => (
-        <li key={n} className="flex flex-col gap-2 rounded-[12px] border border-line bg-surface p-3.5">
+        <li key={n} className="flex flex-col gap-2 rounded-button border border-line bg-surface p-3.5">
           <div className="flex justify-between gap-3 font-semibold">
             <span className="min-w-0">{item.label}</span>
             <span className="font-tabular">{formatTHB(item.amount)}</span>
@@ -58,7 +58,7 @@ export function DepositItems({ items }: { items: DepositDto['items'] }) {
           <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
             {item.photos.map((p, i) => (
               <li key={p.url}>
-                <a href={p.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-[10px] border border-line">
+                <a href={p.url} target="_blank" rel="noopener noreferrer" className="block overflow-hidden rounded-field border border-line">
                   {/* eslint-disable-next-line @next/next/no-img-element -- short-lived private link */}
                   <img src={p.url} alt={`${item.label}, photo ${i + 1}`} className="block h-20 w-28 object-cover" />
                 </a>

@@ -94,7 +94,7 @@ export function RequestActions({
           <DialogClose asChild>
             <Button variant="outline">Keep request</Button>
           </DialogClose>
-          <Button variant="dark" loading={reject.isPending} onClick={onReject}>
+          <Button loading={reject.isPending} onClick={onReject}>
             Decline request
           </Button>
         </DialogFooter>

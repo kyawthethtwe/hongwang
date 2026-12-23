@@ -19,7 +19,7 @@ export function StarInput({
 }) {
   return (
     <fieldset className="m-0 flex flex-wrap items-center justify-between gap-3 border-0 border-b border-line p-0 pb-4">
-      <legend className={cn('float-left p-0', large ? 'text-xl font-semibold' : 'font-medium')}>
+      <legend className={cn('float-left p-0', large ? 'font-display text-xl font-medium' : 'font-medium')}>
         {label}
         {invalid && <span className="ml-2 text-sm font-medium text-danger-ink"> Pick 1 to 5 stars</span>}
       </legend>
@@ -33,7 +33,7 @@ export function StarInput({
               aria-label={`Rate ${label.toLowerCase()} ${n} out of 5`}
               aria-pressed={value === n}
               onClick={() => onChange(n)}
-              className="flex size-11 items-center justify-center rounded-[8px] hover:bg-subtle"
+              className="flex size-11 items-center justify-center rounded-small hover:bg-subtle"
             >
               <Star aria-hidden className={cn(large ? 'size-[30px]' : 'size-6', on ? 'fill-star text-star-line' : 'text-muted')} strokeWidth={1.6} />
             </button>

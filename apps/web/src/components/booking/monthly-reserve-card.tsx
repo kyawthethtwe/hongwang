@@ -33,6 +33,7 @@ import { formatDay, formatTHB, pluralize } from '@/lib/format';
 import { isRetryableCreateError, useCreateMonthlyBooking, useMonthlyQuote } from '@/lib/queries/bookings';
 import { cn } from '@/lib/utils';
 import { reasonMessage } from './booking-format';
+import { signFor, StaySign } from './stay-sign';
 import { useInView } from './reserve-card';
 import { useDebounced } from './use-now';
 
@@ -71,7 +72,7 @@ export function MonthlyReserveCard({ listing, initialMoveIn, initialMonths, init
         <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-line bg-surface px-4 py-3 shadow-float lg:hidden">
           <div className="min-w-0">
             <p className="m-0">
-              <span className="font-display text-xl font-bold">{formatTHB(listing.monthly.price)}</span>{' '}
+              <span className="text-xl font-semibold">{formatTHB(listing.monthly.price)}</span>{' '}
               <span className="text-ink-2">month</span>
             </p>
             <p className="m-0 truncate text-[13px] text-muted">
@@ -199,6 +200,7 @@ function useMonthlyForm(listing: MonthlyListing, initialMoveIn: IsoDate | null, 
     setMessage,
     quote,
     check,
+    checkMatches,
     reasons,
     bookable,
     error,
@@ -226,7 +228,7 @@ function MonthlyForm({ form, where }: { form: MonthlyFormState; where: FormPlace
     return (
       <div role="status" className="flex flex-col gap-3">
         <CheckCircle2 aria-hidden className="size-8 text-brand" />
-        <h2 className="m-0 text-xl font-semibold">Request sent to {host}</h2>
+        <h2 className="m-0 font-display text-xl font-medium">Request sent to {host}</h2>
         <p className="m-0 text-ink-2">
           {host} has 24 hours to answer. You haven’t been charged. If they accept, you’ll have 24 hours to pay{' '}
           {formatTHB(quote.firstPayment)}: the first month{quote.deposit ? ' and the deposit' : ''}.
@@ -240,11 +242,17 @@ function MonthlyForm({ form, where }: { form: MonthlyFormState; where: FormPlace
 
   return (
     <>
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="m-0">
-          <span className="font-display text-[28px] font-bold">{formatTHB(terms.price)}</span> <span className="text-ink-2">month</span>
-        </p>
-        <Badge tone="brand">Monthly</Badge>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="m-0">
+            <span className="text-[28px] leading-tight font-semibold tracking-[-0.01em]">{formatTHB(terms.price)}</span>{' '}
+            <span className="text-ink-2">month</span>
+          </p>
+          <Badge tone="brand">Monthly</Badge>
+        </div>
+        {form.moveIn && (
+          <StaySign free={form.checkMatches ? signFor(form.reasons) : undefined} className={cn(where === 'card' && '-mt-11')} />
+        )}
       </div>
 
       <MoveInAndLength form={form} where={where} />
@@ -334,12 +342,12 @@ function MoveInAndLength({ form, where }: { form: MonthlyFormState; where: FormP
   const firstDay = addDays(today, Math.max(1, listing.advanceNoticeDays));
   const lengths = Array.from({ length: terms.maxMonths - terms.minMonths + 1 }, (_, i) => terms.minMonths + i);
 
-  const caption = 'text-[11px] font-bold tracking-[0.04em] text-ink-2';
-  const select = 'min-h-6 w-full cursor-pointer border-0 bg-transparent p-0 text-[15px] text-ink focus:outline-none';
+  const caption = 'text-xs font-semibold text-ink-2';
+  const select = '-ml-1 min-h-6 w-full cursor-pointer border-0 bg-transparent p-0 text-[15px] text-ink focus:outline-none';
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <div className="overflow-hidden rounded-[14px] border border-line-strong">
+      <div className="overflow-hidden rounded-card border border-line-strong">
         <PopoverAnchor asChild>
           <div className="grid grid-cols-2 border-b border-line-strong">
             <button
@@ -349,11 +357,11 @@ function MoveInAndLength({ form, where }: { form: MonthlyFormState; where: FormP
               aria-expanded={open}
               onClick={() => setOpen(true)}
             >
-              <span className={caption}>MOVE IN</span>
+              <span className={caption}>Move in</span>
               <span className={form.moveIn ? 'text-ink' : 'text-placeholder'}>{form.moveIn ? formatDay(form.moveIn) : 'Add date'}</span>
             </button>
             <label htmlFor={`${id}-months`} className="flex flex-col justify-center px-3.5 py-2.5">
-              <span className={caption}>HOW LONG</span>
+              <span className={caption}>How long</span>
               <select id={`${id}-months`} value={form.months} onChange={(e) => form.setMonths(Number(e.target.value))} className={select}>
                 {lengths.map((n) => (
                   <option key={n} value={n}>
@@ -365,7 +373,7 @@ function MoveInAndLength({ form, where }: { form: MonthlyFormState; where: FormP
           </div>
         </PopoverAnchor>
         <label htmlFor={`${id}-guests`} className="flex flex-col px-3.5 py-2.5">
-          <span className={caption}>GUESTS</span>
+          <span className={caption}>Guests</span>
           <select id={`${id}-guests`} value={form.guests} onChange={(e) => form.setGuests(Number(e.target.value))} className={select}>
             {Array.from({ length: Math.max(1, listing.maxGuests) }, (_, i) => i + 1).map((n) => (
               <option key={n} value={n}>

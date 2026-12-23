@@ -11,7 +11,7 @@ export function BookingSummary({ booking }: { booking: BookingDto }) {
     <aside aria-label="Booking summary" className="min-w-0 flex-[1_1_340px]">
       <div className="flex flex-col gap-4 rounded-sheet border border-line-card p-5">
         <div className="flex items-center gap-3.5">
-          <div className="relative h-[84px] w-28 flex-none overflow-hidden rounded-[12px]">
+          <div className="relative h-[84px] w-28 flex-none overflow-hidden rounded-button">
             <ListingImage src={l.coverPhotoUrl} alt="" sizes="112px" tint={tintFor(l.id)} label="" />
           </div>
           <div className="min-w-0">

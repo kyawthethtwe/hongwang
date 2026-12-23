@@ -50,7 +50,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
     const status = query.error instanceof ApiError ? query.error.status : 0;
     return (
       <main className="mx-auto box-border flex max-w-[1120px] flex-col gap-4 px-4 pt-10 pb-14 sm:px-10">
-        <h1 className="m-0 font-display text-[34px] font-bold">
+        <h1 className="m-0 font-display text-[34px] font-medium">
           {status === 401 ? 'Sign in to see this trip' : status === 404 ? 'We couldn’t find this trip' : 'Something went wrong'}
         </h1>
         <p className="m-0 text-ink-2">
@@ -76,7 +76,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
         All trips
       </Link>
       <div className="mt-2 mb-1 flex flex-wrap items-center gap-3">
-        <h1 className="m-0 font-display text-[30px] leading-[1.2] font-bold tracking-[-0.02em] sm:text-[34px]">{b.listing.title}</h1>
+        <h1 className="m-0 font-display text-[30px] leading-[1.2] font-medium tracking-[-0.01em] sm:text-[34px]">{b.listing.title}</h1>
         <GuestStatusBadge booking={b} now={now} className="px-3 text-[13px]" />
       </div>
       <p className="m-0 mb-6 text-ink-2">
@@ -99,7 +99,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
           <section aria-labelledby="host-title" className="flex flex-wrap items-center gap-4 border-b border-line pb-6">
             <Avatar name={b.host.displayName} initials={b.host.initials} src={b.host.avatarUrl} size={52} />
             <div className="min-w-0 flex-[1_1_240px]">
-              <h2 id="host-title" className="m-0 text-lg font-semibold">
+              <h2 id="host-title" className="m-0 font-display text-lg font-medium">
                 {host} is your host
               </h2>
               <p className="m-0 mt-0.5 text-ink-2">Ask anything about your stay</p>
@@ -108,7 +108,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
           </section>
 
           <section aria-labelledby="manage-title" className="flex flex-col gap-3">
-            <h2 id="manage-title" className="m-0 text-xl font-semibold">
+            <h2 id="manage-title" className="m-0 font-display text-xl font-medium">
               Manage booking
             </h2>
             {canCancel ? (
@@ -208,7 +208,7 @@ function StatusBanner({ booking: b, now }: { booking: BookingDto; now: number })
             title={`${host} can’t host these dates.`}
             action={
               <Button asChild variant="outline">
-                <Link href="/">Find similar rooms</Link>
+                <Link href="/search">Find similar rooms</Link>
               </Button>
             }
           >
@@ -276,7 +276,7 @@ function GettingIn({ booking: b }: { booking: BookingDto }) {
   return (
     <section aria-labelledby="getting-in-title" className="flex flex-col gap-3.5 rounded-panel bg-canvas p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="getting-in-title" className="m-0 text-lg font-semibold">
+        <h2 id="getting-in-title" className="m-0 font-display text-lg font-medium">
           Getting in
         </h2>
         {u ? (
@@ -345,10 +345,10 @@ function Receipt({ booking: b }: { booking: BookingDto }) {
   return (
     <aside aria-label="Receipt" className="min-w-0 flex-[1_1_320px]">
       <div className="flex flex-col gap-3.5 rounded-sheet border border-line-card p-5">
-        <div className="relative h-[150px] overflow-hidden rounded-[12px]">
+        <div className="relative h-[150px] overflow-hidden rounded-button">
           <ListingImage src={b.listing.coverPhotoUrl} alt="" sizes="360px" tint={tintFor(b.listing.id)} label="" />
         </div>
-        <h2 className="m-0 text-lg font-semibold">Receipt</h2>
+        <h2 className="m-0 font-display text-lg font-medium">Receipt</h2>
         <BookingPriceLines
           booking={b}
           totalLabel={paid ? 'Paid' : 'Total'}
