@@ -1,4 +1,4 @@
-import { ERROR_CODES, type AuthProvidersDto, type AuthResponse, type GoogleAuthError, type MeDto, type PhoneSendCodeResponse } from '@hongwang/shared';
+import { ERROR_CODES, type AuthProvidersDto, type AuthResponse, type GoogleAuthError, type MeDto } from '@hongwang/shared';
 import { Body, Controller, Delete, Get, HttpCode, Inject, Logger, Post, Query, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -10,8 +10,6 @@ import {
   GoogleCallbackQueryDto,
   GoogleStartQueryDto,
   LoginDto,
-  PhoneSendCodeDto,
-  PhoneVerifyDto,
   RegisterDto,
   ResetPasswordDto,
   VerifyEmailDto,
@@ -97,24 +95,6 @@ export class AuthController {
 
   @Public()
   @Throttle(STRICT)
-  @Post('phone/send-code')
-  @HttpCode(200)
-  sendPhoneCode(@Body() body: PhoneSendCodeDto): Promise<PhoneSendCodeResponse> {
-    return this.auth.sendPhoneCode(body.phone);
-  }
-
-  @Public()
-  @Throttle(STRICT)
-  @Post('phone/verify')
-  @HttpCode(200)
-  async verifyPhone(@Body() body: PhoneVerifyDto, @ReqMeta() meta: RequestMeta, @Res({ passthrough: true }) res: Response): Promise<AuthResponse> {
-    const { response, tokens } = await this.auth.verifyPhone(body, meta);
-    setAuthCookies(res, this.env, tokens);
-    return response;
-  }
-
-  @Public()
-  @Throttle(STRICT)
   @Post('password/forgot')
   @HttpCode(204)
   forgotPassword(@Body() body: ForgotPasswordDto): void {
@@ -160,9 +140,10 @@ export class AuthController {
   googleStart(@Query() query: GoogleStartQueryDto, @CurrentUser() user: AuthUser | undefined, @Res() res: Response): void {
     if (!this.google.enabled) throw notFound();
     const state = randomToken(24);
+    const verifier = randomToken(32); // PKCE code_verifier
     const connect = !!query.connect && !!user;
-    setOauthStateCookie(res, this.env, formatOauthState({ state, connect, next: safeNextPath(query.next) }));
-    res.redirect(302, this.google.authorizeUrl(state));
+    setOauthStateCookie(res, this.env, formatOauthState({ state, verifier, connect, next: safeNextPath(query.next) }));
+    res.redirect(302, this.google.authorizeUrl(state, verifier));
   }
 
   @OptionalAuth()
@@ -193,7 +174,7 @@ export class AuthController {
 
     let outcome;
     try {
-      const profile = await this.google.fetchProfile(query.code);
+      const profile = await this.google.fetchProfile(query.code, stored.verifier);
       outcome = await this.auth.googleSignIn(profile, meta, stored.connect ? user : undefined);
       if (!outcome.ok) return fail(outcome.error);
     } catch (err) {

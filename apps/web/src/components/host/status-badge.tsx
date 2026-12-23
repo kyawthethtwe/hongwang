@@ -6,7 +6,7 @@ import { leftUntil, useNow } from './use-now';
 
 type Tone = 'neutral' | 'brand' | 'warn' | 'danger' | 'info';
 
-const BOOKING_TONE: Record<BookingDto['status'], Tone> = {
+export const BOOKING_TONE: Record<BookingDto['status'], Tone> = {
   requested: 'warn',
   payment_hold: 'warn',
   confirmed: 'brand',
@@ -21,11 +21,13 @@ export function BookingStatusBadge({
   booking,
   className,
 }: {
-  booking: Pick<BookingDto, 'status' | 'holdExpiresAt' | 'cancelledBy' | 'viewerRole'>;
+  booking: Pick<BookingDto, 'status' | 'holdExpiresAt' | 'cancelledBy' | 'viewerRole' | 'offer'>;
   className?: string;
 }) {
   const now = useNow(15_000);
   let label: string = BOOKING_STATUS_LABELS[booking.status];
+  const offered = booking.status === 'requested' && !!booking.offer;
+  if (offered) label = 'Offer sent';
   if (booking.status === 'payment_hold' && booking.holdExpiresAt) {
     const left = leftUntil(booking.holdExpiresAt, now);
     label = left === 'expired' ? 'Payment hold · ending' : `Payment hold · ${left} left`;
@@ -35,7 +37,7 @@ export function BookingStatusBadge({
     label = byMe ? 'Cancelled by you' : booking.cancelledBy === 'guest' ? 'Cancelled by guest' : 'Cancelled';
   }
   return (
-    <Badge tone={BOOKING_TONE[booking.status]} className={className}>
+    <Badge tone={offered ? 'info' : BOOKING_TONE[booking.status]} className={className}>
       {label}
     </Badge>
   );

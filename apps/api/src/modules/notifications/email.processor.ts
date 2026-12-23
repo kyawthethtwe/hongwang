@@ -2,7 +2,8 @@ import { NOTIFICATION_EVENT_INFO, QUEUES, type EmailJob } from '@hongwang/shared
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { UnrecoverableError, type Job } from 'bullmq';
-import { isPermanentMailError, MailService } from '../../infra/mail/mail.service';
+import { isPermanentMailError, MailService, type MailAttachment } from '../../infra/mail/mail.service';
+import { Receipts } from '../receipts/receipts.service';
 import { EmailLogRepository } from './email-log.repository';
 import { EMAIL_TEMPLATE_EVENT } from './email-policy';
 import { NotificationPreferencesService } from './notification-preferences.service';
@@ -13,6 +14,8 @@ export const EMAIL_CONCURRENCY = 5;
 
 /** How far a job's own timestamp may be ahead of the database clock when matching its log row. */
 const CLOCK_SKEW_MS = 60_000;
+/** email_log.error on a row skipped by preferences. */
+export const SKIPPED_BY_PREFERENCES = 'Turned off in the user’s notification preferences';
 
 export type EmailJobResult =
   | { status: 'sent'; logId: string; messageId: string }
@@ -38,6 +41,7 @@ export class EmailProcessor extends WorkerHost {
     private readonly mail: MailService,
     private readonly emailLog: EmailLogRepository,
     private readonly prefs: NotificationPreferencesService,
+    private readonly receipts: Receipts,
   ) {
     super();
   }
@@ -52,12 +56,16 @@ export class EmailProcessor extends WorkerHost {
       throw new UnrecoverableError(error);
     }
 
+    const since = new Date(job.timestamp - CLOCK_SKEW_MS);
     if (!(await this.shouldSend(job.data))) {
       this.logger.log(`Skipped ${template} (job ${job.id}): turned off in the user's preferences`);
+      await this.emailLog
+        .recordSkipped(entry, SKIPPED_BY_PREFERENCES, since)
+        .catch((err) => this.logger.error(`email_log write failed: ${errorText(err)}`));
       return { status: 'skipped', reason: 'preferences' };
     }
 
-    const log = await this.emailLog.start(entry, new Date(job.timestamp - CLOCK_SKEW_MS));
+    const log = await this.emailLog.start(entry, since);
     if (log.status === 'sent') {
       // A retry or stalled re-run of a job whose email already went out: never send twice.
       return { status: 'already-sent', logId: log.id };
@@ -72,9 +80,10 @@ export class EmailProcessor extends WorkerHost {
       throw new UnrecoverableError(error);
     }
 
+    const receipt = await this.receiptFor(job.data);
     let messageId: string;
     try {
-      ({ messageId } = await this.mail.send({ to: entry.to, ...rendered }));
+      ({ messageId } = await this.mail.send({ to: entry.to, ...rendered, ...(receipt ? { attachments: [receipt] } : {}) }));
     } catch (err) {
       const error = errorText(err);
       await this.emailLog.markFailed(log.id, error).catch(() => undefined);
@@ -88,6 +97,17 @@ export class EmailProcessor extends WorkerHost {
       .catch((err) => this.logger.error(`Sent ${template} (job ${job.id}) but could not update email_log: ${errorText(err)}`));
     this.logger.log(`Sent ${template} (job ${job.id}, log ${log.id})`);
     return { status: 'sent', logId: log.id, messageId };
+  }
+
+  /** The PDF receipt, if the job asks for one. The email matters more: if this fails, it goes without. */
+  private async receiptFor(job: EmailJob): Promise<MailAttachment | null> {
+    if (!job.receipt) return null;
+    try {
+      return await this.receipts.attachment(job.receipt);
+    } catch (err) {
+      this.logger.error(`Could not attach receipt ${job.receipt.seq} of booking ${job.receipt.bookingId}: ${errorText(err)}`);
+      return null;
+    }
   }
 
   /**

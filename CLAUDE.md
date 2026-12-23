@@ -1,11 +1,11 @@
 # Hongwang
 
 Room-rental platform for Bangkok (portfolio project). Read `docs/architecture.md` first, then
-`docs/modules.md` for who owns what. UI designs are in `docs/design/*.dc.html` (one file per screen;
-`docs/design/canvas.json` maps each board to its route).
+`docs/modules.md` for who owns what. Every UI design is built, so the app is the reference;
+`docs/design/canvas.json` maps the board names in code comments ("design B6") to their routes.
 
-What to build next, in order, with the definition of done for every module:
-`docs/implementation-plan.md`. Tick its boxes as tasks land.
+What's left to do, the known gaps, what was dropped on purpose and when a feature counts as done:
+`docs/todo.md`. Keep it short: tick a box when it lands, delete the line once it's merged.
 
 ## Stack
 
@@ -13,8 +13,8 @@ What to build next, in order, with the definition of done for every module:
 - `packages/shared`: the API contract. Zod 4 request schemas, response DTO interfaces, enums,
   pricing, cancellation, booking state machine, queue payloads. Built with tsup; run
   `pnpm --filter @hongwang/shared build` after changing it. The root entry ends up in every web
-  page, so heavy helpers get their own entry: `@hongwang/shared/phone` (libphonenumber-js) is the
-  example (tsup `entry`, `exports` and `typesVersions` in its package.json).
+  page, so heavy helpers get their own entry: `@hongwang/shared/mask` (libphonenumber-js) is the example
+  (tsup `entry`, `exports` and `typesVersions` in its package.json).
 - `apps/api`: NestJS 11 (pinned to 11: nestjs-zod needs it), Drizzle ORM + node-postgres,
   PostgreSQL with PostGIS + btree_gist, BullMQ 5 on Redis, CASL, Stripe, nestjs-zod, nestjs-pino.
 - `apps/web`: Next.js 16 App Router (Turbopack; `src/proxy.ts` replaces middleware; `params` and
@@ -26,15 +26,33 @@ What to build next, in order, with the definition of done for every module:
 
 ```bash
 pnpm install
-pnpm infra:up                      # docker compose: postgis, redis, mailpit, minio
+pnpm infra:up                      # docker compose: postgis, redis, mailpit
 pnpm db:migrate && pnpm db:seed    # seeded password is printed by the seed
 pnpm dev                           # web :3000, api :4000 (+ `pnpm --filter @hongwang/api dev:worker`)
 pnpm typecheck                     # all packages
+pnpm lint                          # ESLint, all packages (type-aware rules in eslint.base.mjs); CI runs it too
 pnpm --filter @hongwang/api test   # unit tests (jest + swc)
 pnpm --filter @hongwang/api test:e2e  # needs DATABASE_URL_TEST (Postgres with PostGIS)
+pnpm --filter @hongwang/web test   # web unit tests (Vitest, *.test.ts next to the code)
+pnpm --filter @hongwang/web test:e2e  # Playwright golden paths against a running, seeded app (pnpm dev); E2E_BASE_URL for staging
 ```
 
 ## Conventions
+
+### Branches
+- `dev` is where development happens. Each piece of work gets a short-lived branch off `dev`
+  (e.g. `feat/inbox`, `fix/listing-area`, `docs/...`, `chore/...`) that merges back into `dev`;
+  don't commit to `dev` directly.
+- `main` is production. It only changes by merging `dev` into it; never commit to `main` directly.
+- Staging deploys from `dev`, production from `main`, once hosting is chosen (`docs/todo.md`).
+
+### Commits
+- Conventional Commits: `type(scope): summary`, imperative, starting lower case, no trailing period,
+  e.g. `feat(web): add the inbox thread list`, `fix(api): keep a host-typed listing area`.
+  Types: `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, `chore`, `style`, `revert`.
+  The scope is optional: an area (`api`, `web`, `shared`, `infra`, `ci`, `deps`) or a module (`bookings`).
+- commitlint (`commitlint.config.mjs`, `@commitlint/config-conventional`) checks every commit through
+  the husky `commit-msg` hook, which `pnpm install` sets up, and in CI on pull requests into `dev`.
 
 ### Contract first
 - Every endpoint's request schema and response type lives in `packages/shared/src/schemas/*.ts`,
@@ -56,6 +74,8 @@ pnpm --filter @hongwang/api test:e2e  # needs DATABASE_URL_TEST (Postgres with P
   automatically.
 - Env: `@Inject(ENV) private readonly env: Env` (`src/config/env.ts`). Add new vars to the schema and
   to `.env.example`.
+- Photo storage: `STORAGE_DRIVER=local` (disk) in development, `s3` (Cloudflare R2) in staging and
+  production; `loadEnv` refuses `local` when `NODE_ENV=production`. docker-compose has no object storage.
 - Queues: produce with `@InjectQueue(QUEUES.x)`. `@Processor` classes go in the module's
   `*.worker.module.ts`, imported only by `src/worker.module.ts`.
 - Email: `NotificationsService.sendEmail({ template, to, data })`. Never send mail inline.
@@ -84,7 +104,6 @@ pnpm --filter @hongwang/api test:e2e  # needs DATABASE_URL_TEST (Postgres with P
 ### Dependencies
 - **Library first.** Before writing custom code, look for a maintained, widely used, permissively
   licensed library that fits the stack, and use it. Write custom code only for Hongwang-specific
-  logic, or when the library costs more than it saves. The criteria and the review of existing code
-  are in `docs/implementation-plan.md` (section 4, P0); note the choice in the PR.
+  logic, or when it's short, tested code that a library wouldn't make simpler. Note the choice in the PR.
 - Add packages one at a time with `pnpm --filter <app> add <pkg>`, and never while other agents are
   working in the repo (lockfile races).

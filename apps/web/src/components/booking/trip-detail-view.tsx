@@ -1,25 +1,31 @@
 'use client';
 
-import { addDays, todayInBangkok, type BookingDto } from '@hongwang/shared';
+import { addDays, ERROR_CODES, todayInBangkok, type BookingDto, type BookingOfferDto } from '@hongwang/shared';
 import { Check, ChevronLeft, Lock } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { ListingImage, tintFor } from '@/components/listings/listing-image';
+import { MessageButton } from '@/components/inbox/message-button';
+import { ReviewAction } from '@/components/reviews/review-action';
 import { Button } from '@/components/ui/button';
 import { Banner, Skeleton } from '@/components/ui/feedback';
-import { Avatar, Card } from '@/components/ui/surfaces';
+import { Avatar } from '@/components/ui/surfaces';
 import { ApiError, errorMessage } from '@/lib/api/client';
 import { loginHref } from '@/lib/auth/next-path';
 import { countdown, formatDay, formatStay, formatStayShort, formatTHB, pluralize } from '@/lib/format';
-import { useBooking } from '@/lib/queries/bookings';
-import { formatMoment, hoursBefore, hoursLeft, listingHref, paidWith } from './booking-format';
+import { useAcceptOffer, useBooking } from '@/lib/queries/bookings';
+import { formatMoment, hoursBefore, hoursLeft, listingHref, paidWith, payWindowLabel, stayLength } from './booking-format';
 import { guestCanCancel, GuestStatusBadge } from './booking-status';
 import { CancelBookingDialog } from './cancel-booking-dialog';
-import { PriceLines, PriceRow } from './price-lines';
+import { BookingPriceLines, PriceRow } from './price-lines';
+import { MoveOutSection } from './move-out-section';
+import { ReceiptButton } from './receipt-button';
+import { RentSection } from './rent-section';
+import { ReportProblem } from './report-problem';
 import { StayTimeline, stayTimeline } from './stay-timeline';
 import { useNow } from './use-now';
-
-const comingSoon = 'Coming soon';
 
 /** Owner: Bookings & Payments module. Trip detail and guest cancellation (design B2). */
 export function TripDetailView({ bookingId, openCancel = false }: { bookingId: string; openCancel?: boolean }) {
@@ -59,7 +65,9 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
 
   const today = todayInBangkok();
   const host = b.host.firstName;
-  const canCancel = guestCanCancel(b);
+  // Once a monthly guest has moved in, the end of the stay changes under "Moving out".
+  const movedIn = !!b.monthly && b.status === 'confirmed' && today >= b.checkIn;
+  const canCancel = guestCanCancel(b) && !b.dispute && !movedIn;
 
   return (
     <main className="mx-auto box-border max-w-[1120px] px-4 pt-5 pb-14 sm:px-10">
@@ -72,7 +80,7 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
         <GuestStatusBadge booking={b} now={now} className="px-3 text-[13px]" />
       </div>
       <p className="m-0 mb-6 text-ink-2">
-        {formatStay(b.checkIn, b.checkOut)} · {pluralize(b.nights, 'night')} · {pluralize(b.guests, 'guest')} · Booking ref {b.ref}
+        {formatStay(b.checkIn, b.checkOut)} · {stayLength(b)} · {pluralize(b.guests, 'guest')} · Booking ref {b.ref}
       </p>
 
       <StatusBanner booking={b} now={now} />
@@ -80,6 +88,12 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
       <div className="flex flex-wrap items-start gap-12">
         <div className="flex min-w-0 flex-[999_1_520px] flex-col gap-7">
           <StayTimeline steps={stayTimeline(b, now, today)} />
+          {b.monthly && (b.status === 'confirmed' || b.status === 'completed') && (
+            <>
+              <RentSection booking={b} />
+              <MoveOutSection booking={b} />
+            </>
+          )}
           <GettingIn booking={b} />
 
           <section aria-labelledby="host-title" className="flex flex-wrap items-center gap-4 border-b border-line pb-6">
@@ -88,22 +102,9 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
               <h2 id="host-title" className="m-0 text-lg font-semibold">
                 {host} is your host
               </h2>
-              <p className="m-0 mt-0.5 text-ink-2">
-                {b.unlocked?.hostPhone
-                  ? `Phone ${b.unlocked.hostPhone}`
-                  : b.unlocked
-                    ? 'Contact details are in your confirmation email'
-                    : 'Contact details unlock when you pay'}
-              </p>
+              <p className="m-0 mt-0.5 text-ink-2">Ask anything about your stay</p>
             </div>
-            <div className="flex flex-col items-end gap-1">
-              <Button disabled aria-describedby="message-soon">
-                Message {host}
-              </Button>
-              <span id="message-soon" className="text-xs text-muted">
-                Messaging is {comingSoon.toLowerCase()}
-              </span>
-            </div>
+            <MessageButton target={{ bookingId: b.id }} name={host} variant="primary" />
           </section>
 
           <section aria-labelledby="manage-title" className="flex flex-col gap-3">
@@ -111,36 +112,29 @@ export function TripDetailView({ bookingId, openCancel = false }: { bookingId: s
               Manage booking
             </h2>
             {canCancel ? (
-              <div className="flex flex-wrap gap-2">
-                {b.status !== 'requested' && (
-                  <Button variant="outline" disabled title={comingSoon} aria-describedby="change-soon">
-                    Ask to change dates <span id="change-soon" className="text-xs font-medium text-muted">({comingSoon.toLowerCase()})</span>
-                  </Button>
-                )}
-                <Button variant="danger-outline" aria-haspopup="dialog" aria-expanded={cancelOpen} onClick={() => setCancelOpen(true)}>
-                  {b.status === 'requested' ? 'Cancel request' : 'Cancel booking'}
-                </Button>
-              </div>
-            ) : (
+              <Button variant="danger-outline" className="self-start" aria-haspopup="dialog" aria-expanded={cancelOpen} onClick={() => setCancelOpen(true)}>
+                {b.status === 'requested' ? 'Cancel request' : 'Cancel booking'}
+              </Button>
+            ) : movedIn && !b.dispute ? (
+              <p className="m-0 text-ink-2">You’ve moved in, so this booking can’t be cancelled. To leave early or stay longer, see “Moving out” above.</p>
+            ) : b.dispute && b.status === 'confirmed' ? (
               <p className="m-0 text-ink-2">
-                {b.status === 'completed'
-                  ? 'This stay is over. Reviews open after check-out.'
-                  : 'This booking is closed, so there’s nothing to change.'}
+                {b.dispute.status === 'decided'
+                  ? 'The refund for this stay is settled, so there’s nothing to change.'
+                  : b.dispute.source === 'chargeback'
+                    ? 'Cancelling is paused while your bank’s dispute of this payment is open.'
+                    : 'Cancelling is paused while our team looks into the problem you reported.'}
               </p>
+            ) : (
+              b.status === 'completed' ? (
+                <ReviewAction booking={b} />
+              ) : (
+                <p className="m-0 text-ink-2">This booking is closed, so there’s nothing to change.</p>
+              )
             )}
           </section>
 
-          {(b.status === 'confirmed' || b.status === 'completed') && (
-            <Card className="flex flex-col gap-3 bg-canvas">
-              <h2 className="m-0 text-base font-semibold">Something wrong when you arrive?</h2>
-              <p className="m-0 text-ink-2">
-                Report a problem within 24 hours of check-in and the host’s payout stays on hold while we look into it.
-              </p>
-              <Button variant="outline" className="self-start" disabled title={comingSoon}>
-                Report a problem ({comingSoon.toLowerCase()})
-              </Button>
-            </Card>
-          )}
+          <ReportProblem booking={b} now={now} />
         </div>
 
         <Receipt booking={b} />
@@ -199,10 +193,11 @@ function StatusBanner({ booking: b, now }: { booking: BookingDto; now: number })
       }
       case 'requested': {
         const left = b.requestExpiresAt ? hoursLeft(b.requestExpiresAt, now) : null;
+        if (b.offer) return <OfferBanner booking={b} offer={b.offer} left={left} />;
         return (
           <Banner tone="info" title="Request sent.">
             {left ? `${host} has ${left} to respond.` : `Waiting for ${host}.`} You haven’t been charged. If {host} accepts, you’ll
-            have 15 minutes to pay.
+            have {payWindowLabel(b)} to pay.
           </Banner>
         );
       }
@@ -224,7 +219,7 @@ function StatusBanner({ booking: b, now }: { booking: BookingDto; now: number })
         return (
           <Banner
             tone="info"
-            title={b.holdExpiresAt ? 'The payment hold ran out.' : `${host} didn’t respond in time.`}
+            title={b.holdExpiresAt ? 'The payment hold ran out.' : b.offer ? 'The special offer ran out.' : `${host} didn’t respond in time.`}
             action={
               <Button asChild variant="outline">
                 <Link href={listingHref(b)}>Check the dates again</Link>
@@ -239,6 +234,40 @@ function StatusBanner({ booking: b, now }: { booking: BookingDto; now: number })
     }
   })();
   return banner ? <div className="mb-6">{banner}</div> : null;
+}
+
+/** The host's lower price (design C6). The dates aren't held until the guest accepts. */
+function OfferBanner({ booking: b, offer, left }: { booking: BookingDto; offer: BookingOfferDto; left: string | null }) {
+  const router = useRouter();
+  const accept = useAcceptOffer(b.id);
+  const host = b.host.firstName;
+
+  async function onAccept() {
+    try {
+      await accept.mutateAsync({ nightsTotal: offer.nightsTotal });
+      router.push(`/checkout/${b.id}`);
+    } catch (err) {
+      const taken = err instanceof ApiError && err.code === ERROR_CODES.datesUnavailable;
+      toast.error(taken ? 'Someone else just booked these dates, so the offer can’t be accepted.' : errorMessage(err));
+    }
+  }
+
+  return (
+    <Banner
+      tone="success"
+      title={`${host} offers you a lower price: ${formatTHB(offer.total)} instead of ${formatTHB(b.pricing.total)}.`}
+      action={
+        left && (
+          <Button loading={accept.isPending || accept.isSuccess} onClick={onAccept}>
+            Accept offer
+          </Button>
+        )
+      }
+    >
+      {left ? `You have ${left} to accept.` : 'This offer has run out.'} The dates aren’t held yet, so someone else can still book them. Once
+      you accept, you have {payWindowLabel(b)} to pay.
+    </Banner>
+  );
 }
 
 function GettingIn({ booking: b }: { booking: BookingDto }) {
@@ -303,7 +332,7 @@ function GettingIn({ booking: b }: { booking: BookingDto }) {
         </>
       ) : (
         <p className="m-0 text-ink-2">
-          The exact address, check-in details and {host}’s phone number appear here once your payment is confirmed.
+          The exact address and check-in details appear here once your payment is confirmed.
         </p>
       )}
     </section>
@@ -320,17 +349,26 @@ function Receipt({ booking: b }: { booking: BookingDto }) {
           <ListingImage src={b.listing.coverPhotoUrl} alt="" sizes="360px" tint={tintFor(b.listing.id)} label="" />
         </div>
         <h2 className="m-0 text-lg font-semibold">Receipt</h2>
-        <PriceLines
-          pricing={b.pricing}
+        <BookingPriceLines
+          booking={b}
           totalLabel={paid ? 'Paid' : 'Total'}
-          extra={b.refundAmount ? <PriceRow label="Refunded" value={formatTHB(-b.refundAmount)} /> : undefined}
+          monthlyTotalLabel={paid ? 'Paid' : 'Due when accepted'}
+          extra={
+            b.refundAmount ? (
+              <PriceRow label="Refunded" value={formatTHB(-b.refundAmount)} />
+            ) : b.offer && b.status === 'requested' ? (
+              <PriceRow label={`With ${b.host.firstName}’s offer`} value={formatTHB(b.offer.total)} strong className="text-brand-hover" />
+            ) : undefined
+          }
         />
         <p className="m-0 text-sm text-muted">
-          {paid ? `${paidWith(p)} · ${formatMoment(p!.paidAt!)}` : 'Not charged yet. Price locked when you reserved.'}
+          {paid ? `${paidWith(p)} · ${formatMoment(p.paidAt!)}` : 'Not charged yet. Price locked when you reserved.'}
         </p>
-        <Button variant="outline" className="font-medium" disabled title="Coming soon">
-          Download receipt (PDF)
-        </Button>
+        {paid && (
+          <ReceiptButton bookingId={b.id} seq={1} className="font-medium">
+            Download receipt (PDF)
+          </ReceiptButton>
+        )}
       </div>
     </aside>
   );

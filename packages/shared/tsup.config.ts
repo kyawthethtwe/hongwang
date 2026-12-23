@@ -1,8 +1,8 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  // `phone` is its own entry ('@hongwang/shared/phone') so its metadata stays out of the root bundle.
-  entry: ['src/index.ts', 'src/phone.ts'],
+  // `mask` is a separate entry to keep libphonenumber-js out of the root bundle.
+  entry: ['src/index.ts', 'src/mask.ts'],
   format: ['esm', 'cjs'],
   dts: true,
   sourcemap: true,

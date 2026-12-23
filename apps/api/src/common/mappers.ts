@@ -3,7 +3,7 @@ import type { users } from '../database/schema';
 
 type UserRow = typeof users.$inferSelect;
 
-/** What anyone may see about a user. Never includes email or phone. */
+/** What anyone may see about a user. Never includes the email. */
 export function toPublicUser(u: Pick<UserRow, 'id' | 'firstName' | 'lastName' | 'avatarUrl' | 'about' | 'kycStatus' | 'createdAt'>): PublicUserDto {
   const lastInitial = u.lastName ? `${u.lastName[0]!.toUpperCase()}.` : '';
   return {
@@ -17,6 +17,10 @@ export function toPublicUser(u: Pick<UserRow, 'id' | 'firstName' | 'lastName' | 
     joinedAt: u.createdAt.toISOString(),
   };
 }
+
+/** "Ploy K." */
+export const shortName = (firstName: string, lastName: string) =>
+  [firstName, lastName ? `${lastName[0]!.toUpperCase()}.` : ''].filter(Boolean).join(' ');
 
 /** Postgres geometry {x,y} -> {lat,lng}. */
 export const toLatLng = (p: { x: number; y: number } | null | undefined) => (p ? { lat: p.y, lng: p.x } : null);

@@ -2,11 +2,18 @@ import { Inject, Injectable, Logger, OnApplicationShutdown } from '@nestjs/commo
 import { createTransport, type Transporter } from 'nodemailer';
 import { ENV, type Env } from '../../config/env';
 
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+}
+
 export interface MailMessage {
   to: string;
   subject: string;
   html: string;
   text: string;
+  attachments?: MailAttachment[];
 }
 
 export interface MailResult {
@@ -61,6 +68,7 @@ export class MailService implements OnApplicationShutdown {
       subject: message.subject,
       html: message.html,
       text: message.text,
+      attachments: message.attachments,
     })) as { messageId?: string };
     if (!info.messageId) this.logger.warn('SMTP server returned no Message-ID');
     return { messageId: info.messageId ?? '' };

@@ -26,20 +26,30 @@ export type Action =
   | 'delete'
   | 'book'
   | 'approve'
+  | 'offer'
+  | 'accept_offer'
   | 'reject'
   | 'cancel'
   | 'pay'
   | 'review'
   | 'moderate';
 
-export type SubjectName = 'Listing' | 'Booking' | 'User' | 'Payout';
+export type SubjectName = 'Listing' | 'Booking' | 'User' | 'Payout' | 'Thread' | 'Review' | 'AuditLog' | 'Identity' | 'Queue' | 'Dispute' | 'Receipt';
 
 /** Fields CASL conditions look at, per subject. Rows passed to `sub()` must include them. */
 type SubjectFields = {
   Listing: { hostId: string; status: string };
   Booking: { guestId: string; hostId: string; status: string };
-  User: { id: string };
+  User: { id: string; role: string };
   Payout: { hostId: string };
+  Thread: { guestId: string; hostId: string };
+  Review: { authorId: string };
+  AuditLog: Record<string, never>;
+  Identity: { userId: string };
+  Dispute: { guestId: string; hostId: string };
+  Receipt: { guestId: string };
+  /** Bull Board (/api/admin/queues). */
+  Queue: Record<string, never>;
 };
 type Tagged = { [K in SubjectName]: ForcedSubject<K> & SubjectFields[K] }[SubjectName];
 
@@ -64,15 +74,35 @@ export function defineAbilityFor(user: AuthUser | undefined): AppAbility {
     cannot('book', 'Listing', { hostId: user.id });
 
     // Bookings as guest: read, pay, cancel your own; review after the stay.
-    can(['read', 'pay', 'cancel', 'review'], 'Booking', { guestId: user.id });
+    can(['read', 'pay', 'cancel', 'review', 'accept_offer'], 'Booking', { guestId: user.id });
     // Bookings as host: read, approve, reject, cancel (full refund) on your listings.
-    can(['read', 'approve', 'reject', 'cancel', 'review'], 'Booking', { hostId: user.id });
+    can(['read', 'approve', 'offer', 'reject', 'cancel', 'review'], 'Booking', { hostId: user.id });
 
     can(['read', 'update', 'delete'], 'User', { id: user.id });
-    can('read', 'Payout', { hostId: user.id });
+    can(['read', 'update'], 'Payout', { hostId: user.id });
+    can(['read', 'create'], 'Identity', { userId: user.id });
+    // Disputes: the guest reports a problem; both sides can read it.
+    can(['read', 'create'], 'Dispute', { guestId: user.id });
+    can('read', 'Dispute', { hostId: user.id });
+
+    // Payment receipts: the guest who paid.
+    can('read', 'Receipt', { guestId: user.id });
+
+    // Inbox threads: guest and host only.
+    can(['read', 'update'], 'Thread', { guestId: user.id });
+    can(['read', 'update'], 'Thread', { hostId: user.id });
 
     if (user.role === 'admin') {
       can('manage', 'all');
+      // Not other people's threads (admins get those with disputes, M3/M4).
+      cannot(['read', 'update'], 'Thread', { guestId: { $ne: user.id }, hostId: { $ne: user.id } });
+      // Admins can't suspend each other from the console.
+      cannot('moderate', 'User', { role: 'admin' });
+      // Nobody approves their own ID, or verifies or pays themselves.
+      cannot('moderate', 'Identity', { userId: user.id });
+      cannot('moderate', 'Payout', { hostId: user.id });
+      cannot('moderate', 'Dispute', { guestId: user.id });
+      cannot('moderate', 'Dispute', { hostId: user.id });
     }
   }
 

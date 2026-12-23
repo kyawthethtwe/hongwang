@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { ListingImage, tintFor } from '@/components/listings/listing-image';
 import { Button } from '@/components/ui/button';
 import { countdown, formatShortDay, formatStay, formatTHB } from '@/lib/format';
-import { hoursLeft, listingHref, paidWith } from './booking-format';
+import { hoursLeft, listingHref, paidWith, stayLength } from './booking-format';
+import { reviewCta } from '@/components/reviews/review-format';
 import { GuestStatusBadge } from './booking-status';
 
 type Action = { label: string; href: string; solid?: boolean };
@@ -18,6 +19,13 @@ export function tripCardContent(b: BookingDto, now: number, today = todayInBangk
   switch (b.status) {
     case 'requested': {
       const left = b.requestExpiresAt ? hoursLeft(b.requestExpiresAt, now) : null;
+      if (b.offer) {
+        return {
+          note: `${host} offers you ${formatTHB(b.offer.total)} instead of ${formatTHB(b.pricing.total)}.${left ? ` You have ${left} to accept.` : ''}`,
+          primary: { label: 'See the offer', href: trip, solid: true },
+          secondary: { label: 'Cancel request', href: cancel },
+        };
+      }
       return {
         note: `${left ? `${host} has ${left} to respond.` : `Waiting for ${host}.`} You have not been charged.`,
         primary: { label: 'View request', href: trip },
@@ -52,12 +60,23 @@ export function tripCardContent(b: BookingDto, now: number, today = todayInBangk
                 : 'Your stay has ended.';
       return { note, primary: { label: 'View trip', href: trip, solid: true } };
     }
-    case 'completed':
+    case 'completed': {
+      const stayed = `Stayed ${stayLength(b)} with ${host}.`;
+      const review = reviewCta(b);
+      if (b.review?.open && review?.action) {
+        const write = b.review.mine !== 'submitted';
+        return {
+          note: `${stayed} ${review.note}`,
+          primary: write ? { ...review.action, solid: true } : { label: 'View receipt', href: trip, solid: true },
+          secondary: write ? { label: 'View receipt', href: trip } : review.action,
+        };
+      }
       return {
-        note: `Stayed ${b.nights} night${b.nights === 1 ? '' : 's'} with ${host}.`,
+        note: stayed,
         primary: { label: 'View receipt', href: trip, solid: true },
         secondary: { label: 'Book again', href: `/rooms/${b.listing.id}` },
       };
+    }
     case 'cancelled': {
       const by = b.cancelledBy === 'guest' ? 'Cancelled' : b.cancelledBy === 'host' ? `${host} cancelled` : 'Cancelled by Hongwang';
       const when = b.cancelledAt ? ` on ${formatShortDay(todayInBangkok(new Date(b.cancelledAt)))}` : '';
@@ -74,7 +93,9 @@ export function tripCardContent(b: BookingDto, now: number, today = todayInBangk
       return {
         note: b.holdExpiresAt
           ? 'The payment hold ran out before payment. You were not charged.'
-          : `${host} didn’t respond in time. You were not charged.`,
+          : b.offer
+            ? 'The special offer ran out. You were not charged.'
+            : `${host} didn’t respond in time. You were not charged.`,
         primary: { label: 'Check the dates again', href: listingHref(b) },
       };
   }

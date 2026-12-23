@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useSession } from '@/lib/auth/session';
+import { useUnreadCount } from '@/lib/queries/messages';
 import { Logo } from './logo';
 import { NavLink } from './nav-link';
 import { UserMenu } from './user-menu';
@@ -11,6 +12,7 @@ import { UserMenu } from './user-menu';
  */
 export function SiteHeader({ center }: { center?: React.ReactNode }) {
   const { user } = useSession();
+  const unread = useUnreadCount(!!user).data?.threads;
   return (
     <header className="flex flex-wrap items-center justify-between gap-4 border-b border-line bg-surface px-4 py-3.5 sm:px-10">
       <div className="flex flex-wrap items-center gap-7">
@@ -20,6 +22,9 @@ export function SiteHeader({ center }: { center?: React.ReactNode }) {
             <NavLink href="/" exact>Explore</NavLink>
             <NavLink href="/trips">Trips</NavLink>
             <NavLink href="/saved">Saved</NavLink>
+            <NavLink href="/inbox" badge={unread} badgeLabel="unread">
+              Inbox
+            </NavLink>
           </nav>
         )}
       </div>

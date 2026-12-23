@@ -5,6 +5,7 @@ import { NuqsAdapter } from 'nuqs/adapters/next/app';
 import { useState } from 'react';
 import { Toaster } from 'sonner';
 import { ApiError } from '@/lib/api/client';
+import { InboxLiveProvider } from '@/lib/live/inbox-live';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
@@ -21,7 +22,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <NuqsAdapter>{children}</NuqsAdapter>
+      <InboxLiveProvider>
+        <NuqsAdapter>{children}</NuqsAdapter>
+      </InboxLiveProvider>
       <Toaster position="bottom-center" richColors closeButton />
     </QueryClientProvider>
   );

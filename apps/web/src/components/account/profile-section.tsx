@@ -12,7 +12,6 @@ import { Badge } from '@/components/ui/feedback';
 import { Field, Input, Label, Textarea } from '@/components/ui/field';
 import { apiFetch, errorMessage } from '@/lib/api/client';
 import { applyFieldErrors, formErrorMap } from '@/lib/auth/form';
-import { formatPhone } from '@/lib/auth/phone';
 import { useUpdateProfile } from '@/lib/auth/queries';
 import { AvatarUploader } from './avatar-uploader';
 import { Note, SectionHeading } from './section';
@@ -30,7 +29,6 @@ const toForm = (u: MeDto): ProfileForm => ({ firstName: u.firstName, lastName: u
 
 export function ProfileSection({ user }: { user: MeDto }) {
   const emailId = useId();
-  const phoneId = useId();
   const update = useUpdateProfile();
   const resend = useMutation({
     mutationFn: () => apiFetch('/auth/email/resend', { method: 'POST' }),
@@ -105,24 +103,8 @@ export function ProfileSection({ user }: { user: MeDto }) {
             aria-describedby={`${emailId}-hint`}
             className="bg-canvas"
           />
-        </div>
-
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <div className="flex min-h-6 flex-wrap items-center gap-2">
-            <Label htmlFor={phoneId}>Mobile</Label>
-            {user.phone && user.phoneVerified && <Badge tone="brand" className="px-2 py-0.5">Verified</Badge>}
-          </div>
-          <Input
-            id={phoneId}
-            type="tel"
-            readOnly
-            value={user.phone ? formatPhone(user.phone) : ''}
-            placeholder="No mobile number on this account"
-            aria-describedby={`${emailId}-hint`}
-            className="bg-canvas"
-          />
           <p id={`${emailId}-hint`} className="m-0 text-[13px] text-muted">
-            Changing your email or mobile number isn’t available yet.
+            Changing your email isn’t available yet.
           </p>
         </div>
 
@@ -132,8 +114,7 @@ export function ProfileSection({ user }: { user: MeDto }) {
       </div>
 
       <Note>
-        Hosts see your first name, photo and “About you” when you request a stay. Your phone and email stay private until a booking
-        is confirmed.
+        Hosts see your first name, photo and “About you” when you request a stay. Your email stays private.
       </Note>
       <Button type="submit" size="lg" className="self-start px-[22px]" loading={isSubmitting} disabled={!isDirty}>
         Save changes

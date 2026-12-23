@@ -1,15 +1,14 @@
 'use client';
 
-import type { BookingDto, PaymentMethod } from '@hongwang/shared';
+import type { CheckoutPaymentMethod } from '@hongwang/shared';
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { loadStripe, type Appearance, type Stripe as StripeJs } from '@stripe/stripe-js';
 import { QrCode } from 'lucide-react';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select } from '@/components/ui/field';
+import { Field, Input } from '@/components/ui/field';
 import { errorMessage } from '@/lib/api/client';
 import { formatTHB } from '@/lib/format';
-import { useSimulatePayment } from '@/lib/queries/bookings';
 
 const stripePromises = new Map<string, Promise<StripeJs | null>>();
 function getStripe(publishableKey: string) {
@@ -42,18 +41,15 @@ function stripeAppearance(): Appearance {
 
 export function PayButton({ amount, disabled, loading, onClick }: { amount: number; disabled?: boolean; loading?: boolean; onClick?: () => void }) {
   return (
-    <div className="flex flex-col gap-2.5">
-      <Button size="xl" block disabled={disabled} loading={loading} onClick={onClick}>
-        Pay {formatTHB(amount)}
-      </Button>
-      <p className="m-0 text-center text-[13px] text-muted">Test mode: no real money moves. Use card 4242 4242 4242 4242.</p>
-    </div>
+    <Button size="xl" block disabled={disabled} loading={loading} onClick={onClick}>
+      Pay {formatTHB(amount)}
+    </Button>
   );
 }
 
 interface PayFormProps {
-  booking: BookingDto;
-  method: PaymentMethod;
+  amount: number;
+  method: CheckoutPaymentMethod;
   /** Cancellation policy block, shown between the payment fields and the button (design A3). */
   policy: React.ReactNode;
   disabled?: boolean;
@@ -61,12 +57,13 @@ interface PayFormProps {
 
 // ---------------------------------------------------------------- Stripe (test mode)
 
+type StripeProps = PayFormProps & { clientSecret: string; publishableKey: string; returnPath: string; onSubmitted: () => void };
+
 /**
- * Stripe Payment Element for the booking's PaymentIntent. `confirmPayment` only authorises the
- * payment: the booking is confirmed by the webhook, so on success the page switches to
- * "Confirming your payment…" and polls the booking.
+ * Stripe Payment Element for a PaymentIntent (a booking or a rent month). `confirmPayment` only
+ * authorises the payment: the webhook records it, so on success the page polls.
  */
-export function StripePayForm(props: PayFormProps & { clientSecret: string; publishableKey: string; onSubmitted: () => void }) {
+export function StripePayForm(props: StripeProps) {
   const options = useMemo(() => ({ clientSecret: props.clientSecret, appearance: stripeAppearance() }), [props.clientSecret]);
   return (
     // Remount per method: the API switches the PaymentIntent's payment_method_types in place.
@@ -76,7 +73,7 @@ export function StripePayForm(props: PayFormProps & { clientSecret: string; publ
   );
 }
 
-function StripePayInner({ booking, policy, disabled, onSubmitted }: PayFormProps & { onSubmitted: () => void }) {
+function StripePayInner({ amount, policy, disabled, returnPath, onSubmitted }: StripeProps) {
   const stripe = useStripe();
   const elements = useElements();
   const [ready, setReady] = useState(false);
@@ -90,7 +87,7 @@ function StripePayInner({ booking, policy, disabled, onSubmitted }: PayFormProps
     const result = await stripe.confirmPayment({
       elements,
       redirect: 'if_required',
-      confirmParams: { return_url: `${window.location.origin}/checkout/${booking.id}` },
+      confirmParams: { return_url: `${window.location.origin}${returnPath}` },
     });
     if (result.error) {
       setError(result.error.message ?? 'Your payment didn’t go through. Please try again.');
@@ -99,7 +96,7 @@ function StripePayInner({ booking, policy, disabled, onSubmitted }: PayFormProps
     }
     const status = result.paymentIntent?.status;
     if (status === 'succeeded' || status === 'processing') {
-      onSubmitted(); // the webhook confirms the booking; the page polls for it
+      onSubmitted(); // the webhook records the payment; the page polls for it
       return;
     }
     // e.g. the PromptPay QR was closed before paying
@@ -118,24 +115,25 @@ function StripePayInner({ booking, policy, disabled, onSubmitted }: PayFormProps
         </p>
       )}
       {policy}
-      <PayButton amount={booking.pricing.total} disabled={disabled || !stripe || !ready} loading={submitting} onClick={() => void pay()} />
+      <PayButton amount={amount} disabled={disabled || !stripe || !ready} loading={submitting} onClick={() => void pay()} />
     </>
   );
 }
 
 // ---------------------------------------------------------------- simulated (no Stripe keys, dev only)
 
-const BANKS = ['Kasikorn Bank', 'Siam Commercial Bank', 'Bangkok Bank', 'Krungthai Bank', 'Krungsri'];
-
 /**
  * The design's test fields (A3), used when the API runs without Stripe keys. Nothing typed here
- * leaves the browser: "Pay" calls POST /payments/:id/simulate, which confirms through the same
- * code path as the Stripe webhook.
+ * leaves the browser: "Pay" calls a simulate endpoint, which confirms through the same code path
+ * as the Stripe webhook.
  */
-export function SimulatedPayForm({ booking, method, policy, disabled, onPaid }: PayFormProps & { onPaid: (dto: BookingDto) => void }) {
-  const simulate = useSimulatePayment(booking.id);
-  const id = useId();
-  const [bank, setBank] = useState('');
+export function SimulatedPayForm({
+  amount,
+  method,
+  policy,
+  disabled,
+  simulate,
+}: PayFormProps & { simulate: { mutate: () => void; isPending: boolean; isError: boolean; error: unknown } }) {
 
   return (
     <>
@@ -162,21 +160,7 @@ export function SimulatedPayForm({ booking, method, policy, disabled, onPaid }: 
           </div>
           <p className="m-0 flex-[1_1_220px]">
             Scan with any Thai banking app. This page confirms by itself once the payment lands, usually within a few seconds.
-            In test mode, press Pay to simulate the scan.
           </p>
-        </div>
-      )}
-      {method === 'mobile_banking' && (
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-bank`} className="text-sm font-semibold">
-            Your bank
-          </label>
-          <Select id={`${id}-bank`} value={bank} onChange={(e) => setBank(e.target.value)}>
-            <option value="">Choose a bank</option>
-            {BANKS.map((b) => (
-              <option key={b}>{b}</option>
-            ))}
-          </Select>
         </div>
       )}
       {simulate.isError && (
@@ -185,12 +169,7 @@ export function SimulatedPayForm({ booking, method, policy, disabled, onPaid }: 
         </p>
       )}
       {policy}
-      <PayButton
-        amount={booking.pricing.total}
-        disabled={disabled || (method === 'mobile_banking' && !bank)}
-        loading={simulate.isPending}
-        onClick={() => simulate.mutate(undefined, { onSuccess: onPaid })}
-      />
+      <PayButton amount={amount} disabled={disabled} loading={simulate.isPending} onClick={() => simulate.mutate()} />
     </>
   );
 }

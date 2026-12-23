@@ -5,10 +5,12 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ListingAvailability } from '@/components/listings/listing-availability';
-import { AboutPlace, Amenities, BeforeYouBook, HostSummary, ReviewsSummary } from '@/components/listings/listing-details';
+import { AboutPlace, Amenities, BeforeYouBook, HostSummary } from '@/components/listings/listing-details';
 import { ListingGallery } from '@/components/listings/listing-gallery';
+import { MonthlyGlance } from '@/components/listings/monthly-glance';
 import { ReserveCardSlot } from '@/components/listings/reserve-card-slot';
 import { SavePill } from '@/components/listings/save-button';
+import { ListingReviews } from '@/components/reviews/listing-reviews';
 import { ShareButton } from '@/components/listings/share-button';
 import { LocationMap } from '@/components/map';
 import { loadSearchParams, serializeSearch } from '@/components/search/search-params';
@@ -90,6 +92,7 @@ export default async function RoomPage({ params, searchParams }: Props) {
       <div className="mt-9 flex flex-wrap items-start gap-x-14 gap-y-8">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col">
           <HostSummary listing={listing} />
+          <MonthlyGlance listing={listing} />
           <AboutPlace listing={listing} />
           <Amenities listing={listing} />
           <ListingAvailability
@@ -100,7 +103,7 @@ export default async function RoomPage({ params, searchParams }: Props) {
             bookingWindowMonths={listing.bookingWindowMonths}
           />
           <BeforeYouBook listing={listing} />
-          <ReviewsSummary listing={listing} />
+          <ListingReviews listingId={listing.id} rating={listing.rating} count={listing.reviewCount} />
           <section aria-labelledby="location-title" className="pt-7">
             <h2 id="location-title" className="m-0 mb-1 text-xl font-semibold">
               Where you’ll be

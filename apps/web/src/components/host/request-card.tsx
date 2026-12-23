@@ -3,10 +3,13 @@
 import { rangesOverlap, type BookingDto } from '@hongwang/shared';
 import { AlertTriangle } from 'lucide-react';
 import Link from 'next/link';
+import { MessageButton } from '@/components/inbox/message-button';
+import { GuestRating } from '@/components/reviews/review-action';
 import { formatStay, formatTHB, fromNow, pluralize } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { RequestActions, type RequestOutcome } from './request-actions';
 import { leftUntil, useNow } from './use-now';
+import { payWindowLabel, stayLength } from '@/components/booking/booking-format';
 
 /** Other pending requests for the same listing whose nights overlap this one. */
 export function overlappingRequests(b: BookingDto, all: BookingDto[]) {
@@ -50,12 +53,14 @@ export function RequestCard({
           <span className="text-[13px] text-muted">
             Requested {fromNow(booking.createdAt)} · {booking.listing.title}
           </span>
+          <GuestRating rating={booking.guestRating} />
         </div>
         <p className="m-0 font-medium">
-          {formatStay(booking.checkIn, booking.checkOut)} · {pluralize(booking.nights, 'night')} ·{' '}
+          {formatStay(booking.checkIn, booking.checkOut)} · {stayLength(booking)} ·{' '}
           {pluralize(booking.guests, 'guest')}
         </p>
         {booking.message && <p className="m-0 max-w-[62ch] text-ink-2">“{booking.message}”</p>}
+        <MessageButton target={{ bookingId: booking.id }} name={g.firstName} variant="link" className="self-start" />
         {!outcome && others.length > 0 && (
           <p className="m-0 mt-0.5 flex items-center gap-2 text-sm font-medium text-warn-ink">
             <AlertTriangle aria-hidden className="size-4 text-warn-icon" />
@@ -78,7 +83,7 @@ export function RequestCard({
             )}
           >
             {outcome === 'approved'
-              ? `Approved. ${g.firstName} has 15 minutes to pay before the dates are released.`
+              ? `Approved. ${g.firstName} has ${payWindowLabel(booking)} to pay before the dates are released.`
               : `Declined. ${g.firstName} has been told.`}
           </p>
         ) : (

@@ -19,14 +19,11 @@ export const updateProfileInputSchema = z.object({
   lastName: z.string().trim().min(1).max(60).optional(),
   about: z.string().trim().max(500).nullable().optional(),
   avatarUrl: z.url().nullable().optional(),
-  locale: z.enum(['en', 'th']).optional(),
-  currency: z.enum(['THB', 'USD', 'SGD']).optional(),
-  timezone: z.enum(['Asia/Bangkok', 'Asia/Singapore']).optional(),
 });
 export type UpdateProfileInput = z.infer<typeof updateProfileInputSchema>;
 
 export const changePasswordInputSchema = z.object({
-  /** Omit when the account has no password yet (phone or Google sign-up). */
+  /** Omit when the account has no password yet (Google sign-up). */
   currentPassword: z.string().max(200).optional(),
   newPassword: passwordSchema,
 });

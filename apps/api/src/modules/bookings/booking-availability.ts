@@ -41,6 +41,20 @@ export async function hasBlockedNight(db: DbOrTx, listingId: string, checkIn: Is
   return rows.length > 0;
 }
 
+/** The first night on or after `from` that's held or blocked, or null: how long a stay ending on `from` could grow. */
+export async function firstTakenNight(db: DbOrTx, listingId: string, from: IsoDate, now: Date): Promise<IsoDate | null> {
+  const { rows } = await db.execute<{ night: string | null }>(sql`
+    SELECT LEAST(
+      (SELECT MIN(${bookings.checkIn}) FROM ${bookings}
+        WHERE ${bookings.listingId} = ${listingId} AND ${bookings.checkIn} >= ${from}
+          AND (${bookings.status} IN ('confirmed', 'completed')
+            OR (${bookings.status} = 'payment_hold' AND (${bookings.holdExpiresAt} IS NULL OR ${bookings.holdExpiresAt} > ${now})))),
+      (SELECT MIN(${listingBlocks.date}) FROM ${listingBlocks}
+        WHERE ${listingBlocks.listingId} = ${listingId} AND ${listingBlocks.date} >= ${from})
+    )::text AS night`);
+  return rows[0]?.night ?? null;
+}
+
 /** Host special prices for the nights of the stay, keyed by date. */
 export async function priceOverridesFor(db: DbOrTx, listingId: string, checkIn: IsoDate, checkOut: IsoDate) {
   const rows = await db
@@ -54,6 +68,17 @@ export async function priceOverridesFor(db: DbOrTx, listingId: string, checkIn: 
       ),
     );
   return Object.fromEntries(rows.map((r) => [r.date, r.price])) as Record<IsoDate, Satang>;
+}
+
+/**
+ * Takes this listing's row lock for the rest of the transaction. Call it first in every
+ * transaction that puts a booking into bookings_no_overlap (create, approve). Without it, two
+ * transactions writing overlapping nights each wait on the other's uncommitted row in the EXCLUDE
+ * constraint, and Postgres aborts one with a deadlock (40P01) instead of a clean 23P01.
+ * NO KEY UPDATE doesn't block the foreign-key checks of bookings inserts.
+ */
+export async function lockListingDates(tx: DbOrTx, listingId: string): Promise<void> {
+  await tx.execute(sql`SELECT 1 FROM listings WHERE id = ${listingId} FOR NO KEY UPDATE`);
 }
 
 /**

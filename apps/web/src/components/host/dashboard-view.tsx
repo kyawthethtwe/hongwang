@@ -12,9 +12,11 @@ import { EmptyState } from '@/components/ui/feedback';
 import { PageTitle, SectionTitle, Stat } from '@/components/ui/surfaces';
 import { CreateListingButton } from './create-listing-button';
 import { DayStateLegend } from './day-state';
+import { OpenOffers } from './open-offers';
 import { PageSkeleton, QueryError } from './query-state';
 import { overlappingRequests, RequestCard } from './request-card';
 import type { RequestOutcome } from './request-actions';
+import { TenancyTasks } from './tenancy-tasks';
 import { Timeline } from './timeline';
 import { UpcomingTable } from './upcoming-table';
 import { leftUntil, useNow } from './use-now';
@@ -127,6 +129,8 @@ export function DashboardView() {
         />
       </section>
 
+      {data.tenancyTasks.length > 0 && <TenancyTasks tasks={data.tenancyTasks} now={now} />}
+
       <section aria-labelledby="requests-title" className="flex flex-col gap-3.5">
         <SectionTitle id="requests-title">Requests to respond to</SectionTitle>
         {requests.length === 0 ? (
@@ -145,6 +149,8 @@ export function DashboardView() {
           ))
         )}
       </section>
+
+      {data.openOffers.length > 0 && <OpenOffers offers={data.openOffers} now={now} />}
 
       <section
         aria-labelledby="timeline-title"
@@ -175,9 +181,7 @@ export function DashboardView() {
         ) : (
           <p className="m-0 text-muted">No upcoming stays yet.</p>
         )}
-        <p className="m-0 text-[13px] text-muted">
-          Payouts release 24 hours after check-in. Guest phone numbers unlock once a stay is confirmed.
-        </p>
+        <p className="m-0 text-[13px] text-muted">Payouts release 24 hours after check-in.</p>
       </section>
     </div>
   );

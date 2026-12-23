@@ -32,6 +32,18 @@ export function useSearchResults(q: ApiSearchQuery) {
   });
 }
 
+/** 'ari' -> "Ari, Bangkok". An empty query lists every place, so this shares the cache with the autocomplete. */
+export function usePlaceLabel(slug: string | null) {
+  return useQuery({
+    queryKey: searchKeys.places(''),
+    queryFn: ({ signal }) => apiFetch<PlaceDto[]>('/search/places', { query: { q: '' }, signal }),
+    enabled: !!slug,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+    select: (places) => places.find((p) => p.slug === slug)?.label ?? null,
+  });
+}
+
 /** "Where" autocomplete. The list is static, so it is cached for the session. */
 export function usePlaces(q: string) {
   return useQuery({

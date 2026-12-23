@@ -5,32 +5,18 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Badge, Banner } from '@/components/ui/feedback';
+import { Banner } from '@/components/ui/feedback';
 import { Dialog, DialogClose, DialogFooter } from '@/components/ui/overlays';
 import { ApiError, apiFetch, errorMessage } from '@/lib/api/client';
 import { sessionKey } from '@/lib/auth/session';
-import { SectionHeading, SettingRow } from './section';
+import { DataExportRow } from './data-export-row';
+import { SectionHeading } from './section';
 
 export function PrivacySection() {
   return (
     <div className="flex flex-col gap-5">
       <SectionHeading>Privacy and data</SectionHeading>
-      <SettingRow
-        title={
-          <span className="inline-flex flex-wrap items-center gap-2">
-            Download your data <Badge>Coming soon</Badge>
-          </span>
-        }
-        sub="Bookings, messages and reviews as a ZIP file, emailed within 48 hours"
-        action={
-          <Button variant="outline" className="font-medium" disabled aria-describedby="download-soon">
-            Request download
-          </Button>
-        }
-      />
-      <span id="download-soon" className="sr-only">
-        Data downloads are coming soon.
-      </span>
+      <DataExportRow />
       <div className="flex flex-col gap-2 rounded-[14px] border border-danger-line bg-surface p-[18px]">
         <p className="m-0 font-semibold text-danger-ink">Delete account</p>
         <p className="m-0 text-sm text-ink-2">
@@ -75,7 +61,7 @@ function DeleteAccountDialog() {
         if (!o) setError(null);
       }}
       title="Delete your account?"
-      description="This signs you out everywhere, removes your profile, email and phone number, and takes your listings off Hongwang. It can’t be undone."
+      description="This signs you out everywhere, removes your profile and email, and takes your listings off Hongwang. It can’t be undone."
       trigger={
         <Button variant="danger-outline" className="self-start">
           Delete account

@@ -59,8 +59,20 @@ export const PAYMENT_STATUSES = [
 ] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
+/** The `payment_method` DB enum. */
 export const PAYMENT_METHODS = ['card', 'promptpay', 'mobile_banking'] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+/** Includes `mobile_banking`, which checkout no longer offers. */
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  card: 'Card',
+  promptpay: 'PromptPay',
+  mobile_banking: 'Mobile banking',
+};
+
+/** What checkout offers. Stripe has no Thai mobile banking; `mobile_banking` is DB-only. */
+export const CHECKOUT_PAYMENT_METHODS = ['card', 'promptpay'] as const satisfies readonly PaymentMethod[];
+export type CheckoutPaymentMethod = (typeof CHECKOUT_PAYMENT_METHODS)[number];
 
 export const AMENITIES = [
   'wifi',
@@ -96,5 +108,5 @@ export const AMENITY_LABELS: Record<Amenity, string> = {
   fridge: 'Fridge',
 };
 
-export const NOTIFICATION_CHANNELS = ['email', 'line', 'push'] as const;
+export const NOTIFICATION_CHANNELS = ['email'] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];

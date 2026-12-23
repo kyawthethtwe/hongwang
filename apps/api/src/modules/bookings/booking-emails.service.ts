@@ -1,4 +1,4 @@
-import { formatTHB, type BookingActor, type BookingEmailBase, type EmailJob, type EmailTemplate } from '@hongwang/shared';
+import { formatTHB, stayFees, type BookingActor, type BookingEmailBase, type EmailJob, type EmailTemplate } from '@hongwang/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { ENV, type Env } from '../../config/env';
@@ -24,23 +24,36 @@ export class BookingEmails {
     private readonly notifications: NotificationsService,
   ) {}
 
-  /** Request to book: host gets the request, guest gets "request sent". */
+  /**
+   * Request to book: host gets the request, guest gets "request sent". Job ids are fixed per booking,
+   * so a replayed POST /bookings (Idempotency-Key) doesn't send them twice.
+   */
   requested(bookingId: string) {
     return this.run(bookingId, async (c) => {
       const respondBy = c.b.requestExpiresAt ? formatBangkokDateTime(c.b.requestExpiresAt) : '';
-      await this.send('booking-requested-host', c.host, {
-        ...c.base(c.host, c.guest),
-        message: c.b.message,
-        payout: formatTHB(c.b.hostPayout),
-        respondBy,
-        reservationUrl: this.url(`/host/reservations/${c.b.id}`),
-      });
-      await this.send('booking-request-sent-guest', c.guest, {
-        ...c.base(c.guest, c.host),
-        total: formatTHB(c.b.total),
-        respondBy,
-        tripUrl: this.url(`/trips/${c.b.id}`),
-      });
+      await this.send(
+        'booking-requested-host',
+        c.host,
+        {
+          ...c.base(c.host, c.guest),
+          message: c.b.message,
+          payout: formatTHB(c.b.hostPayout),
+          respondBy,
+          reservationUrl: this.url(`/host/reservations/${c.b.id}`),
+        },
+        { jobId: `booking-requested-host-${c.b.id}` },
+      );
+      await this.send(
+        'booking-request-sent-guest',
+        c.guest,
+        {
+          ...c.base(c.guest, c.host),
+          total: formatTHB(c.b.total),
+          respondBy,
+          tripUrl: this.url(`/trips/${c.b.id}`),
+        },
+        { jobId: `booking-request-sent-guest-${c.b.id}` },
+      );
     });
   }
 
@@ -55,13 +68,27 @@ export class BookingEmails {
     );
   }
 
+  /** The host sent a special offer (or changed it). */
+  offered(bookingId: string) {
+    return this.run(bookingId, async (c) => {
+      if (c.b.offerNightsTotal === null || !c.b.requestExpiresAt) return;
+      await this.send('booking-offer-guest', c.guest, {
+        ...c.base(c.guest, c.host),
+        total: formatTHB(stayFees(c.b.offerNightsTotal, c.b.cleaningFee).total),
+        oldTotal: formatTHB(c.b.total),
+        answerBy: formatBangkokDateTime(c.b.requestExpiresAt),
+        tripUrl: this.url(`/trips/${c.b.id}`),
+      });
+    });
+  }
+
   rejected(bookingId: string) {
     return this.run(bookingId, (c) =>
       this.send('booking-rejected-guest', c.guest, { ...c.base(c.guest, c.host), searchUrl: this.url('/') }),
     );
   }
 
-  expired(bookingId: string, reason: 'request' | 'hold') {
+  expired(bookingId: string, reason: 'request' | 'offer' | 'hold') {
     return this.run(bookingId, (c) =>
       this.send('booking-expired-guest', c.guest, {
         ...c.base(c.guest, c.host),
@@ -71,17 +98,38 @@ export class BookingEmails {
     );
   }
 
+  /** The guest's payment arrived after the booking ended and `amount` (satang) went back to them. */
+  refundedLate(bookingId: string, amount: number) {
+    return this.run(bookingId, (c) =>
+      this.send(
+        'booking-payment-refunded-late',
+        c.guest,
+        {
+          ...c.base(c.guest, c.host),
+          refund: formatTHB(amount),
+          listingUrl: this.url(`/rooms/${c.b.listingId}?checkIn=${c.b.checkIn}&checkOut=${c.b.checkOut}&guests=${c.b.guests}`),
+        },
+        { receipt: { bookingId, seq: 1 } },
+      ),
+    );
+  }
+
   confirmed(bookingId: string) {
     return this.run(bookingId, async (c) => {
       const l = c.listing;
-      await this.send('booking-confirmed-guest', c.guest, {
-        ...c.base(c.guest, c.host),
-        total: formatTHB(c.b.total),
-        address: [l.addressLine, l.subdistrict, l.district, l.province, l.postcode].filter(Boolean).join(', '),
-        checkInFrom: l.checkInFrom,
-        checkOutBy: l.checkOutBy,
-        tripUrl: this.url(`/trips/${c.b.id}`),
-      });
+      await this.send(
+        'booking-confirmed-guest',
+        c.guest,
+        {
+          ...c.base(c.guest, c.host),
+          total: formatTHB(c.b.total),
+          address: [l.addressLine, l.subdistrict, l.district, l.province, l.postcode].filter(Boolean).join(', '),
+          checkInFrom: l.checkInFrom,
+          checkOutBy: l.checkOutBy,
+          tripUrl: this.url(`/trips/${c.b.id}`),
+        },
+        { receipt: { bookingId, seq: 1 } },
+      );
       await this.send('booking-confirmed-host', c.host, {
         ...c.base(c.host, c.guest),
         payout: formatTHB(c.b.hostPayout),
@@ -93,12 +141,12 @@ export class BookingEmails {
   cancelled(bookingId: string) {
     return this.run(bookingId, async (c) => {
       const cancelledBy: BookingActor = c.b.cancelledBy ?? 'system';
-      await this.send('booking-cancelled-guest', c.guest, {
-        ...c.base(c.guest, c.host),
-        cancelledBy,
-        refund: formatTHB(c.b.refundAmount ?? 0),
-        tripUrl: this.url(`/trips/${c.b.id}`),
-      });
+      await this.send(
+        'booking-cancelled-guest',
+        c.guest,
+        { ...c.base(c.guest, c.host), cancelledBy, refund: formatTHB(c.b.refundAmount ?? 0), tripUrl: this.url(`/trips/${c.b.id}`) },
+        c.b.refundAmount ? { receipt: { bookingId, seq: 1 } } : {},
+      );
       await this.send('booking-cancelled-host', c.host, {
         ...c.base(c.host, c.guest),
         cancelledBy,
@@ -112,9 +160,12 @@ export class BookingEmails {
     return new URL(path, this.env.WEB_ORIGIN).toString();
   }
 
-  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data']) {
-    if (!to.email) return; // phone-only account: nothing to send to
-    await this.notifications.sendEmail({ template, to: to.email, data, userId: to.id });
+  /** `jobId` makes the email once-only: BullMQ ignores a second job with the same id. No ':' allowed. */
+  private async send<T extends EmailTemplate>(template: T, to: Party, data: EmailJob<T>['data'], opts: { jobId?: string; receipt?: EmailJob['receipt'] } = {}) {
+    if (!to.email) return; // deleted account: nothing to send to
+    const { jobId, receipt } = opts;
+    const job = { template, to: to.email, data, userId: to.id, ...(receipt ? { receipt } : {}) };
+    await (jobId ? this.notifications.sendEmail(job, { jobId }) : this.notifications.sendEmail(job));
   }
 
   private async run(bookingId: string, fn: (c: EmailContext) => Promise<void>): Promise<void> {
@@ -137,6 +188,7 @@ export class BookingEmails {
           checkOut: formatEmailDay(b.checkOut),
           nights: b.nights,
           guests: b.guests,
+          ...(b.stayType === 'monthly' && b.months ? { months: b.months } : {}),
         }),
       });
     } catch (err) {

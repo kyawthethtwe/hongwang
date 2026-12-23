@@ -1,7 +1,7 @@
 import { button, p, renderLayout, type EmailRenderer } from './layout';
-import { bookingSummary, FOOTERS, HOLD_MINUTES, REQUEST_HOURS, shortRange } from './parts';
+import { bookingSummary, FOOTERS, OFFER_HOURS, payWindow, possessive, REQUEST_HOURS, shortRange } from './parts';
 
-/** To the guest when a request goes unanswered (reason 'request') or the payment hold runs out ('hold'). */
+/** To the guest when a request goes unanswered ('request'), they let an offer run out ('offer') or the payment hold ends ('hold'). */
 export const render: EmailRenderer<'booking-expired-guest'> = (d) => {
   const range = shortRange(d.checkIn, d.checkOut);
   if (d.reason === 'hold') {
@@ -10,9 +10,23 @@ export const render: EmailRenderer<'booking-expired-guest'> = (d) => {
       preheader: 'The dates are back on sale and you haven’t been charged.',
       heading: 'Your hold has expired',
       blocks: [
-        p(`Hi ${d.firstName}, the ${HOLD_MINUTES} minutes to pay for ${d.listingTitle} ran out. The dates are back on sale and you haven’t been charged.`),
+        p(`Hi ${d.firstName}, the ${payWindow(d)} to pay for ${d.listingTitle} ran out. The dates are back on sale and you haven’t been charged.`),
         bookingSummary(d),
         p('If they’re still free, you can book them again.'),
+        button('Check the dates again', d.listingUrl),
+      ],
+      footer: FOOTERS.guest,
+    });
+  }
+  if (d.reason === 'offer') {
+    return renderLayout({
+      subject: `${possessive(d.otherName)} offer has expired`,
+      preheader: 'Your request ended with it. You haven’t been charged.',
+      heading: 'The offer has expired',
+      blocks: [
+        p(`Hi ${d.firstName}, you had ${OFFER_HOURS} hours to accept ${possessive(d.otherName)} special offer for ${d.listingTitle}. That time is up, so your request has ended. You haven’t been charged.`),
+        bookingSummary(d),
+        p('If the dates are still free, you can send a new request.'),
         button('Check the dates again', d.listingUrl),
       ],
       footer: FOOTERS.guest,

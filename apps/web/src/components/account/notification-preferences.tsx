@@ -17,7 +17,7 @@ import { apiFetch, errorMessage } from '@/lib/api/client';
 
 /**
  * Owner: Notifications & Workers module. The "Notifications" table on /account (design B6):
- * Event | Email | LINE | Push, from GET/PUT /users/me/notification-preferences.
+ * Event | Email, from GET/PUT /users/me/notification-preferences.
  * The Auth & Accounts module renders it (and the section heading); keep it prop-less.
  *
  * Each checkbox saves on its own with an optimistic update. A failed save flips just that box
@@ -30,7 +30,7 @@ const PATH = '/users/me/notification-preferences';
 
 type Change = UpdateNotificationPrefsInput['changes'][number];
 
-const CHANNEL_LABELS: Record<NotificationChannel, string> = { email: 'Email', line: 'LINE', push: 'Push' };
+const CHANNEL_LABELS: Record<NotificationChannel, string> = { email: 'Email' };
 
 function applyChange(prefs: NotificationPreferenceDto[] | undefined, change: Change) {
   return prefs?.map((p) =>
@@ -94,7 +94,7 @@ export function NotificationPreferences() {
   return (
     <div className="flex flex-col gap-4">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] border-collapse">
+        <table className="w-full border-collapse">
           <thead>
             <tr className="text-left text-sm text-ink-2">
               <th scope="col" className="border-b border-line py-2.5 font-semibold">
@@ -149,7 +149,7 @@ function PreferencesSkeleton() {
     <div className="flex flex-col gap-4" role="status" aria-live="polite">
       <span className="sr-only">Loading notification settings</span>
       <div className="overflow-x-auto">
-        <div className="min-w-[520px]">
+        <div>
           <div className="flex items-center gap-5 border-b border-line py-3">
             <Skeleton className="h-4 w-16" />
             <span className="flex-1" />

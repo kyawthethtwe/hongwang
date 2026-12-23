@@ -1,10 +1,15 @@
-import { PAYMENT_HOLD_TTL_MS, REQUEST_TTL_MS, type BookingEmailBase } from '@hongwang/shared';
+import { MONTHLY_PAY_TTL_MS, OFFER_TTL_MS, PAYMENT_HOLD_TTL_MS, REQUEST_TTL_MS, type BookingEmailBase } from '@hongwang/shared';
 import { summary, type Block } from './layout';
 
 /** Minutes a guest has to pay once dates are held (15). */
 export const HOLD_MINUTES = Math.round(PAYMENT_HOLD_TTL_MS / 60_000);
+/** Hours a monthly guest has to pay once the host accepts (24). */
+export const MONTHLY_PAY_HOURS = Math.round(MONTHLY_PAY_TTL_MS / 3_600_000);
 /** Hours a host has to answer a request (24). */
 export const REQUEST_HOURS = Math.round(REQUEST_TTL_MS / 3_600_000);
+
+/** Hours a guest has to accept a special offer (24). */
+export const OFFER_HOURS = Math.round(OFFER_TTL_MS / 3_600_000);
 
 export const FOOTERS = {
   account: 'You’re getting this because of your Hongwang account.',
@@ -18,9 +23,14 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 /** "Ploy" -> "Ploy’s", "Chris" -> "Chris’" */
 export const possessive = (name: string) => (/s$/i.test(name) ? `${name}’` : `${name}’s`);
 
+/** '3 nights', or '3 months' for a monthly stay. */
+export const stayLength = (d: Pick<BookingEmailBase, 'nights' | 'months'>) => (d.months ? plural(d.months, 'month') : plural(d.nights, 'night'));
+
+/** How long the guest has to pay once the host approves: '15 minutes', or '24 hours' for a monthly stay. */
+export const payWindow = (d: Pick<BookingEmailBase, 'months'>) => (d.months ? `${MONTHLY_PAY_HOURS} hours` : `${HOLD_MINUTES} minutes`);
+
 /** 'Sat, Dec 12 – Tue, Dec 15 · 3 nights · 2 guests' (the line under the title on TripDetail). */
-export const stayLine = (d: BookingEmailBase) =>
-  `${d.checkIn} – ${d.checkOut} · ${plural(d.nights, 'night')} · ${plural(d.guests, 'guest')}`;
+export const stayLine = (d: BookingEmailBase) => `${d.checkIn} – ${d.checkOut} · ${stayLength(d)} · ${plural(d.guests, 'guest')}`;
 
 const DAY = /(?:^|,\s*)([A-Z][a-z]{2,8})\.?\s+(\d{1,2})$/;
 

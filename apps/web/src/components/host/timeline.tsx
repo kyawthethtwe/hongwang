@@ -11,15 +11,16 @@ export function Timeline({ rows }: { rows: HostTimelineRow[] }) {
   const days = rows[0]?.days ?? [];
   if (!days.length) return null;
   return (
-    <div className="overflow-x-auto">
+    // relative: keeps the sr-only labels inside the scroll box, so the page itself never scrolls sideways.
+    <div className="relative overflow-x-auto">
       <div
         role="table"
         aria-label="Next two weeks by listing"
         className="grid min-w-[880px] grid-cols-[210px_repeat(14,minmax(44px,1fr))] items-center gap-1"
       >
         <div role="row" className="contents">
-          <span role="columnheader" className="sr-only">
-            Listing
+          <span role="columnheader">
+            <span className="sr-only">Listing</span>
           </span>
           {days.map((d, i) => (
             <span

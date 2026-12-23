@@ -5,12 +5,14 @@ import type {
   ListingDetailDto,
   ListingPhotoDto,
   ListingSummaryDto,
+  ReplyTime,
   Satang,
 } from '@hongwang/shared';
 import { iso, toLatLng, toPublicUser } from '../../common/mappers';
 import type { listingPhotos, listings, users } from '../../database/schema';
 import { BANGKOK_CENTER, displayArea, ratingOf, transitOf } from '../search/search-sql';
 import { isComplete, listingCompleteness, missingSections } from './completeness';
+import { monthlySettingsOf, monthlyTermsOf } from './monthly-terms';
 
 export type ListingRow = typeof listings.$inferSelect;
 export type PhotoRow = typeof listingPhotos.$inferSelect;
@@ -41,6 +43,7 @@ export function toListingSummary(l: ListingRow, coverPhotoUrl: string | null, st
     coverPhotoUrl,
     location: toLatLng(l.publicLocation) ?? { ...BANGKOK_CENTER },
     maxGuests: l.maxGuests,
+    monthly: monthlyTermsOf(l),
   };
 }
 
@@ -79,10 +82,10 @@ function toDetailBase(l: ListingRow, photos: PhotoRow[]): DetailBase {
  * Public listing page. No address line, postcode, exact location or contact details.
  * `hostingSince` is when the host joined (there's no separate "became a host" date yet).
  */
-export function toListingDetail(l: ListingRow, photos: PhotoRow[], host: UserRow): ListingDetailDto {
+export function toListingDetail(l: ListingRow, photos: PhotoRow[], host: UserRow, replyTime: ReplyTime | null = null): ListingDetailDto {
   return {
     ...toDetailBase(l, photos),
-    host: { ...toPublicUser(host), hostingSince: host.createdAt.toISOString() },
+    host: { ...toPublicUser(host), hostingSince: host.createdAt.toISOString(), replyTime },
   };
 }
 
@@ -92,11 +95,14 @@ export function toHostListing(l: ListingRow, photos: PhotoRow[]): HostListingDto
   return {
     ...toDetailBase(l, photos),
     hostId: l.hostId,
+    storedArea: l.area,
     addressLine: l.addressLine,
     postcode: l.postcode,
     exactLocation: toLatLng(l.location),
     nearestStation: l.nearestStation,
     stationWalkMinutes: l.stationWalkMinutes,
+    monthlyEnabled: l.monthlyEnabled,
+    monthlySettings: monthlySettingsOf(l),
     completeness,
     canSubmit: isComplete(completeness) && (l.status === 'draft' || l.status === 'rejected'),
     reviewNote: l.reviewNote,

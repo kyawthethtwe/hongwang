@@ -10,15 +10,16 @@ import {
   type UploadTarget,
 } from '@hongwang/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { AuthUser } from '../../common/auth';
 import { AppException, badRequest, notFound } from '../../common/errors';
 import { toPublicUser } from '../../common/mappers';
 import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database, type DbOrTx } from '../../database/database.module';
-import { bookings, listings, users, verificationTokens } from '../../database/schema';
+import { bookings, dataExports, hostPayoutAccounts, listings, payouts, users, verificationTokens } from '../../database/schema';
 import { StorageService } from '../../infra/storage/storage.service';
 import { hashPassword, verifyPassword } from '../auth/passwords';
+import { ListingsService } from '../listings/listings.service';
 import { SessionsService } from './sessions.service';
 import { toMeDto, toSessionDto, type UserRow } from './users.mappers';
 
@@ -38,6 +39,7 @@ export class UsersService {
     private readonly sessions: SessionsService,
     private readonly storage: StorageService,
     @Inject(ENV) private readonly env: Env,
+    private readonly listingsService: ListingsService,
   ) {}
 
   // ---- lookups ----
@@ -54,15 +56,6 @@ export class UsersService {
       .select()
       .from(users)
       .where(and(eq(users.email, email), isNull(users.deletedAt)))
-      .limit(1);
-    return row ?? null;
-  }
-
-  async findByPhone(phone: string, db: DbOrTx = this.db): Promise<UserRow | null> {
-    const [row] = await db
-      .select()
-      .from(users)
-      .where(and(eq(users.phone, phone), isNull(users.deletedAt)))
       .limit(1);
     return row ?? null;
   }
@@ -113,9 +106,6 @@ export class UsersService {
     if (input.firstName !== undefined) patch.firstName = input.firstName;
     if (input.lastName !== undefined) patch.lastName = input.lastName;
     if (input.about !== undefined) patch.about = input.about || null;
-    if (input.locale !== undefined) patch.locale = input.locale;
-    if (input.currency !== undefined) patch.currency = input.currency;
-    if (input.timezone !== undefined) patch.timezone = input.timezone;
 
     let oldAvatarKey: string | null = null;
     if (input.avatarUrl !== undefined && input.avatarUrl !== user.avatarUrl) {
@@ -211,9 +201,9 @@ export class UsersService {
   }
 
   /**
-   * Soft delete. Frees the email, phone and Google id for reuse, removes the profile details,
-   * takes the user's listings off the site and signs out every session. Booking rows (receipts)
-   * keep pointing at the user row.
+   * Soft delete. Frees the email and Google id for reuse, removes the profile details,
+   * takes the user's listings off the site, deletes their bank details and signs out every session.
+   * Booking and payout rows (receipts) keep pointing at the user row. Refused while money is owed to them.
    */
   async deleteAccount(userId: string): Promise<void> {
     const user = await this.requireActive(userId);
@@ -232,32 +222,45 @@ export class UsersService {
           { upcomingBookings: blocking },
         );
       }
+      const [unsent] = await tx
+        .select({ n: sql<number>`count(*)::int` })
+        .from(payouts)
+        .where(and(eq(payouts.hostId, userId), inArray(payouts.status, ['scheduled', 'on_hold', 'released', 'failed'])));
+      if (unsent?.n) {
+        throw new AppException(409, ERROR_CODES.conflict, 'You can’t delete your account while payouts are still on their way to you. Try again once they’re paid.', {
+          unsentPayouts: unsent.n,
+        });
+      }
       const now = new Date();
       await tx
         .update(users)
         .set({
-          // users_email_or_phone requires one of them: keep an undeliverable tombstone address.
-          email: `deleted+${userId}@hongwang.invalid`,
-          phone: null,
+          email: null,
           googleId: null,
           passwordHash: null,
           emailVerifiedAt: null,
-          phoneVerifiedAt: null,
           avatarUrl: null,
           about: null,
-          lineOptIn: false,
           deletedAt: now,
         })
         .where(eq(users.id, userId));
-      await tx
-        .update(listings)
-        .set({ status: 'paused', deletedAt: now })
-        .where(and(eq(listings.hostId, userId), isNull(listings.deletedAt)));
+      await this.listingsService.removeAllForHost(userId, tx, now);
       await tx.delete(verificationTokens).where(eq(verificationTokens.userId, userId));
+      await tx.delete(hostPayoutAccounts).where(eq(hostPayoutAccounts.userId, userId));
       await this.sessions.revokeAll(userId, {}, tx);
     });
 
     if (avatarKey) await this.storage.delete(avatarKey).catch(() => undefined);
+    // "Download your data" files. The hourly cleanup catches one that's still being made.
+    const files = await this.db.select().from(dataExports).where(and(eq(dataExports.userId, userId), isNotNull(dataExports.fileKey)));
+    for (const f of files) {
+      try {
+        await this.storage.deletePrivate(f.fileKey!);
+        await this.db.update(dataExports).set({ status: 'expired', fileKey: null }).where(eq(dataExports.id, f.id));
+      } catch (err) {
+        this.logger.warn(`Data export ${f.id} not deleted: ${String(err)}`);
+      }
+    }
   }
 
   // ---- public ----

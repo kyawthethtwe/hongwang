@@ -42,13 +42,22 @@ describe('saved queries', () => {
       reviewCount: 54,
       instantBook: true,
       maxGuests: 2,
+      monthlyEnabled: false,
+      monthlyPrice: 0,
+      monthlyDepositMonths: 2,
+      minMonths: 1,
+      maxMonths: 12,
+      electricityRate: 700,
+      waterRate: 2000,
       lng: 100.55,
       lat: 13.79,
       coverPhotoUrl: null,
       savedAt: new Date('2026-11-01T00:00:00Z'),
+      savedPrice: 111000,
       available: false,
     };
-    expect(savedRowToDto(row, 297000)).toMatchObject({ id: 'l1', savedAt: '2026-11-01T00:00:00.000Z', available: false, stayTotal: 297000 });
+    expect(savedRowToDto(row, 297000)).toMatchObject({ id: 'l1', savedAt: '2026-11-01T00:00:00.000Z', available: false, stayTotal: 297000, priceDrop: 12000 });
+    expect(savedRowToDto({ ...row, savedPrice: 99000 }, null).priceDrop).toBeNull();
     expect(savedRowToDto({ ...row, available: null }, null).available).toBeNull();
   });
 });

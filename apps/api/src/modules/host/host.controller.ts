@@ -1,7 +1,6 @@
 import {
   hostCalendarListingParamSchema,
   hostCalendarQuerySchema,
-  hostIdentityInputSchema,
   hostOnboardingInputSchema,
   hostReservationsQuerySchema,
   setBlocksInputSchema,
@@ -11,7 +10,7 @@ import {
   type HostDashboardDto,
   type HostOnboardingDto,
 } from '@hongwang/shared';
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query } from '@nestjs/common';
 import { createZodDto } from 'nestjs-zod';
 import { CurrentUser, type AuthUser } from '../../common/auth';
 import { HostService } from './host.service';
@@ -22,7 +21,6 @@ class HostCalendarListingParamDto extends createZodDto(hostCalendarListingParamS
 class SetBlocksDto extends createZodDto(setBlocksInputSchema) {}
 class SetPricesDto extends createZodDto(setPricesInputSchema) {}
 class HostOnboardingBodyDto extends createZodDto(hostOnboardingInputSchema) {}
-class HostIdentityDto extends createZodDto(hostIdentityInputSchema) {}
 
 /** Contract: packages/shared/src/schemas/host.ts. Every route needs a session (global guard). */
 @Controller('host')
@@ -70,11 +68,5 @@ export class HostController {
   @Put('onboarding')
   saveOnboarding(@CurrentUser() user: AuthUser, @Body() body: HostOnboardingBodyDto): Promise<HostOnboardingDto> {
     return this.host.saveOnboarding(user, body);
-  }
-
-  @Post('onboarding/identity')
-  @HttpCode(200)
-  submitIdentity(@CurrentUser() user: AuthUser, @Body() body: HostIdentityDto): Promise<HostOnboardingDto> {
-    return this.host.submitIdentity(user, body);
   }
 }

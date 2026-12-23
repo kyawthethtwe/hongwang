@@ -1,5 +1,5 @@
-import type { BookingDto, BookingStatus, PublicUserDto } from '@hongwang/shared';
-import { buildDashboard, monthStart, nextKycStatus, toOnboardingDto } from './dashboard';
+import type { BookingDto, BookingStatus, PayoutAccountDto, PublicUserDto } from '@hongwang/shared';
+import { buildDashboard, monthStart, toOnboardingDto } from './dashboard';
 
 // 10:00 on Thu, Dec 10 2026 in Bangkok.
 const NOW = new Date('2026-12-10T03:00:00Z');
@@ -35,6 +35,8 @@ function booking(
     id: over.id ?? `b${seq}`,
     ref: `BK-${seq}`,
     status,
+    stayType: 'nightly',
+    monthly: null,
     viewerRole: 'host',
     listing: { id: listingId, title: listingId, coverPhotoUrl: null, area: 'Ari', roomType: 'entire_place', rating: null, reviewCount: 0 },
     guest: person(...guest),
@@ -47,6 +49,7 @@ function booking(
       nightly: [],
       nightsSubtotal: 0,
       weeklyDiscount: 0,
+      offerDiscount: 0,
       nightsTotal: 0,
       cleaningFee: 0,
       serviceFee: 0,
@@ -55,6 +58,7 @@ function booking(
       hostPayout: 100000,
       currency: 'THB',
     },
+    offer: null,
     cancellationPolicy: 'moderate',
     freeCancellationUntil: checkIn,
     instant: false,
@@ -70,6 +74,11 @@ function booking(
     createdAt: `2026-12-0${(seq % 9) + 1}T00:00:00.000Z`,
     unlocked: null,
     payment: null,
+    review: null,
+    guestRating: null,
+    payout: null,
+    dispute: null,
+    reportWindow: null,
     ...over,
   };
 }
@@ -78,6 +87,7 @@ function fixture() {
   const nok = booking('confirmed', 'onebed', '2026-12-11', '2026-12-14', ['Nok', 'Prasert'], {
     id: 'nok',
     pricing: { ...booking('confirmed', 'x', '2026-12-01', '2026-12-02', ['X', 'Y']).pricing, hostPayout: 451800 },
+    payout: { status: 'scheduled', amount: 451800, net: 451800, releaseAt: '2026-12-12T07:00:00.000Z', paidAt: null },
   });
   const daniel = booking('payment_hold', 'studio', '2026-12-12', '2026-12-15', ['Daniel', 'Morris'], {
     id: 'daniel',
@@ -86,6 +96,7 @@ function fixture() {
   const hana = booking('confirmed', 'studio', '2026-12-20', '2026-12-27', ['Hana', 'Kimura'], {
     id: 'hana',
     pricing: { ...nok.pricing, hostPayout: 828000 },
+    payout: { status: 'scheduled', amount: 828000, net: 828000, releaseAt: '2026-12-21T07:00:00.000Z', paidAt: null },
   });
   const done = booking('completed', 'studio', '2026-12-02', '2026-12-05', ['Mia', 'Schmidt'], {
     id: 'done',
@@ -116,6 +127,7 @@ describe('buildDashboard', () => {
     listings: LISTINGS,
     blocks: [{ listingId: 'studio', date: '2026-12-18' }],
     bookings: [f.lukas, f.january, f.hana, f.done, f.lastMonth, f.aom, f.stale, f.daniel, f.nok],
+    tenancyTasks: [],
   });
 
   it('lists open requests, soonest expiry first, and skips expired ones', () => {
@@ -123,12 +135,19 @@ describe('buildDashboard', () => {
     expect(dto.oldestRequestExpiresAt).toBe(f.aom.requestExpiresAt);
   });
 
+  it('lists requests with an unanswered offer apart from the ones to respond to', () => {
+    const offer = { nightsTotal: 80000, serviceFee: 0, total: 80000, hostFee: 4000, hostPayout: 76000, sentAt: NOW.toISOString() };
+    const dto = buildDashboard({ now: NOW, greetingName: 'Ploy', listings: LISTINGS, blocks: [], bookings: [{ ...f.lukas, offer }, f.aom], tenancyTasks: [] });
+    expect(dto.openOffers.map((b) => b.id)).toEqual(['lukas']);
+    expect(dto.pendingRequests.map((b) => b.id)).toEqual(['aom']);
+  });
+
   it('counts arrivals in the next 7 days, confirmed or on payment hold', () => {
     expect(dto.arrivingSoon.count).toBe(2);
     expect(dto.arrivingSoon.bookings.map((b) => b.id)).toEqual(['nok', 'daniel']);
   });
 
-  it('picks the earliest confirmed stay from today for the next payout, released 1 day after check-in', () => {
+  it('picks the soonest scheduled payout and its Bangkok release day', () => {
     expect(dto.nextPayout).toEqual({ amount: 451800, date: '2026-12-12', guestName: 'Nok' });
   });
 
@@ -165,7 +184,7 @@ describe('buildDashboard', () => {
   });
 
   it('handles a brand-new host', () => {
-    const empty = buildDashboard({ now: NOW, greetingName: 'Arthit', listings: [], blocks: [], bookings: [] });
+    const empty = buildDashboard({ now: NOW, greetingName: 'Arthit', listings: [], blocks: [], bookings: [], tenancyTasks: [] });
     expect(empty).toMatchObject({
       pendingRequests: [],
       oldestRequestExpiresAt: null,
@@ -180,7 +199,7 @@ describe('buildDashboard', () => {
 
   it('uses the Bangkok date, not UTC, for "today"', () => {
     // 18:30 UTC on Dec 9 is already 01:30 on Dec 10 in Bangkok.
-    const late = buildDashboard({ now: new Date('2026-12-09T18:30:00Z'), greetingName: 'P', listings: LISTINGS, blocks: [], bookings: [] });
+    const late = buildDashboard({ now: new Date('2026-12-09T18:30:00Z'), greetingName: 'P', listings: LISTINGS, blocks: [], bookings: [], tenancyTasks: [] });
     expect(late.timeline[0]!.days[0]!.date).toBe('2026-12-10');
   });
 });
@@ -191,29 +210,32 @@ describe('monthStart', () => {
   });
 });
 
+const account = (status: PayoutAccountDto['status']): PayoutAccountDto => ({
+  bank: 'kbank',
+  bankName: 'Kasikornbank',
+  accountName: 'Ploy Kittisak',
+  last4: '7890',
+  status,
+  rejectReason: null,
+  updatedAt: NOW.toISOString(),
+});
+
 describe('onboarding', () => {
   it('derives the steps from the user row', () => {
-    expect(toOnboardingDto({ hostProfile: null, kycStatus: 'none', stripeAccountId: null })).toEqual({
+    expect(toOnboardingDto({ hostProfile: null, kycStatus: 'none', payoutAccount: null })).toEqual({
       relation: null,
       roomCount: null,
       kycStatus: 'none',
-      payoutsConnected: false,
+      payoutAccount: null,
       steps: { about: false, identity: false, payouts: false },
     });
     expect(
-      toOnboardingDto({ hostProfile: { relation: 'owner', roomCount: '2-5' }, kycStatus: 'pending', stripeAccountId: 'acct_1' }),
-    ).toMatchObject({ steps: { about: true, identity: true, payouts: true }, payoutsConnected: true });
-    expect(toOnboardingDto({ hostProfile: { relation: 'owner' }, kycStatus: 'rejected', stripeAccountId: null }).steps).toEqual({
+      toOnboardingDto({ hostProfile: { relation: 'owner', roomCount: '2-5' }, kycStatus: 'pending', payoutAccount: account('pending') }),
+    ).toMatchObject({ steps: { about: true, identity: true, payouts: true } });
+    expect(toOnboardingDto({ hostProfile: { relation: 'owner' }, kycStatus: 'rejected', payoutAccount: account('rejected') }).steps).toEqual({
       about: false,
       identity: false,
       payouts: false,
     });
-  });
-
-  it('moves KYC to pending, or verified with auto-approve, and never downgrades', () => {
-    expect(nextKycStatus('none', false)).toBe('pending');
-    expect(nextKycStatus('rejected', false)).toBe('pending');
-    expect(nextKycStatus('none', true)).toBe('verified');
-    expect(nextKycStatus('verified', false)).toBe('verified');
   });
 });

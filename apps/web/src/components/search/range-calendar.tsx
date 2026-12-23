@@ -13,6 +13,35 @@ const dayCell = 'p-0.5 text-center align-middle';
 const dayButton =
   'mx-auto flex h-11 w-full min-w-10 cursor-pointer items-center justify-center rounded-field border-0 bg-transparent text-sm text-ink hover:bg-subtle focus-visible:outline-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:text-disabled disabled:hover:bg-transparent';
 
+/** Shared by the range and day calendars. */
+export const CALENDAR_CLASSES = {
+  root: 'relative w-full',
+  months: 'flex flex-wrap gap-x-8 gap-y-4',
+  month: 'min-w-[260px] flex-1',
+  month_caption: 'flex h-11 items-center pr-24',
+  caption_label: 'text-[15px] font-semibold',
+  nav: 'absolute top-0 right-0 z-10 flex gap-1',
+  button_previous:
+    'inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40',
+  button_next:
+    'inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40',
+  month_grid: 'w-full border-collapse',
+  weekdays: '',
+  weekday: 'pb-1 text-xs font-semibold text-muted',
+  week: '',
+  day: dayCell,
+  day_button: dayButton,
+  today: '[&>button]:font-semibold',
+  outside: 'invisible',
+  hidden: 'invisible',
+  disabled: '',
+};
+
+export const CALENDAR_COMPONENTS = {
+  Chevron: ({ orientation }: { orientation?: string }) =>
+    orientation === 'left' ? <ChevronLeft aria-hidden className="size-5" /> : <ChevronRight aria-hidden className="size-5" />,
+};
+
 /**
  * Range calendar (react-day-picker v9) styled with the design tokens. Used by the search bar and
  * the listing page availability calendar. Selection logic is `nextRange` (check-out may land on
@@ -81,32 +110,8 @@ export function RangeCalendar({
             .filter(Boolean)
             .join(', '),
       }}
-      classNames={{
-        root: 'relative w-full',
-        months: 'flex flex-wrap gap-x-8 gap-y-4',
-        month: 'min-w-[260px] flex-1',
-        month_caption: 'flex h-11 items-center pr-24',
-        caption_label: 'text-[15px] font-semibold',
-        nav: 'absolute top-0 right-0 z-10 flex gap-1',
-        button_previous:
-          'inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40',
-        button_next:
-          'inline-flex size-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40',
-        month_grid: 'w-full border-collapse',
-        weekdays: '',
-        weekday: 'pb-1 text-xs font-semibold text-muted',
-        week: '',
-        day: dayCell,
-        day_button: dayButton,
-        today: '[&>button]:font-semibold',
-        outside: 'invisible',
-        hidden: 'invisible',
-        disabled: '',
-      }}
-      components={{
-        Chevron: ({ orientation }) =>
-          orientation === 'left' ? <ChevronLeft aria-hidden className="size-5" /> : <ChevronRight aria-hidden className="size-5" />,
-      }}
+      classNames={CALENDAR_CLASSES}
+      components={CALENDAR_COMPONENTS}
     />
   );
 }

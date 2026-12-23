@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 import { MailModule } from '../../infra/mail/mail.module';
+import { ReceiptsCoreModule } from '../receipts/receipts-core.module';
 import { EmailLogRepository } from './email-log.repository';
 import { EmailProcessor } from './email.processor';
 import { WorkerLifecycle } from './worker-lifecycle';
@@ -13,7 +14,7 @@ import { WorkerLifecycle } from './worker-lifecycle';
  * NotificationsModule (CoreModule).
  */
 @Module({
-  imports: [MailModule, DiscoveryModule],
+  imports: [MailModule, DiscoveryModule, ReceiptsCoreModule],
   providers: [EmailProcessor, EmailLogRepository, WorkerLifecycle],
   exports: [WorkerLifecycle],
 })

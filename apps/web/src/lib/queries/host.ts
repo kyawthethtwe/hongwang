@@ -6,13 +6,13 @@ import type {
   CancelBookingInput,
   HostCalendarDto,
   HostDashboardDto,
-  HostIdentityInput,
   HostListingDto,
   HostListingSummaryDto,
   HostOnboardingDto,
   HostOnboardingInput,
   HostReservationsQuery,
   ListingPhotoDto,
+  OfferInput,
   RefundQuote,
   RejectBookingInput,
   SetBlocksInput,
@@ -97,6 +97,12 @@ export const useRejectBooking = () =>
     ({ reason }) => ({ reason: reason || undefined }),
   );
 
+export const useSendOffer = () =>
+  useBookingAction<{ id: string } & OfferInput>(
+    ({ id }) => `/bookings/${id}/offer`,
+    ({ nightsTotal }) => ({ nightsTotal }),
+  );
+
 export const useCancelBooking = () =>
   useBookingAction<{ id: string } & CancelBookingInput>(
     ({ id }) => `/bookings/${id}/cancel`,
@@ -146,19 +152,6 @@ export function useSaveOnboarding() {
     mutationFn: (input: HostOnboardingInput) =>
       apiFetch<HostOnboardingDto>('/host/onboarding', { method: 'PUT', body: input }),
     onSuccess: (dto) => qc.setQueryData(hostKeys.onboarding(), dto),
-  });
-}
-
-export function useSubmitIdentity() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: HostIdentityInput) =>
-      apiFetch<HostOnboardingDto>('/host/onboarding/identity', { method: 'POST', body: input }),
-    onSuccess: (dto) => {
-      qc.setQueryData(hostKeys.onboarding(), dto);
-      // MeDto.kycStatus changes too.
-      void qc.invalidateQueries({ queryKey: ['auth', 'me'] });
-    },
   });
 }
 

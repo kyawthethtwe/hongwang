@@ -1,15 +1,27 @@
 import {
   addDays,
   CANCELLATION_POLICY_INFO,
+  PAYMENT_METHOD_LABELS,
   PLATFORM_TIMEZONE,
   type BookingDto,
   type CancellationPolicy,
   type IsoDate,
   type ListingDetailDto,
-  type PaymentMethod,
   type QuoteReason,
 } from '@hongwang/shared';
 import { formatDay, pluralize } from '@/lib/format';
+
+/** How long the guest has to pay once dates are held: '15 minutes', or '24 hours' for a monthly stay. */
+export const payWindowLabel = (b: Pick<BookingDto, 'monthly'>) => (b.monthly ? '24 hours' : '15 minutes');
+
+/** Monthly stays (design E2): everything back until 30 days before move-in, then the deposit. */
+export function monthlyCancellationSummary(freeUntil: IsoDate, moveIn: IsoDate, today: IsoDate): string {
+  if (today <= freeUntil) {
+    return `Free cancellation until ${formatDay(freeUntil)}. After that, you get the deposit back but not the first month, until you move in. Once you’ve moved in, leaving early needs 30 days’ notice.`;
+  }
+  if (today < moveIn) return 'Free cancellation has passed. If you cancel before moving in, you get the deposit back but not the first month.';
+  return 'Your stay has started. Leaving early needs 30 days’ notice.';
+}
 
 const momentFmt = new Intl.DateTimeFormat('en-US', {
   weekday: 'short',
@@ -30,12 +42,6 @@ export function hoursLeft(untilIso: string, now: number): string | null {
   if (mins <= 0) return null;
   return mins >= 60 ? `${Math.floor(mins / 60)} h` : `${mins} min`;
 }
-
-export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  card: 'Card',
-  promptpay: 'PromptPay',
-  mobile_banking: 'Mobile banking',
-};
 
 /** 'card •••• 4242', 'PromptPay' ... */
 export function paidWith(payment: BookingDto['payment'], lower = false): string {
@@ -66,7 +72,7 @@ export function cancellationSummary(policy: CancellationPolicy, freeUntil: IsoDa
   return 'Free cancellation has passed: these dates are non-refundable now.';
 }
 
-type Rules = Pick<ListingDetailDto, 'minNights' | 'maxNights' | 'maxGuests' | 'advanceNoticeDays' | 'bookingWindowMonths'>;
+type Rules = Pick<ListingDetailDto, 'minNights' | 'maxNights' | 'maxGuests' | 'advanceNoticeDays' | 'bookingWindowMonths' | 'monthly'>;
 
 /** Human text for a quote reason (QuoteDto.reasons). */
 export function reasonMessage(reason: QuoteReason, l: Rules): string {
@@ -87,12 +93,24 @@ export function reasonMessage(reason: QuoteReason, l: Rules): string {
       return `The host takes bookings up to ${l.bookingWindowMonths} months ahead.`;
     case 'own_listing':
       return 'This is your listing, so you can’t book it.';
+    case 'monthly_off':
+      return 'This place doesn’t take monthly stays.';
+    case 'min_months':
+      return `The shortest stay here is ${pluralize(l.monthly?.minMonths ?? 1, 'month')}.`;
+    case 'max_months':
+      return `Stays here can be at most ${pluralize(l.monthly?.maxMonths ?? 12, 'month')}.`;
   }
 }
 
 /** Link back to the listing with the booking's dates (e.g. "Check the dates again"). */
-export const listingHref = (b: Pick<BookingDto, 'listing' | 'checkIn' | 'checkOut' | 'guests'>) =>
-  `/rooms/${b.listing.id}?checkIn=${b.checkIn}&checkOut=${b.checkOut}&guests=${b.guests}`;
+export const listingHref = (b: Pick<BookingDto, 'listing' | 'checkIn' | 'checkOut' | 'guests' | 'monthly'>) =>
+  b.monthly
+    ? `/rooms/${b.listing.id}?stay=monthly&moveIn=${b.checkIn}&months=${b.monthly.months}&guests=${b.guests}`
+    : `/rooms/${b.listing.id}?checkIn=${b.checkIn}&checkOut=${b.checkOut}&guests=${b.guests}`;
+
+/** '3 nights', or '3 months' for a monthly stay. */
+export const stayLength = (b: Pick<BookingDto, 'nights' | 'monthly'>) =>
+  b.monthly ? pluralize(b.monthly.months, 'month') : pluralize(b.nights, 'night');
 
 /** The 'HH:MM' four hours before another 'HH:MM' (design: keycard code arrives 4 h before check-in). */
 export function hoursBefore(hhmm: string, hours: number): string {

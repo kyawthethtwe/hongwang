@@ -5,8 +5,10 @@ import {
   type BookingStatus,
   type HostDashboardDto,
   type HostOnboardingDto,
+  type HostTenancyTask,
   type IsoDate,
   type KycStatus,
+  type PayoutAccountDto,
 } from '@hongwang/shared';
 import type { HostProfile } from '../../database/schema';
 import { buildDayStates, dateRange, type StayLike } from './day-states';
@@ -32,6 +34,8 @@ export interface DashboardInput {
   blocks: { listingId: string; date: IsoDate }[];
   /** The host's bookings in DASHBOARD_STATUSES with check_out >= monthStart(today). */
   bookings: BookingDto[];
+  /** Requests to stay longer and deposits to check. */
+  tenancyTasks: HostTenancyTask[];
 }
 
 const byCheckIn = (a: BookingDto, b: BookingDto) => a.checkIn.localeCompare(b.checkIn) || a.createdAt.localeCompare(b.createdAt);
@@ -50,15 +54,18 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
   const arrivingUntil = addDays(today, ARRIVING_WINDOW_DAYS);
 
   // Requests still open, the one expiring first on top. Rows past their expiry are waiting for
-  // the sweep and can't be approved any more, so they're left out.
-  const pendingRequests = bookings
+  // the sweep and can't be approved any more, so they're left out. With an offer it's the guest's turn.
+  const open = bookings
     .filter((b) => b.status === 'requested' && time(b.requestExpiresAt) > nowMs)
     .sort((a, b) => time(a.requestExpiresAt) - time(b.requestExpiresAt));
+  const pendingRequests = open.filter((b) => !b.offer);
 
   const live = bookings.filter((b) => b.status === 'confirmed' || b.status === 'payment_hold');
   const arriving = live.filter((b) => b.checkIn >= today && b.checkIn < arrivingUntil).sort(byCheckIn);
 
-  const nextStay = bookings.filter((b) => b.status === 'confirmed' && b.checkIn >= today).sort(byCheckIn)[0];
+  const nextPayout = bookings
+    .filter((b) => b.payout?.status === 'scheduled')
+    .sort((a, b) => a.payout!.releaseAt.localeCompare(b.payout!.releaseAt))[0];
 
   const inMonth = bookings.filter((b) => b.checkIn.startsWith(month));
   const earned = inMonth.filter((b) => b.status === 'confirmed' || b.status === 'completed');
@@ -85,16 +92,18 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
     greetingName: input.greetingName,
     pendingRequests,
     oldestRequestExpiresAt: pendingRequests[0]?.requestExpiresAt ?? null,
+    openOffers: open.filter((b) => b.offer),
     arrivingSoon: { count: arriving.length, bookings: arriving },
-    nextPayout: nextStay
-      ? { amount: nextStay.pricing.hostPayout, date: addDays(nextStay.checkIn, 1), guestName: nextStay.guest.firstName }
+    nextPayout: nextPayout
+      ? { amount: nextPayout.payout!.net, date: todayInBangkok(new Date(nextPayout.payout!.releaseAt)), guestName: nextPayout.guest.firstName }
       : null,
     monthToDate: {
-      amount: earned.reduce((s, b) => s + b.pricing.hostPayout, 0),
+      amount: earned.reduce((s, b) => s + (b.payout?.amount ?? b.pricing.hostPayout), 0),
       confirmedCount: earned.length,
       onHoldCount: inMonth.filter((b) => b.status === 'payment_hold').length,
     },
     upcoming,
+    tenancyTasks: input.tenancyTasks,
     timeline,
     listingCount: input.listings.length,
   };
@@ -104,26 +113,20 @@ export function buildDashboard(input: DashboardInput): HostDashboardDto {
 export function toOnboardingDto(u: {
   hostProfile: HostProfile | null;
   kycStatus: KycStatus;
-  stripeAccountId: string | null;
+  payoutAccount: PayoutAccountDto | null;
 }): HostOnboardingDto {
   const relation = u.hostProfile?.relation ?? null;
   const roomCount = u.hostProfile?.roomCount ?? null;
-  const payoutsConnected = !!u.stripeAccountId;
   return {
     relation,
     roomCount,
     kycStatus: u.kycStatus,
-    payoutsConnected,
+    payoutAccount: u.payoutAccount,
     steps: {
       about: !!relation && !!roomCount,
       identity: u.kycStatus === 'pending' || u.kycStatus === 'verified',
-      payouts: payoutsConnected,
+      // Entered and not sent back by an admin.
+      payouts: !!u.payoutAccount && u.payoutAccount.status !== 'rejected',
     },
   };
-}
-
-/** KYC status after the host submits the ID step (real document review is phase 2). */
-export function nextKycStatus(current: KycStatus, autoApprove: boolean): KycStatus {
-  if (current === 'verified') return 'verified';
-  return autoApprove ? 'verified' : 'pending';
 }

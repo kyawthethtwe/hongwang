@@ -16,6 +16,7 @@ type BookingUpdate = Partial<Omit<typeof bookings.$inferInsert, 'id' | 'status'>
 
 const VERBS: Record<BookingTransition, string> = {
   approve: 'approve',
+  accept_offer: 'accept an offer for',
   reject: 'decline',
   expire: 'expire',
   pay: 'pay for',

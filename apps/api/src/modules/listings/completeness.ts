@@ -2,6 +2,7 @@ import {
   CANCELLATION_POLICIES,
   LISTING_EDITOR_SECTIONS,
   MIN_LISTING_PHOTOS,
+  MIN_MONTHLY_PRICE,
   type ListingEditorSection,
 } from '@hongwang/shared';
 import type { listings } from '../../database/schema';
@@ -22,6 +23,10 @@ export type CompletenessInput = Pick<
   | 'location'
   | 'amenities'
   | 'basePrice'
+  | 'monthlyEnabled'
+  | 'monthlyPrice'
+  | 'minMonths'
+  | 'maxMonths'
   | 'minNights'
   | 'maxNights'
   | 'checkInFrom'
@@ -54,6 +59,8 @@ export function listingCompleteness(l: CompletenessInput, photoCount: number): R
     photos: photoCount >= MIN_LISTING_PHOTOS,
     amenities: (l.amenities ?? []).length > 0,
     pricing: l.basePrice >= MIN_BASE_PRICE,
+    // Optional: done when off, or when on with a price and a valid length.
+    monthly: !l.monthlyEnabled || (l.monthlyPrice >= MIN_MONTHLY_PRICE && l.minMonths >= 1 && l.maxMonths >= l.minMonths),
     availability: l.minNights >= 1 && l.maxNights >= l.minNights && HHMM.test(l.checkInFrom) && HHMM.test(l.checkOutBy),
     policies: (CANCELLATION_POLICIES as readonly string[]).includes(l.cancellationPolicy) && !!l.houseRules,
   };

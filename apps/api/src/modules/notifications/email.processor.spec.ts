@@ -4,13 +4,15 @@ import { UnrecoverableError, type Job } from 'bullmq';
 import type { MailService } from '../../infra/mail/mail.service';
 import { EmailLogRepository } from './email-log.repository';
 import { EMAIL_TEMPLATE_EVENT } from './email-policy';
-import { EmailProcessor } from './email.processor';
+import { EmailProcessor, SKIPPED_BY_PREFERENCES } from './email.processor';
+import type { Receipts } from '../receipts/receipts.service';
 import type { NotificationPreferencesService } from './notification-preferences.service';
 import { emailSamples } from './templates/samples';
 import { fakeDb } from './testing';
 
 const samples = emailSamples('http://localhost:3000');
 const USER = '22222222-2222-4222-8222-222222222222';
+const RECEIPT = { filename: 'hongwang-receipt-BK-7F3K2Q-1.pdf', content: Buffer.from('%PDF-'), contentType: 'application/pdf' };
 
 function makeJob(data: Partial<EmailJob> = {}, id: string | undefined = 'job-1'): Job<EmailJob> {
   return {
@@ -35,14 +37,17 @@ function setup(opts: { logStatus?: 'queued' | 'sent' | 'failed'; prefEnabled?: b
     markSent: jest.fn().mockResolvedValue(undefined),
     markFailed: jest.fn().mockResolvedValue(undefined),
     recordFailure: jest.fn().mockResolvedValue(undefined),
+    recordSkipped: jest.fn().mockResolvedValue(undefined),
   };
   const prefs = { isEnabled: jest.fn().mockResolvedValue(opts.prefEnabled ?? true) };
+  const receipts = { attachment: jest.fn().mockResolvedValue(RECEIPT) };
   const processor = new EmailProcessor(
     mail as unknown as MailService,
     emailLog as unknown as EmailLogRepository,
     prefs as unknown as NotificationPreferencesService,
+    receipts as unknown as Receipts,
   );
-  return { processor, mail, emailLog, prefs };
+  return { processor, mail, emailLog, prefs, receipts };
 }
 
 beforeAll(() => {
@@ -73,6 +78,25 @@ describe('EmailProcessor', () => {
     expect(sent.text).toContain('BK-7F3K2Q');
     expect(emailLog.markSent).toHaveBeenCalledWith('log-1', '<abc@mailpit>');
     expect(emailLog.markFailed).not.toHaveBeenCalled();
+  });
+
+  it('attaches the receipt when the job asks for one', async () => {
+    const { processor, mail, receipts } = setup();
+    await processor.process(makeJob({ receipt: { bookingId: 'b1', seq: 1 } }));
+    expect(receipts.attachment).toHaveBeenCalledWith({ bookingId: 'b1', seq: 1 });
+    expect(mail.send).toHaveBeenCalledWith(expect.objectContaining({ attachments: [RECEIPT] }));
+
+    const plain = setup();
+    await plain.processor.process(makeJob());
+    expect(plain.receipts.attachment).not.toHaveBeenCalled();
+    expect(plain.mail.send.mock.calls[0]![0]).not.toHaveProperty('attachments');
+  });
+
+  it('still sends the email when the receipt can’t be made', async () => {
+    const { processor, mail, receipts } = setup();
+    receipts.attachment.mockRejectedValue(new Error('storage is down'));
+    await expect(processor.process(makeJob({ receipt: { bookingId: 'b1', seq: 1 } }))).resolves.toMatchObject({ status: 'sent' });
+    expect(mail.send.mock.calls[0]![0]).not.toHaveProperty('attachments');
   });
 
   it('does not send again when an earlier attempt already sent this job', async () => {
@@ -166,6 +190,18 @@ describe('EmailProcessor', () => {
         expect(prefs.isEnabled).toHaveBeenCalledWith(USER, 'news', 'email');
         expect(mail.send).not.toHaveBeenCalled();
         expect(emailLog.start).not.toHaveBeenCalled();
+        expect(emailLog.recordSkipped).toHaveBeenCalledWith(
+          { jobId: 'job-1', to: expect.any(String), template: 'welcome', userId: USER },
+          SKIPPED_BY_PREFERENCES,
+          expect.any(Date),
+        );
+      });
+
+      it('still skips when the skipped row can’t be written', async () => {
+        const { processor, mail, emailLog } = setup({ prefEnabled: false });
+        emailLog.recordSkipped.mockRejectedValueOnce(new Error('db down'));
+        await expect(processor.process(welcomeJob(USER))).resolves.toEqual({ status: 'skipped', reason: 'preferences' });
+        expect(mail.send).not.toHaveBeenCalled();
       });
 
       it('sends when the user has it on, or when there is no user id', async () => {
@@ -208,6 +244,17 @@ describe('EmailLogRepository', () => {
     const fake = fakeDb([[], fk, [{ id: 'log-2', status: 'queued' }]]);
     await expect(new EmailLogRepository(fake.db as never).start(entry, since)).resolves.toEqual({ id: 'log-2', status: 'queued' });
     expect(fake.call(2, 'values')).toEqual([{ ...entry, userId: null, status: 'queued' }]);
+  });
+
+  it('records a skipped email once per job, with the reason', async () => {
+    const fake = fakeDb([[], [{ id: 'log-3', status: 'skipped' }]]);
+    await new EmailLogRepository(fake.db as never).recordSkipped(entry, 'Turned off', since);
+    expect(fake.chains.map((c) => c[0]!.op)).toEqual(['select', 'insert']);
+    expect(fake.call(1, 'values')).toEqual([{ ...entry, status: 'skipped', error: 'Turned off' }]);
+
+    const again = fakeDb([[{ id: 'log-3', status: 'skipped' }]]);
+    await new EmailLogRepository(again.db as never).recordSkipped(entry, 'Turned off', since);
+    expect(again.chains).toHaveLength(1);
   });
 
   it('marks sent with the provider id and clears the error; marks failed with a clipped error', async () => {

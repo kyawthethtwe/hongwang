@@ -5,17 +5,27 @@ import { List, MapIcon } from 'lucide-react';
 import { useQueryStates } from 'nuqs';
 import { useMemo, useState } from 'react';
 import { SearchMap } from '@/components/map';
-import { formatStay, pluralize } from '@/lib/format';
+import { Button } from '@/components/ui/button';
+import { formatDay, formatStay, pluralize } from '@/lib/format';
 import { useSearchResults } from '@/lib/queries/search';
 import { cn } from '@/lib/utils';
 import { SearchBar } from './search-bar';
-import { CLEARED_FILTERS, hasFilters, searchParsers, serializeSearch, stayOf, toApiSearchQuery } from './search-params';
+import {
+  CLEARED_FILTERS,
+  hasFilters,
+  isMonthly,
+  monthsOf,
+  searchParsers,
+  serializeSearch,
+  stayOf,
+  toApiSearchQuery,
+} from './search-params';
 import { SearchResults } from './search-results';
 import { SearchToolbar } from './search-toolbar';
 
 /**
- * The search experience on / and /search (design A1). All state lives in the URL (nuqs); the
- * first page is SSR-prefetched into the same TanStack Query key by the server page.
+ * The search experience on / and /search (design A1, E1 for monthly stays). All state lives in the
+ * URL (nuqs); the first page is SSR-prefetched into the same TanStack Query key by the server page.
  */
 export function SearchExperience() {
   const [state, setState] = useQueryStates(searchParsers, { history: 'push', scroll: false });
@@ -26,7 +36,10 @@ export function SearchExperience() {
   const listings = useMemo(() => uniqueById(pages?.flatMap((p) => p.items) ?? []), [pages]);
   const total = first?.total ?? 0;
   const place = first?.place ?? null;
-  const stay = stayOf(state);
+  const monthly = isMonthly(state);
+  const stay = monthly ? null : stayOf(state);
+  const months = monthly ? monthsOf(state.months) : null;
+  const longerStays = monthly ? (first?.longerStays ?? null) : null;
 
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -42,10 +55,13 @@ export function SearchExperience() {
   const listingHref = (id: string) => `/rooms/${id}${linkQuery}`;
 
   const areaName = place && place.slug !== 'bangkok' ? place.name : null;
-  const heading = state.bbox ? (areaName ? `Rooms near ${areaName}` : 'Rooms in this area') : `Rooms in ${areaName ?? 'Bangkok'}`;
+  const what = monthly ? 'Monthly stays' : 'Rooms';
+  const heading = state.bbox ? (areaName ? `${what} near ${areaName}` : `${what} in this area`) : `${what} in ${areaName ?? 'Bangkok'}`;
   const summary = [
-    results.isPending ? 'Searching…' : pluralize(total, 'stay'),
+    results.isPending ? 'Searching…' : pluralize(total, monthly ? 'place' : 'stay'),
     stay ? formatStay(stay.checkIn, stay.checkOut) : null,
+    monthly && state.moveIn ? `move in ${formatDay(state.moveIn)}` : null,
+    months ? pluralize(months, 'month') : null,
     state.guests && state.guests > 0 ? pluralize(state.guests, 'guest') : null,
   ]
     .filter(Boolean)
@@ -63,17 +79,37 @@ export function SearchExperience() {
             body: 'Nothing here is free for those dates. Try other dates.',
             action: { label: 'Clear dates', onClick: () => void setState({ checkIn: null, checkOut: null }) },
           }
-        : { body: 'No rooms are listed here yet. Try a nearby neighbourhood.' };
+        : monthly && (state.moveIn || months)
+          ? {
+              body: 'Nothing here is free for that move-in and length. Try another date or a different length.',
+              action: { label: 'Any date and length', onClick: () => void setState({ moveIn: null, months: null }) },
+            }
+          : monthly
+            ? { body: 'No places here take monthly stays yet. Try a nearby neighbourhood or nightly stays.' }
+            : { body: 'No rooms are listed here yet. Try a nearby neighbourhood.' };
 
   return (
     <div className="flex flex-col">
       <section aria-label="Search" className="px-4 pt-5 sm:px-10">
         <SearchBar
-          value={{ place: state.place, checkIn: state.checkIn, checkOut: state.checkOut, guests: state.guests }}
+          value={{
+            place: state.place,
+            checkIn: state.checkIn,
+            checkOut: state.checkOut,
+            guests: state.guests,
+            stay: state.stay,
+            moveIn: state.moveIn,
+            months: state.months,
+          }}
           placeLabel={place?.label ?? null}
           onSearch={(v) => {
             setSelectedId(null);
             void setState({ ...v, bbox: null });
+          }}
+          onModeChange={(stay) => {
+            setSelectedId(null);
+            // Prices and chips differ between modes, so filters start over.
+            void setState({ ...CLEARED_FILTERS, stay: stay === 'monthly' ? 'monthly' : null });
           }}
         />
       </section>
@@ -82,10 +118,21 @@ export function SearchExperience() {
 
       <main className="grid grid-cols-1 items-start gap-6 px-4 pt-4 pb-24 sm:px-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:pb-10 xl:grid-cols-[minmax(0,1fr)_480px]">
         <section aria-label="Results" className={cn('min-w-0', showMap && 'max-lg:hidden')}>
+          {longerStays && months && (
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-card border border-line bg-surface px-4 py-3">
+              <p className="m-0 text-ink-2" role="status">
+                {pluralize(longerStays.count, 'place')} {longerStays.count === 1 ? 'needs' : 'need'} a longer stay.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => void setState({ months: longerStays.minMonths })}>
+                Show stays of {pluralize(longerStays.minMonths, 'month')}
+              </Button>
+            </div>
+          )}
           <SearchResults
             listings={listings}
             total={total}
             nights={stay?.nights ?? null}
+            monthly={monthly}
             status={results.status}
             dimmed={results.isPlaceholderData}
             highlightedId={hoveredId ?? selectedId}
@@ -118,6 +165,7 @@ export function SearchExperience() {
             onMoveSearchChange={setMoveSearch}
             onSearchArea={(bbox) => void setState({ bbox }, { history: 'replace' })}
             listingHref={listingHref}
+            monthly={monthly}
           />
         </aside>
       </main>

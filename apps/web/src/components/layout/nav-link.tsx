@@ -5,7 +5,20 @@ import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 
 /** Header nav item; `exact` for index routes like /host. */
-export function NavLink({ href, exact, children, badge }: { href: string; exact?: boolean; children: React.ReactNode; badge?: number }) {
+/** `badgeLabel` follows the count for screen readers ("3 unread"). */
+export function NavLink({
+  href,
+  exact,
+  children,
+  badge,
+  badgeLabel,
+}: {
+  href: string;
+  exact?: boolean;
+  children: React.ReactNode;
+  badge?: number;
+  badgeLabel?: string;
+}) {
   const pathname = usePathname();
   const active = exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
   return (
@@ -19,7 +32,10 @@ export function NavLink({ href, exact, children, badge }: { href: string; exact?
     >
       {children}
       {!!badge && (
-        <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold text-white">{badge}</span>
+        <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-xs font-semibold text-white">
+          {badge}
+          {badgeLabel && <span className="sr-only"> {badgeLabel}</span>}
+        </span>
       )}
     </Link>
   );

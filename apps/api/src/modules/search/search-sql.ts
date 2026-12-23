@@ -1,5 +1,6 @@
 import {
   DATE_HOLDING_STATUSES,
+  moveOutDate,
   nightsBetween,
   type Amenity,
   type IsoDate,
@@ -8,9 +9,11 @@ import {
   type RoomType,
   type Satang,
   type SearchSort,
+  type StayType,
 } from '@hongwang/shared';
 import { sql, type SQL } from 'drizzle-orm';
 import { badRequest } from '../../common/errors';
+import { monthlyTermsOf } from '../listings/monthly-terms';
 import type { Bbox } from './places';
 
 /**
@@ -40,6 +43,13 @@ export const SUMMARY_COLUMNS = sql`
   l.review_count AS "reviewCount",
   l.instant_book AS "instantBook",
   l.max_guests AS "maxGuests",
+  l.monthly_enabled AS "monthlyEnabled",
+  l.monthly_price AS "monthlyPrice",
+  l.monthly_deposit_months AS "monthlyDepositMonths",
+  l.min_months AS "minMonths",
+  l.max_months AS "maxMonths",
+  l.electricity_rate AS "electricityRate",
+  l.water_rate AS "waterRate",
   ST_X(l.public_location) AS lng,
   ST_Y(l.public_location) AS lat,
   (SELECT p.url FROM listing_photos p WHERE p.listing_id = l.id ORDER BY p.position ASC, p.created_at ASC LIMIT 1) AS "coverPhotoUrl"`;
@@ -62,6 +72,13 @@ export type SummaryRow = {
   reviewCount: number;
   instantBook: boolean;
   maxGuests: number;
+  monthlyEnabled: boolean;
+  monthlyPrice: number;
+  monthlyDepositMonths: number;
+  minMonths: number;
+  maxMonths: number;
+  electricityRate: number;
+  waterRate: number;
   lng: number | null;
   lat: number | null;
   coverPhotoUrl: string | null;
@@ -99,6 +116,7 @@ export function summaryRowToDto(r: SummaryRow, stayTotal: Satang | null): Listin
     location:
       r.lat !== null && r.lng !== null ? { lat: Number(r.lat), lng: Number(r.lng) } : { ...BANGKOK_CENTER },
     maxGuests: Number(r.maxGuests),
+    monthly: monthlyTermsOf({ ...r, monthlyDepositMonths: Number(r.monthlyDepositMonths) as 0 | 1 | 2 }),
   };
 }
 
@@ -156,6 +174,37 @@ export function stayAvailableSql(stay: Stay, today: IsoDate): SQL {
   )`;
 }
 
+/**
+ * Monthly search (design E1). With `months`, the place must allow that length; with `moveIn` too,
+ * [moveIn, moveIn + months) must be free. `moveIn` alone checks the listing's own shortest stay.
+ */
+export interface MonthlySearch {
+  moveIn?: IsoDate;
+  months?: number;
+  maxDeposit?: number;
+}
+
+/** Can the listing take a monthly stay from `moveIn`? Move-in must respect notice and the booking window. */
+export function monthlyAvailableSql(m: MonthlySearch & { moveIn: IsoDate }, today: IsoDate): SQL {
+  const moveOut = m.months ? sql`${moveOutDate(m.moveIn, m.months)}::date` : sql`(${m.moveIn}::date + make_interval(months => l.min_months))::date`;
+  return sql`(
+    ${m.moveIn}::date >= ${today}::date + l.advance_notice_days
+    AND ${m.moveIn}::date <= (${today}::date + make_interval(months => l.booking_window_months))::date
+    AND NOT EXISTS (
+      SELECT 1 FROM bookings b
+      WHERE b.listing_id = l.id
+        AND b.status IN ${inList(DATE_HOLDING_STATUSES)}
+        AND b.stay && daterange(${m.moveIn}::date, ${moveOut}, '[)')
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM listing_blocks lb
+      WHERE lb.listing_id = l.id
+        AND lb.date >= ${m.moveIn}::date
+        AND lb.date < ${moveOut}
+    )
+  )`;
+}
+
 export interface SearchFilters {
   bbox: Bbox | null;
   guests?: number;
@@ -167,6 +216,8 @@ export interface SearchFilters {
   nearTransit?: boolean;
   petsAllowed?: boolean;
   stay: Stay | null;
+  /** Set for `stay=monthly`: prices are per month and only monthly listings match. */
+  monthly?: MonthlySearch | null;
   today: IsoDate;
 }
 
@@ -181,8 +232,9 @@ export function buildSearchConditions(f: SearchFilters): SQL[] {
     c.push(sql`l.public_location && ST_MakeEnvelope(${west}::float8, ${south}::float8, ${east}::float8, ${north}::float8, 4326)`);
   }
   if (f.guests) c.push(sql`l.max_guests >= ${f.guests}`);
-  if (f.minPrice !== undefined) c.push(sql`l.base_price >= ${f.minPrice}`);
-  if (f.maxPrice !== undefined) c.push(sql`l.base_price <= ${f.maxPrice}`);
+  const price = f.monthly ? sql`l.monthly_price` : sql`l.base_price`;
+  if (f.minPrice !== undefined) c.push(sql`${price} >= ${f.minPrice}`);
+  if (f.maxPrice !== undefined) c.push(sql`${price} <= ${f.maxPrice}`);
   if (f.roomTypes?.length) c.push(sql`l.room_type::text IN ${inList(f.roomTypes)}`);
   if (f.amenities?.length) {
     c.push(sql`l.amenities @> ARRAY[${sql.join(
@@ -193,17 +245,34 @@ export function buildSearchConditions(f: SearchFilters): SQL[] {
   if (f.instantBook) c.push(sql`l.instant_book = true`);
   if (f.nearTransit) c.push(sql`l.station_walk_minutes <= ${NEAR_TRANSIT_MINUTES}`);
   if (f.petsAllowed) c.push(sql`(l.house_rules->>'pets') = 'true'`);
-  if (f.stay) c.push(stayAvailableSql(f.stay, f.today));
+  if (f.monthly) {
+    const m = f.monthly;
+    c.push(sql`l.monthly_enabled = true`);
+    if (m.maxDeposit !== undefined) c.push(sql`l.monthly_deposit_months <= ${m.maxDeposit}`);
+    if (m.months) c.push(sql`l.min_months <= ${m.months} AND l.max_months >= ${m.months}`);
+    if (m.moveIn) c.push(monthlyAvailableSql({ ...m, moveIn: m.moveIn }, f.today));
+  } else if (f.stay) {
+    c.push(stayAvailableSql(f.stay, f.today));
+  }
   return c;
+}
+
+/**
+ * For "N places need a longer stay": everything else matches, but the shortest stay is longer than
+ * the months asked for (availability is then checked over the listing's own shortest stay).
+ */
+export function longerStayConditions(f: SearchFilters & { monthly: MonthlySearch & { months: number } }): SQL[] {
+  const { months, ...rest } = f.monthly;
+  return [...buildSearchConditions({ ...f, monthly: rest }), sql`l.min_months > ${months}`];
 }
 
 export const whereSql = (conditions: SQL[]) => sql.join(conditions, sql` AND `);
 
 /** ORDER BY for each sort; `l.id` last so pages are stable. */
-export function searchOrderBy(sort: SearchSort): SQL {
+export function searchOrderBy(sort: SearchSort, stayType: StayType = 'nightly'): SQL {
   switch (sort) {
     case 'price_asc':
-      return sql`l.base_price ASC, l.id ASC`;
+      return stayType === 'monthly' ? sql`l.monthly_price ASC, l.id ASC` : sql`l.base_price ASC, l.id ASC`;
     case 'nearest_transit':
       return sql`l.station_walk_minutes ASC NULLS LAST, l.base_price ASC, l.id ASC`;
     case 'top_rated':
@@ -220,4 +289,8 @@ export function buildSearchQuery(conditions: SQL[], orderBy: SQL, limit: number,
 
 export function buildCountQuery(conditions: SQL[]): SQL {
   return sql`SELECT count(*)::int AS total FROM listings l WHERE ${whereSql(conditions)}`;
+}
+
+export function buildLongerStayQuery(conditions: SQL[]): SQL {
+  return sql`SELECT count(*)::int AS count, min(l.min_months)::int AS "minMonths" FROM listings l WHERE ${whereSql(conditions)}`;
 }

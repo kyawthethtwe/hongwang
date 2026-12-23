@@ -37,12 +37,12 @@ export class SavedService {
   /** Idempotent. Only listings the caller may see can be saved. */
   async save(user: AuthUser, listingId: string): Promise<void> {
     const [row] = await this.db
-      .select({ hostId: listings.hostId, status: listings.status })
+      .select({ hostId: listings.hostId, status: listings.status, price: listings.basePrice })
       .from(listings)
       .where(and(eq(listings.id, listingId), isNull(listings.deletedAt)))
       .limit(1);
     if (!row || !this.abilities.for(user).can('read', sub('Listing', row))) throw notFound('Listing');
-    await this.db.insert(savedListings).values({ userId: user.id, listingId }).onConflictDoNothing();
+    await this.db.insert(savedListings).values({ userId: user.id, listingId, savedPrice: row.price, alertPrice: row.price }).onConflictDoNothing();
   }
 
   /** Idempotent. */

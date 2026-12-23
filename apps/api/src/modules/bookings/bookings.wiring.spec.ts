@@ -2,10 +2,12 @@ import { QUEUES } from '@hongwang/shared';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Global, Injectable, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { createMockDb } from '../../../test/helpers/mock-db';
 import { AuthzModule } from '../../authz/ability';
 import { ENV } from '../../config/env';
 import { DB } from '../../database/database.module';
+import { StorageService } from '../../infra/storage/storage.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PaymentsModule } from '../payments/payments.module';
 import { PaymentsService } from '../payments/payments.service';
@@ -22,7 +24,10 @@ const infra = [
   { provide: DB, useValue: createMockDb().db },
   { provide: getQueueToken(QUEUES.bookingTimeouts), useValue: queue },
   { provide: getQueueToken(QUEUES.email), useValue: queue },
+  { provide: getQueueToken(QUEUES.reviews), useValue: queue },
+  { provide: getQueueToken(QUEUES.payouts), useValue: queue },
   { provide: NotificationsService, useValue: { sendEmail: jest.fn() } },
+  { provide: StorageService, useValue: {} },
 ];
 
 @Global()
@@ -40,7 +45,8 @@ class FakeHostModule {}
 describe('bookings + payments module wiring', () => {
   it('resolves the HTTP modules and exports BookingReadService to importers', async () => {
     const ref = await Test.createTestingModule({
-      imports: [FakeInfraModule, AuthzModule, BookingsModule, PaymentsModule, FakeHostModule],
+      // Global in AppModule; the per-user booking limit uses its storage.
+      imports: [FakeInfraModule, ThrottlerModule.forRoot([]), AuthzModule, BookingsModule, PaymentsModule, FakeHostModule],
     }).compile();
     expect(ref.get(BookingsService)).toBeInstanceOf(BookingsService);
     expect(ref.get(PaymentsService)).toBeInstanceOf(PaymentsService);

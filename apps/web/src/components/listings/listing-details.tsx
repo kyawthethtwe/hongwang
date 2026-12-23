@@ -2,10 +2,12 @@ import {
   AMENITY_LABELS,
   CANCELLATION_POLICY_INFO,
   PROPERTY_TYPE_LABELS,
+  REPLY_TIME_LABELS,
   ROOM_TYPE_LABELS,
   type ListingDetailDto,
 } from '@hongwang/shared';
-import { Check, Star } from 'lucide-react';
+import { Check } from 'lucide-react';
+import { MessageButton } from '@/components/inbox/message-button';
 import { Avatar } from '@/components/ui/surfaces';
 import { pluralize } from '@/lib/format';
 
@@ -30,9 +32,9 @@ export function floorLabel(floor: number | null) {
 export function HostSummary({ listing }: { listing: ListingDetailDto }) {
   const { host } = listing;
   const since = new Date(host.hostingSince).getUTCFullYear();
-  const meta = [host.identityVerified ? 'ID verified' : null, `Hosting since ${since}`].filter(Boolean).join(' · ');
+  const meta = [host.identityVerified ? 'ID verified' : null, `Hosting since ${since}`, host.replyTime && REPLY_TIME_LABELS[host.replyTime]].filter(Boolean).join(' · ');
   return (
-    <section aria-label="Host" className="flex items-center gap-4 border-b border-line pb-7">
+    <section aria-label="Host" className="flex flex-wrap items-center gap-4 border-b border-line pb-7">
       <Avatar name={host.displayName} initials={host.initials} src={host.avatarUrl} size={56} />
       <div>
         <h2 className="m-0 text-xl leading-[1.3] font-semibold">
@@ -40,6 +42,7 @@ export function HostSummary({ listing }: { listing: ListingDetailDto }) {
         </h2>
         <p className="m-0 mt-0.5 text-muted">{meta}</p>
       </div>
+      <MessageButton target={{ listingId: listing.id }} name={host.firstName} hideFor={host.id} className="sm:ml-auto" />
     </section>
   );
 }
@@ -111,10 +114,9 @@ export function BeforeYouBook({ listing }: { listing: ListingDetailDto }) {
           </dd>
         </div>
         <div>
-          <dt className="font-semibold">Contact details stay private</dt>
+          <dt className="font-semibold">The exact address stays private</dt>
           <dd className="m-0 mt-0.5 text-ink-2">
-            The exact address and {listing.host.firstName}’s phone unlock when your booking is confirmed. Until then, message
-            through Hongwang.
+            It unlocks when your booking is confirmed. Until then, message {listing.host.firstName} through Hongwang.
           </dd>
         </div>
         <div>
@@ -125,23 +127,6 @@ export function BeforeYouBook({ listing }: { listing: ListingDetailDto }) {
           </dd>
         </div>
       </dl>
-    </section>
-  );
-}
-
-export function ReviewsSummary({ listing }: { listing: ListingDetailDto }) {
-  const has = listing.reviewCount > 0 && listing.rating !== null;
-  return (
-    <section id="reviews" aria-labelledby="reviews-title" className={section}>
-      <h2 id="reviews-title" className={`${h2} mb-2 flex items-center gap-2`}>
-        <Star aria-hidden className="size-[18px] fill-ink text-ink" />
-        {has ? `${listing.rating!.toFixed(2)} · ${pluralize(listing.reviewCount, 'review')}` : 'No reviews yet'}
-      </h2>
-      <p className="m-0 max-w-[64ch] text-ink-2">
-        {has
-          ? 'Ratings come from guests who completed a stay. Written reviews are coming soon.'
-          : 'Be one of the first guests to stay here. Guests rate their stay after check-out.'}
-      </p>
     </section>
   );
 }

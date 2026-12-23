@@ -4,6 +4,7 @@ import type { BookingStatus } from '../enums';
 import type { Satang } from '../money';
 import type { BookingDto } from './bookings';
 import { isoDateSchema, satangSchema } from './common';
+import type { PayoutAccountDto } from './payouts';
 
 /**
  * Host contract. Owner: Host Dashboard module. Every endpoint is scoped to listings the caller owns.
@@ -15,9 +16,8 @@ import { isoDateSchema, satangSchema } from './common';
  *   PUT  /host/calendar/:listingId/prices         SetPricesInput        -> HostCalendarDto
  *   GET  /host/onboarding                         -                     -> HostOnboardingDto
  *   PUT  /host/onboarding                         HostOnboardingInput   -> HostOnboardingDto
- *   POST /host/onboarding/identity                HostIdentityInput     -> HostOnboardingDto
- *        Records that the host started the ID check: kyc_status 'pending' ('verified' straight away
- *        when AUTO_APPROVE_LISTINGS is on). Document upload and review by the trust team are phase 2.
+ *   The ID step is the Identity endpoints (schemas/identity.ts); the bank step is PUT /host/payout-account
+ *   and Earnings is GET /host/earnings (schemas/payouts.ts).
  *
  * Day states, strongest first: booked (confirmed/completed) > payment_hold > blocked > requested > open.
  *
@@ -91,15 +91,32 @@ export interface HostTimelineRow {
   days: { date: IsoDate; state: CalendarDayState; bookingId: string | null; guestName: string | null }[];
 }
 
+export interface HostTenancyTask {
+  kind: 'stay_longer' | 'deposit';
+  bookingId: string;
+  guestName: string;
+  listingTitle: string;
+  /** stay_longer: the months asked for and the new move-out day. */
+  months: number | null;
+  until: IsoDate | null;
+  /** When the host's time to act ends. */
+  dueAt: string;
+}
+
 export interface HostDashboardDto {
   greetingName: string;
   pendingRequests: BookingDto[];
   /** Oldest request's expiry, to show "Oldest expires in 19 h". */
   oldestRequestExpiresAt: string | null;
+  /** Requests with a special offer the guest hasn't answered yet; not in `pendingRequests`. */
+  openOffers: BookingDto[];
   arrivingSoon: { count: number; bookings: BookingDto[] };
+  /** The next scheduled payout; `date` is the Bangkok day it releases. */
   nextPayout: { amount: Satang; date: IsoDate; guestName: string } | null;
   monthToDate: { amount: Satang; confirmedCount: number; onHoldCount: number };
   upcoming: BookingDto[];
+  /** Monthly stays waiting for the host: requests to stay longer, and deposits to check after move-out. */
+  tenancyTasks: HostTenancyTask[];
   /** Next 14 days for every listing (design C2 "Next two weeks"). */
   timeline: HostTimelineRow[];
   listingCount: number;
@@ -129,18 +146,16 @@ export interface HostOnboardingDto {
   relation: (typeof HOST_RELATIONS)[number] | null;
   roomCount: (typeof HOST_ROOM_COUNTS)[number] | null;
   kycStatus: 'none' | 'pending' | 'verified' | 'rejected';
-  payoutsConnected: boolean;
+  /** Bank account for payouts (step 3), or null before it's entered. */
+  payoutAccount: PayoutAccountDto | null;
   steps: { about: boolean; identity: boolean; payouts: boolean };
 }
 
 export const HOST_ID_DOCUMENTS = ['national_id', 'passport'] as const;
 export type HostIdDocument = (typeof HOST_ID_DOCUMENTS)[number];
 export const HOST_ID_DOCUMENT_LABELS: Record<HostIdDocument, string> = {
-  national_id: 'Thai national ID card',
+  national_id: 'ID card',
   passport: 'Passport',
 };
-
-export const hostIdentityInputSchema = z.object({ documentType: z.enum(HOST_ID_DOCUMENTS) });
-export type HostIdentityInput = z.infer<typeof hostIdentityInputSchema>;
 
 export type { BookingStatus };

@@ -2,7 +2,7 @@ import { formatTHB, type BookingDto, type IsoDate } from '@hongwang/shared';
 import { Check, X } from 'lucide-react';
 import { countdown, formatDay } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import { formatMoment, hoursLeft } from './booking-format';
+import { formatMoment, hoursLeft, payWindowLabel } from './booking-format';
 
 export type TimelineState = 'done' | 'next' | 'later' | 'stopped';
 export interface TimelineStep {
@@ -27,12 +27,12 @@ export function stayTimeline(b: BookingDto, now: number, today: IsoDate): Timeli
   const checkInDone = (b.status === 'confirmed' || b.status === 'completed') && today >= b.checkIn;
   const checkOutDone = b.status === 'completed' || (b.status === 'confirmed' && today >= b.checkOut);
   const checkIn: TimelineStep = {
-    title: 'Check in',
+    title: b.monthly ? 'Move in' : 'Check in',
     when: `${formatDay(b.checkIn)}${u ? ` from ${u.checkInFrom}` : ''}`,
     state: checkInDone ? 'done' : 'later',
   };
   const checkOut: TimelineStep = {
-    title: 'Check out',
+    title: b.monthly ? 'Move out' : 'Check out',
     when: `${formatDay(b.checkOut)}${u ? ` by ${u.checkOutBy}` : ''}`,
     state: checkOutDone ? 'done' : 'later',
   };
@@ -42,10 +42,20 @@ export function stayTimeline(b: BookingDto, now: number, today: IsoDate): Timeli
   switch (b.status) {
     case 'requested': {
       const left = b.requestExpiresAt ? hoursLeft(b.requestExpiresAt, now) : null;
+      if (b.offer) {
+        steps = [
+          booked,
+          { title: `Accept ${host}’s offer`, when: `${formatTHB(b.offer.total)} instead of ${formatTHB(b.pricing.total)}${left ? ` · ${left} left` : ''}`, state: 'next' },
+          { title: `Pay within ${payWindowLabel(b)}`, when: 'Right after you accept', state: 'later' },
+          checkIn,
+          checkOut,
+        ];
+        break;
+      }
       steps = [
         booked,
         { title: `${host} accepts`, when: left ? `${host} has ${left} to respond` : 'Waiting for an answer', state: 'next' },
-        { title: 'Pay within 15 minutes', when: 'You’ll get an email with a payment link', state: 'later' },
+        { title: `Pay within ${payWindowLabel(b)}`, when: 'You’ll get an email with a payment link', state: 'later' },
         checkIn,
         checkOut,
       ];
@@ -79,7 +89,7 @@ export function stayTimeline(b: BookingDto, now: number, today: IsoDate): Timeli
       steps = [booked, stopped(`Declined by ${host}`, 'You were not charged')];
       break;
     case 'expired':
-      steps = [booked, stopped('Expired', b.holdExpiresAt ? 'The payment hold ran out · no charge' : `${host} didn’t respond in time · no charge`)];
+      steps = [booked, stopped('Expired', b.holdExpiresAt ? 'The payment hold ran out · no charge' : b.offer ? 'The special offer ran out · no charge' : `${host} didn’t respond in time · no charge`)];
       break;
   }
   // The first step that isn't done yet is the next one.

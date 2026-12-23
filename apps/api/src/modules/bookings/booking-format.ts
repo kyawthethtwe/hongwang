@@ -11,8 +11,14 @@ const dateTimeFmt = new Intl.DateTimeFormat('en-US', {
   timeZone: PLATFORM_TIMEZONE,
 });
 
+const shortDayFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+
 /** '2026-12-12' -> 'Sat, Dec 12' (stay dates are calendar dates, no timezone shift). */
 export const formatEmailDay = (d: IsoDate) => dayFmt.format(new Date(`${d}T00:00:00Z`));
+
+/** '2027-02-15', '2027-03-15' -> 'Feb 15 – Mar 15' */
+export const formatEmailPeriod = (start: IsoDate, end: IsoDate) =>
+  `${shortDayFmt.format(new Date(`${start}T00:00:00Z`))} – ${shortDayFmt.format(new Date(`${end}T00:00:00Z`))}`;
 
 /** A moment in Bangkok time: 'Sat, Dec 12, 14:30'. */
 export const formatBangkokDateTime = (d: Date) => dateTimeFmt.format(d).replace(' at ', ', ');

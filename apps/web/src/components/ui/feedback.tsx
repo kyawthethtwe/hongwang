@@ -31,7 +31,7 @@ const bannerTone = {
   warn: { box: 'bg-warn-bg border-warn-line text-[#4A3000]', icon: Clock, iconClass: 'text-warn-icon' },
   danger: { box: 'bg-danger-bg border-danger-line text-danger-ink', icon: AlertTriangle, iconClass: 'text-danger-ink' },
   success: { box: 'bg-brand-soft border-brand-line text-brand-ink', icon: CheckCircle2, iconClass: 'text-brand-hover' },
-  info: { box: 'bg-info-bg border-[#c5cce0] text-info-ink', icon: Info, iconClass: 'text-info-ink' },
+  info: { box: 'bg-info-bg border-info-line text-info-ink', icon: Info, iconClass: 'text-info-ink' },
 } as const;
 
 /**

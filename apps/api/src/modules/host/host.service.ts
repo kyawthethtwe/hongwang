@@ -7,10 +7,10 @@ import {
   type HostCalendarDto,
   type HostCalendarQuery,
   type HostDashboardDto,
-  type HostIdentityInput,
   type HostOnboardingDto,
   type HostOnboardingInput,
   type HostReservationsQuery,
+  type HostTenancyTask,
   type IsoDate,
   type SetBlocksInput,
   type SetPricesInput,
@@ -22,9 +22,11 @@ import type { AuthUser } from '../../common/auth';
 import { AppException, badRequest, notFound } from '../../common/errors';
 import { ENV, type Env } from '../../config/env';
 import { InjectDb, type Database } from '../../database/database.module';
-import { bookings, listingBlocks, listingPriceOverrides, listings, users } from '../../database/schema';
+import { bookings, depositSettlements, listingBlocks, listingPriceOverrides, listings, stayExtensions, users } from '../../database/schema';
 import { BookingReadService } from '../bookings/booking-read.service';
-import { buildDashboard, DASHBOARD_STATUSES, monthStart, nextKycStatus, TIMELINE_DAYS, toOnboardingDto } from './dashboard';
+import { PayoutAccounts } from '../payouts/payout-accounts.service';
+import { toPayoutAccountDto } from '../payouts/payouts-core';
+import { buildDashboard, DASHBOARD_STATUSES, monthStart, TIMELINE_DAYS, toOnboardingDto } from './dashboard';
 import {
   buildCalendarDays,
   CALENDAR_STATUSES,
@@ -49,6 +51,7 @@ export class HostService {
     @Inject(ENV) private readonly env: Env,
     private readonly abilities: AbilityFactory,
     private readonly bookingRead: BookingReadService,
+    private readonly payoutAccounts: PayoutAccounts,
   ) {}
 
   // ---------------------------------------------------------------- dashboard (C2)
@@ -60,7 +63,7 @@ export class HostService {
     const [me] = await this.db.select({ firstName: users.firstName }).from(users).where(eq(users.id, user.id)).limit(1);
     if (!me) throw notFound('User');
 
-    const [listingRows, blockRows, bookingDtos] = await Promise.all([
+    const [listingRows, blockRows, bookingDtos, tenancyTasks] = await Promise.all([
       this.db
         .select({ id: listings.id, title: listings.title })
         .from(listings)
@@ -80,6 +83,7 @@ export class HostService {
         user,
         { orderBy: asc(bookings.checkIn) },
       ),
+      this.tenancyTasks(user.id, now),
     ]);
 
     return buildDashboard({
@@ -88,7 +92,39 @@ export class HostService {
       listings: listingRows.map((l) => ({ id: l.id, title: l.title || 'Untitled listing' })),
       blocks: blockRows,
       bookings: bookingDtos,
+      tenancyTasks,
     });
+  }
+
+  /** Monthly stays waiting for the host, soonest deadline first. */
+  private async tenancyTasks(hostId: string, now: Date): Promise<HostTenancyTask[]> {
+    const base = { bookingId: bookings.id, guestName: users.firstName, listingTitle: listings.title };
+    const [requests, deposits] = await Promise.all([
+      this.db
+        .select({ ...base, months: stayExtensions.months, until: stayExtensions.newCheckOut, expiresAt: stayExtensions.expiresAt })
+        .from(stayExtensions)
+        .innerJoin(bookings, eq(bookings.id, stayExtensions.bookingId))
+        .innerJoin(listings, eq(listings.id, bookings.listingId))
+        .innerJoin(users, eq(users.id, bookings.guestId))
+        .where(and(eq(bookings.hostId, hostId), eq(bookings.status, 'confirmed'), eq(stayExtensions.status, 'pending'), gt(stayExtensions.expiresAt, now))),
+      this.db
+        .select({ ...base, sendBy: depositSettlements.sendBy })
+        .from(depositSettlements)
+        .innerJoin(bookings, eq(bookings.id, depositSettlements.bookingId))
+        .innerJoin(listings, eq(listings.id, bookings.listingId))
+        .innerJoin(users, eq(users.id, bookings.guestId))
+        .where(and(eq(bookings.hostId, hostId), eq(depositSettlements.status, 'open'), gte(depositSettlements.sendBy, todayInBangkok(now)))),
+    ]);
+    return [
+      ...requests.map(({ expiresAt, ...r }) => ({ kind: 'stay_longer' as const, ...r, dueAt: expiresAt.toISOString() })),
+      ...deposits.map(({ sendBy, ...d }) => ({
+        kind: 'deposit' as const,
+        ...d,
+        months: null,
+        until: null,
+        dueAt: new Date(`${addDays(sendBy, 1)}T00:00:00+07:00`).toISOString(),
+      })),
+    ].sort((a, z) => a.dueAt.localeCompare(z.dueAt));
   }
 
   // ---------------------------------------------------------------- reservations
@@ -276,7 +312,7 @@ export class HostService {
   // ---------------------------------------------------------------- onboarding (C1)
 
   async onboarding(user: AuthUser): Promise<HostOnboardingDto> {
-    return toOnboardingDto(await this.loadHostRow(user.id));
+    return this.onboardingDto(user.id, await this.loadHostRow(user.id));
   }
 
   async saveOnboarding(user: AuthUser, input: HostOnboardingInput): Promise<HostOnboardingDto> {
@@ -291,26 +327,18 @@ export class HostService {
       .update(users)
       .set({ hostProfile })
       .where(eq(users.id, user.id))
-      .returning({ hostProfile: users.hostProfile, kycStatus: users.kycStatus, stripeAccountId: users.stripeAccountId });
-    return toOnboardingDto(updated!);
+      .returning({ hostProfile: users.hostProfile, kycStatus: users.kycStatus });
+    return this.onboardingDto(user.id, updated!);
   }
 
-  /** Phase 1: records that the ID step was done. Documents and the trust-team review come with the admin module. */
-  async submitIdentity(user: AuthUser, _input: HostIdentityInput): Promise<HostOnboardingDto> {
-    const row = await this.loadHostRow(user.id);
-    const kycStatus = nextKycStatus(row.kycStatus, this.env.AUTO_APPROVE_LISTINGS);
-    if (kycStatus === row.kycStatus) return toOnboardingDto(row);
-    const [updated] = await this.db
-      .update(users)
-      .set({ kycStatus })
-      .where(eq(users.id, user.id))
-      .returning({ hostProfile: users.hostProfile, kycStatus: users.kycStatus, stripeAccountId: users.stripeAccountId });
-    return toOnboardingDto(updated!);
+  private async onboardingDto(userId: string, row: Omit<Parameters<typeof toOnboardingDto>[0], 'payoutAccount'>) {
+    const account = await this.payoutAccounts.find(userId);
+    return toOnboardingDto({ ...row, payoutAccount: account ? toPayoutAccountDto(account) : null });
   }
 
   private async loadHostRow(userId: string) {
     const [row] = await this.db
-      .select({ hostProfile: users.hostProfile, kycStatus: users.kycStatus, stripeAccountId: users.stripeAccountId })
+      .select({ hostProfile: users.hostProfile, kycStatus: users.kycStatus })
       .from(users)
       .where(and(eq(users.id, userId), isNull(users.deletedAt)))
       .limit(1);

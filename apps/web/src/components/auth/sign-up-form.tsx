@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Button } from '@/components/ui/button';
 import { Banner } from '@/components/ui/feedback';
-import { Checkbox, Field, Input } from '@/components/ui/field';
+import { Field, Input } from '@/components/ui/field';
 import { ApiError, apiFetch, errorMessage } from '@/lib/api/client';
 import { applyFieldErrors, formErrorMap } from '@/lib/auth/form';
 import { authSubmitClass } from './auth-card';
@@ -20,7 +20,7 @@ export function SignUpForm({ onSignedIn }: { onSignedIn: (res: AuthResponse) => 
     formState: { errors, isSubmitting },
   } = useForm({
     resolver: zodResolver(registerInputSchema, formErrorMap),
-    defaultValues: { firstName: '', lastName: '', email: '', password: '', lineOptIn: false },
+    defaultValues: { firstName: '', lastName: '', email: '', password: '' },
   });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -54,10 +54,6 @@ export function SignUpForm({ onSignedIn }: { onSignedIn: (res: AuthResponse) => 
       >
         {(p) => <Input type="password" autoComplete="new-password" {...p} {...register('password')} />}
       </Field>
-      <label className="flex cursor-pointer items-start gap-2.5 text-sm text-ink-2">
-        <Checkbox className="mt-0.5" {...register('lineOptIn')} />
-        Send me booking updates on LINE as well as email
-      </label>
       <Button type="submit" size="lg" block loading={isSubmitting} className={authSubmitClass}>
         Create account
       </Button>

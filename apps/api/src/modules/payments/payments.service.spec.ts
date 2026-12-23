@@ -1,4 +1,4 @@
-import { ERROR_CODES, quoteStay } from '@hongwang/shared';
+import { createPaymentIntentInputSchema, ERROR_CODES, quoteStay } from '@hongwang/shared';
 import { createMockDb } from '../../../test/helpers/mock-db';
 import { AbilityFactory } from '../../authz/ability';
 import type { AuthUser } from '../../common/auth';
@@ -42,8 +42,13 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
   const stripeService = { client: stripe, publishableKey: stripe ? 'pk_test_1' : null, webhookSecret: stripe ? 'whsec_1' : null };
   const refunds = { refund: jest.fn(async (_tx: unknown, _id: string, amount: number) => amount), cancelPending: jest.fn() };
   const read = { findDto: jest.fn(async (id: string) => ({ id, status: 'confirmed' })) };
-  const emails = { confirmed: jest.fn() };
+  const emails = { confirmed: jest.fn(), refundedLate: jest.fn() };
   const timeouts = { completeAfter: jest.fn() };
+  const payouts = { schedule: jest.fn(async () => ({ id: 'po_1', releaseAt: new Date() })), enqueueRelease: jest.fn() };
+  const chargebacks = { opened: jest.fn(), closed: jest.fn() };
+  const customers = { forUser: jest.fn(async () => 'cus_1') };
+  const rent = { createSchedule: jest.fn(), confirm: jest.fn(async () => 'paid'), declined: jest.fn() };
+  const receipts = { record: jest.fn() };
   const env = { NODE_ENV: 'development', ...opts.env } as Env;
   const service = new PaymentsService(
     m.db,
@@ -54,11 +59,23 @@ function setup(results: unknown[], opts: { stripe?: ReturnType<typeof fakeStripe
     read as never,
     emails as never,
     timeouts as never,
+    payouts as never,
+    chargebacks as never,
+    customers as never,
+    rent as never,
+    receipts as never,
   );
-  return { m, service, stripe, refunds, emails, timeouts, read };
+  return { m, service, stripe, refunds, emails, timeouts, read, payouts, chargebacks, customers, rent, receipts };
 }
 
 describe('PaymentsService.createIntent', () => {
+  it('offers card and PromptPay only (Stripe has no Thai mobile-banking method)', () => {
+    const parse = (method: string) => createPaymentIntentInputSchema.safeParse({ bookingId: '0b8a8f0e-5c2e-4c51-9d55-2f0a4a7b6c11', method });
+    expect(parse('card').success).toBe(true);
+    expect(parse('promptpay').success).toBe(true);
+    expect(parse('mobile_banking').success).toBe(false);
+  });
+
   it('simulated mode when Stripe is not configured', async () => {
     const { m, service } = setup([[booking()], [], []]);
     const dto = await service.createIntent(GUEST, { bookingId: 'b1', method: 'promptpay' }, NOW);
@@ -90,7 +107,7 @@ describe('PaymentsService.createIntent', () => {
     expect(m.ops('insert')[0]!.values).toMatchObject({ provider: 'stripe', stripePaymentIntentId: 'pi_1', method: 'promptpay' });
   });
 
-  it('reuses the open PaymentIntent and switches its method (mobile banking pays by card)', async () => {
+  it('reuses the open PaymentIntent and switches its method', async () => {
     const stripe = fakeStripe();
     stripe.paymentIntents.retrieve.mockResolvedValue({
       id: 'pi_1',
@@ -99,7 +116,7 @@ describe('PaymentsService.createIntent', () => {
       payment_method_types: ['promptpay'],
     });
     const { service } = setup([[booking()], [{ pi: 'pi_1' }], []], { stripe });
-    await service.createIntent(GUEST, { bookingId: 'b1', method: 'mobile_banking' }, NOW);
+    await service.createIntent(GUEST, { bookingId: 'b1', method: 'card' }, NOW);
     expect(stripe.paymentIntents.update).toHaveBeenCalledWith('pi_1', { payment_method_types: ['card'] });
     expect(stripe.paymentIntents.create).not.toHaveBeenCalled();
   });
@@ -121,7 +138,7 @@ describe('PaymentsService.createIntent', () => {
 
 describe('PaymentsService.confirmPayment', () => {
   it('payment_hold -> confirmed, marks the payment paid, emails and schedules completion', async () => {
-    const { m, service, emails, timeouts } = setup([
+    const { m, service, emails, timeouts, receipts } = setup([
       [booking()],
       [{ id: 'p1' }], // pending simulated payment
       [], // mark it succeeded
@@ -131,15 +148,17 @@ describe('PaymentsService.confirmPayment', () => {
     await expect(service.confirmPayment('b1', { provider: 'simulated', amount: 429000, last4: '4242', paidAt: NOW })).resolves.toBe('confirmed');
     expect(m.ops('update')[0]!.set).toMatchObject({ status: 'succeeded', last4: '4242', paidAt: NOW });
     expect(m.ops('update')[1]!.set).toMatchObject({ status: 'confirmed', confirmedAt: NOW });
+    expect(receipts.record).toHaveBeenCalledWith(m.db, 'p1');
     expect(emails.confirmed).toHaveBeenCalledWith('b1');
     expect(timeouts.completeAfter).toHaveBeenCalledWith('b1', '2026-12-15');
   });
 
   it('is idempotent for a booking that is already confirmed', async () => {
-    const { service, emails, refunds } = setup([[booking({ status: 'confirmed' })], []]);
+    const { service, emails, refunds, receipts } = setup([[booking({ status: 'confirmed' })], []]);
     await expect(service.confirmPayment('b1', { provider: 'stripe', paymentIntentId: 'pi_1', amount: 429000 })).resolves.toBe(
       'already_confirmed',
     );
+    expect(receipts.record).not.toHaveBeenCalled();
     expect(emails.confirmed).not.toHaveBeenCalled();
     expect(refunds.refund).not.toHaveBeenCalled();
   });
@@ -150,6 +169,14 @@ describe('PaymentsService.confirmPayment', () => {
     expect(refunds.refund).toHaveBeenCalledWith(m.db, 'b1', 429000, 'late-payment');
     expect(m.ops('update').at(-1)!.set).toMatchObject({ refundAmount: 429000 });
     expect(emails.confirmed).not.toHaveBeenCalled();
+    expect(emails.refundedLate).toHaveBeenCalledWith('b1', 429000);
+  });
+
+  it('sends no refund email when nothing could be refunded', async () => {
+    const { service, refunds, emails } = setup([[booking({ status: 'cancelled' })], []]);
+    refunds.refund.mockResolvedValueOnce(0);
+    await expect(service.confirmPayment('b1', { provider: 'stripe', paymentIntentId: 'pi_1', amount: 429000 })).resolves.toBe('refunded_late');
+    expect(emails.refundedLate).not.toHaveBeenCalled();
   });
 
   it('handles losing the race with the expiry worker', async () => {
@@ -199,6 +226,7 @@ describe('PaymentsService.handleWebhook', () => {
       amount: 429000,
       method: 'card',
       last4: '4242',
+      card: null,
     });
     expect(m.ops('update')[0]!.set).toHaveProperty('processedAt');
   });
@@ -232,6 +260,32 @@ describe('PaymentsService.handleWebhook', () => {
     await service.handleWebhook(body, 'sig');
     expect(m.ops('update')[0]!.set).toMatchObject({ refundedAmount: 210000, status: 'partially_refunded' });
   });
+
+  it('refund.failed re-reads the charge so the payment shows what was really refunded', async () => {
+    const stripe = fakeStripe();
+    stripe.webhooks.constructEvent.mockReturnValue({
+      id: 'evt_3',
+      type: 'refund.failed',
+      data: { object: { id: 're_1', charge: 'ch_1', amount: 297000, failure_reason: 'unknown', metadata: { bookingId: 'b1' } } },
+    });
+    stripe.charges.retrieve.mockResolvedValue({ payment_intent: 'pi_1', amount_refunded: 0, refunded: false });
+    const { m, service } = setup([[{ id: 'evt_3' }], [], []], { stripe });
+    await service.handleWebhook(body, 'sig');
+    expect(stripe.charges.retrieve).toHaveBeenCalledWith('ch_1');
+    expect(m.ops('update')[0]!.set).toMatchObject({ refundedAmount: 0, status: 'succeeded' });
+  });
+
+  it('sends card chargebacks to the disputes module', async () => {
+    const stripe = fakeStripe();
+    const dispute = { id: 'dp_1', payment_intent: 'pi_1', amount: 429000, status: 'needs_response' };
+    stripe.webhooks.constructEvent.mockReturnValueOnce({ id: 'evt_4', type: 'charge.dispute.created', data: { object: dispute } });
+    stripe.webhooks.constructEvent.mockReturnValueOnce({ id: 'evt_5', type: 'charge.dispute.closed', data: { object: { ...dispute, status: 'lost' } } });
+    const { service, chargebacks } = setup([[{ id: 'evt_4' }], [], [{ id: 'evt_5' }], []], { stripe });
+    await service.handleWebhook(body, 'sig');
+    await service.handleWebhook(body, 'sig');
+    expect(chargebacks.opened).toHaveBeenCalledWith(stripe, dispute);
+    expect(chargebacks.closed).toHaveBeenCalledWith(stripe, { ...dispute, status: 'lost' });
+  });
 });
 
 describe('PaymentsService.simulate', () => {
@@ -244,6 +298,6 @@ describe('PaymentsService.simulate', () => {
     const { service } = setup([[booking()], [{ id: 'p1', method: 'card' }]]);
     const confirm = jest.spyOn(service, 'confirmPayment').mockResolvedValue('confirmed');
     await expect(service.simulate(GUEST, 'b1', NOW)).resolves.toMatchObject({ status: 'confirmed' });
-    expect(confirm).toHaveBeenCalledWith('b1', { provider: 'simulated', amount: 429000, method: 'card', last4: '4242', paidAt: NOW });
+    expect(confirm).toHaveBeenCalledWith('b1', { provider: 'simulated', amount: 429000, method: 'card', last4: '4242', paidAt: NOW, card: null });
   });
 });

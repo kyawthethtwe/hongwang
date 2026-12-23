@@ -1,4 +1,4 @@
-import type { UpdateListingInput } from '@hongwang/shared';
+import { formatTHB, MIN_MONTHLY_PRICE, type UpdateListingInput } from '@hongwang/shared';
 import { badRequest } from '../../common/errors';
 import type { listings } from '../../database/schema';
 import { nearestPlace } from '../search/places';
@@ -10,8 +10,8 @@ export type ListingPatch = Partial<typeof listings.$inferInsert>;
 /**
  * Turns a partial editor save into column updates. Pure (no DB), so it is unit tested.
  * - `exactLocation` sets `location` and recomputes the public pin (150-350 m away, stable per id).
- *   Unless the save also sends `area`, `area` follows the pin to the nearest known neighbourhood
- *   (falling back to the subdistrict).
+ *   When the listing has no area (none stored, or this save clears it), the area comes from the pin:
+ *   the nearest known neighbourhood, else the subdistrict. An area the host typed is never replaced.
  * - min/max nights are checked against each other after merging with the stored values.
  */
 export function buildListingPatch(row: ListingRow, input: UpdateListingInput): ListingPatch {
@@ -25,11 +25,25 @@ export function buildListingPatch(row: ListingRow, input: UpdateListingInput): L
     const location = toXY(exactLocation);
     patch.location = location;
     patch.publicLocation = publicLocationFor(row.id, location);
-    if (input.area === undefined) {
-      const place = nearestPlace(exactLocation);
-      const area = place?.name ?? input.subdistrict ?? row.subdistrict ?? row.area;
-      if (area) patch.area = area;
+    const area = input.area ?? row.area;
+    if (!area.trim()) {
+      const fromPin = nearestPlace(exactLocation)?.name || input.subdistrict?.trim() || row.subdistrict?.trim();
+      if (fromPin) patch.area = fromPin;
     }
+  }
+
+  const monthlyOn = patch.monthlyEnabled ?? row.monthlyEnabled;
+  const minMonths = patch.minMonths ?? row.minMonths;
+  const maxMonths = patch.maxMonths ?? row.maxMonths;
+  if (maxMonths < minMonths) {
+    throw badRequest('The longest stay must be at least the shortest', [
+      { path: ['maxMonths'], message: 'Must be at least the shortest stay' },
+    ]);
+  }
+  if (monthlyOn && (patch.monthlyPrice ?? row.monthlyPrice) < MIN_MONTHLY_PRICE) {
+    throw badRequest('Add the monthly rent to offer monthly stays', [
+      { path: ['monthlyPrice'], message: `At least ${formatTHB(MIN_MONTHLY_PRICE)} a month` },
+    ]);
   }
 
   const minNights = patch.minNights ?? row.minNights;

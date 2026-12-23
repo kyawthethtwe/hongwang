@@ -2,12 +2,13 @@ import {
   ERROR_CODES,
   formatTHB,
   type BookingDto,
+  type CheckoutPaymentMethod,
   type PaymentIntentDto,
   type PaymentMethod,
   type Satang,
 } from '@hongwang/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { and, desc, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
 import { AbilityFactory, assertCan, sub } from '../../authz/ability';
 import type { AuthUser } from '../../common/auth';
@@ -19,7 +20,12 @@ import { BookingEmails } from '../bookings/booking-emails.service';
 import { BookingReadService } from '../bookings/booking-read.service';
 import { BookingTimeouts } from '../bookings/booking-timeouts.service';
 import { applyTransition, invalidTransition, type BookingRow } from '../bookings/booking-transitions';
+import { Chargebacks } from '../disputes/chargebacks.service';
+import { PayoutLedger } from '../payouts/payout-ledger.service';
+import { Receipts } from '../receipts/receipts.service';
+import { RentPayments, type SavedCard } from '../rent/rent-payments.service';
 import { RefundsService } from './refunds.service';
+import { StripeCustomers } from './stripe-customers.service';
 import { StripeService } from './stripe.service';
 
 /** What a successful payment tells us, from the webhook or the dev simulator. */
@@ -30,6 +36,8 @@ export interface PaymentSuccess {
   method?: PaymentMethod | null;
   last4?: string | null;
   paidAt?: Date;
+  /** A monthly stay's card, saved for autopay. */
+  card?: SavedCard | null;
 }
 
 export type ConfirmOutcome = 'confirmed' | 'already_confirmed' | 'refunded_late' | 'missing';
@@ -41,8 +49,11 @@ const REUSABLE_INTENT = new Set<Stripe.PaymentIntent.Status>([
   'requires_action',
 ]);
 
-/** PromptPay is its own Stripe method; mobile banking is treated like card for now. */
-export const paymentMethodTypes = (method: PaymentMethod): string[] => (method === 'promptpay' ? ['promptpay'] : ['card']);
+/** The Stripe payment_method_types for a checkout method. */
+export const paymentMethodTypes = (method: CheckoutPaymentMethod): string[] => (method === 'promptpay' ? ['promptpay'] : ['card']);
+
+/** In simulated mode a monthly stay's card is "saved" as this (autopay then succeeds at once). */
+export const SIMULATED_CARD: SavedCard = { pm: 'pm_simulated', brand: 'visa', last4: '4242' };
 
 export const holdExpired = () =>
   new AppException(410, ERROR_CODES.holdExpired, 'This hold has expired. The dates are back on sale and you haven’t been charged.');
@@ -65,11 +76,21 @@ export class PaymentsService {
     private readonly read: BookingReadService,
     private readonly emails: BookingEmails,
     private readonly timeouts: BookingTimeouts,
+    private readonly payouts: PayoutLedger,
+    private readonly chargebacks: Chargebacks,
+    private readonly customers: StripeCustomers,
+    private readonly rent: RentPayments,
+    private readonly receipts: Receipts,
   ) {}
 
   // ---------------------------------------------------------------- intent
 
-  async createIntent(user: AuthUser, input: { bookingId: string; method?: PaymentMethod }, now = new Date()): Promise<PaymentIntentDto> {
+  /**
+   * Safe to retry without an Idempotency-Key: a retry finds and returns the booking's open intent
+   * (reusableIntent), and two first calls at once send Stripe the same idempotency key (same intent
+   * count), so Stripe hands both the same intent and the upsert on stripe_payment_intent_id keeps one row.
+   */
+  async createIntent(user: AuthUser, input: { bookingId: string; method?: CheckoutPaymentMethod }, now = new Date()): Promise<PaymentIntentDto> {
     const b = await this.payableBooking(user, input.bookingId, now);
     const method = input.method ?? 'card';
     const base = { amount: b.total, currency: 'THB' as const, holdExpiresAt: b.holdExpiresAt!.toISOString() };
@@ -81,7 +102,10 @@ export class PaymentsService {
     }
 
     const types = paymentMethodTypes(method);
-    const intent = await this.reusableIntent(stripe, b, types);
+    // A monthly stay paid by card saves the card for autopay (the guest agrees to it at checkout).
+    const saveCard = b.stayType === 'monthly' && method === 'card';
+    const customer = b.stayType === 'monthly' ? await this.customers.forUser(b.guestId) : null;
+    const intent = await this.reusableIntent(stripe, b, types, saveCard);
     const pi =
       intent ??
       (await stripe.paymentIntents.create(
@@ -91,6 +115,8 @@ export class PaymentsService {
           payment_method_types: types,
           description: `Hongwang booking ${b.ref}`,
           metadata: { bookingId: b.id, ref: b.ref },
+          ...(customer ? { customer } : {}),
+          ...(saveCard ? { setup_future_usage: 'off_session' as const } : {}),
         },
         { idempotencyKey: `booking-${b.id}-pi-${await this.intentCount(b.id)}-${types.join('+')}` },
       ));
@@ -133,6 +159,7 @@ export class PaymentsService {
       method,
       last4: method === 'promptpay' ? null : '4242',
       paidAt: now,
+      card: b.stayType === 'monthly' && method !== 'promptpay' ? SIMULATED_CARD : null,
     });
     const dto = await this.read.findDto(b.id, user);
     if (!dto) throw notFound('Booking');
@@ -143,7 +170,8 @@ export class PaymentsService {
 
   /**
    * The one place a booking gets confirmed: payment_hold -> confirmed (+ confirmedAt), payment
-   * succeeded (+ last4, paidAt), then the confirmation emails and the complete-stay job.
+   * succeeded (+ last4, paidAt), the host's payout scheduled, then the confirmation emails, the
+   * complete-stay job and the payout release job.
    * Idempotent: a repeated event finds the booking already confirmed. If the booking expired or
    * was cancelled before the money arrived, the payment is refunded in full.
    */
@@ -152,7 +180,8 @@ export class PaymentsService {
     const result = await this.db.transaction(async (tx) => {
       const [b] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
       if (!b) return { outcome: 'missing' as const };
-      await this.recordSucceeded(tx, b, info, paidAt);
+      const paymentId = await this.recordSucceeded(tx, b, info, paidAt);
+      if (paymentId) await this.receipts.record(tx, paymentId);
 
       let current: BookingRow = b;
       if (b.status === 'payment_hold') {
@@ -163,7 +192,10 @@ export class PaymentsService {
           set: { confirmedAt: paidAt },
           note: `Paid ${formatTHB(info.amount)} (${info.provider})`,
         });
-        if (row) return { outcome: 'confirmed' as const, booking: row };
+        if (row) {
+          await this.rent.createSchedule(tx, row, { at: paidAt, method: info.method ?? null, last4: info.last4 ?? null, card: info.card });
+          return { outcome: 'confirmed' as const, booking: row, payout: await this.payouts.schedule(tx, row) };
+        }
         // Lost a race with the expiry: read what it is now.
         const [again] = await tx.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
         current = again ?? b;
@@ -179,12 +211,15 @@ export class PaymentsService {
           .where(eq(bookings.id, current.id));
       }
       this.logger.warn({ bookingId, status: current.status, refunded }, 'Payment arrived after the booking ended; refunded');
-      return { outcome: 'refunded_late' as const };
+      return { outcome: 'refunded_late' as const, refunded };
     });
 
     if (result.outcome === 'confirmed') {
       await this.emails.confirmed(bookingId);
       await this.timeouts.completeAfter(bookingId, result.booking.checkOut);
+      if (result.payout) await this.payouts.enqueueRelease(result.payout);
+    } else if (result.outcome === 'refunded_late' && result.refunded > 0) {
+      await this.emails.refundedLate(bookingId, result.refunded);
     }
     return result.outcome;
   }
@@ -232,18 +267,33 @@ export class PaymentsService {
     switch (event.type) {
       case 'payment_intent.succeeded': {
         const pi = event.data.object;
+        const details = await this.chargeDetails(stripe, pi);
+        const card = savedCard(pi, details);
+        const rentPaymentId = pi.metadata?.rentPaymentId;
+        if (rentPaymentId) {
+          await this.rent.confirm(rentPaymentId, {
+            provider: 'stripe',
+            paymentIntentId: pi.id,
+            amount: pi.amount_received || pi.amount,
+            method: details.method,
+            last4: details.last4,
+            autopaid: pi.metadata?.autopay === '1',
+            card,
+          });
+          return;
+        }
         const bookingId = pi.metadata?.bookingId;
         if (!bookingId) {
           this.logger.warn({ paymentIntent: pi.id }, 'PaymentIntent without bookingId metadata');
           return;
         }
-        const details = await this.chargeDetails(stripe, pi);
         await this.confirmPayment(bookingId, {
           provider: 'stripe',
           paymentIntentId: pi.id,
           amount: pi.amount_received || pi.amount,
           method: details.method,
           last4: details.last4,
+          card,
         });
         return;
       }
@@ -253,22 +303,32 @@ export class PaymentsService {
           .update(payments)
           .set({ status: 'failed', updatedAt: new Date() })
           .where(and(eq(payments.stripePaymentIntentId, pi.id), eq(payments.status, 'pending')));
+        if (pi.metadata?.rentPaymentId && pi.metadata.autopay === '1') await this.rent.declined(pi.metadata.rentPaymentId);
         return;
       }
       case 'charge.refunded': {
-        const charge = event.data.object;
-        const piId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
-        if (!piId) return;
-        await this.db
-          .update(payments)
-          .set({
-            refundedAmount: charge.amount_refunded,
-            status: charge.refunded ? 'refunded' : 'partially_refunded',
-            updatedAt: new Date(),
-          })
-          .where(eq(payments.stripePaymentIntentId, piId));
+        await this.syncRefunds(event.data.object);
         return;
       }
+      case 'refund.failed': {
+        // The money went back to our Stripe balance, not to the guest (e.g. a PromptPay refund to a
+        // wrong bank account). Re-read the charge so the payment shows what was really refunded.
+        const refund = event.data.object;
+        const chargeId = typeof refund.charge === 'string' ? refund.charge : refund.charge?.id;
+        if (!chargeId) return;
+        await this.syncRefunds(await stripe.charges.retrieve(chargeId));
+        this.logger.error(
+          { refund: refund.id, bookingId: refund.metadata?.bookingId, amount: refund.amount, reason: refund.failure_reason },
+          'Refund failed: the guest has not been paid back. Follow up by hand.',
+        );
+        return;
+      }
+      case 'charge.dispute.created':
+        await this.chargebacks.opened(stripe, event.data.object);
+        return;
+      case 'charge.dispute.closed':
+        await this.chargebacks.closed(stripe, event.data.object);
+        return;
       default:
         return;
     }
@@ -293,13 +353,14 @@ export class PaymentsService {
   }
 
   /** An existing PaymentIntent of this booking that can still be paid (switched to `types` if needed). */
-  private async reusableIntent(stripe: Stripe, b: BookingRow, types: string[]): Promise<Stripe.PaymentIntent | null> {
+  private async reusableIntent(stripe: Stripe, b: BookingRow, types: string[], saveCard: boolean): Promise<Stripe.PaymentIntent | null> {
     const [row] = await this.db
       .select({ pi: payments.stripePaymentIntentId })
       .from(payments)
       .where(
         and(
           eq(payments.bookingId, b.id),
+          isNull(payments.rentPaymentId),
           eq(payments.provider, 'stripe'),
           isNotNull(payments.stripePaymentIntentId),
           inArray(payments.status, ['pending', 'failed']),
@@ -314,7 +375,13 @@ export class PaymentsService {
     }
     if (!REUSABLE_INTENT.has(pi.status) || pi.amount !== b.total) return null;
     const same = pi.payment_method_types.length === types.length && types.every((t) => pi.payment_method_types.includes(t));
-    return same ? pi : stripe.paymentIntents.update(pi.id, { payment_method_types: types });
+    const saving = pi.setup_future_usage === 'off_session';
+    if (same && saving === saveCard) return pi;
+    // PromptPay can't be saved, so switching methods also switches saving the card.
+    return stripe.paymentIntents.update(pi.id, {
+      payment_method_types: types,
+      ...(saving !== saveCard ? { setup_future_usage: saveCard ? ('off_session' as const) : ('' as const) } : {}),
+    });
   }
 
   private async intentCount(bookingId: string) {
@@ -334,7 +401,7 @@ export class PaymentsService {
       .limit(1);
   }
 
-  private async upsertSimulated(b: BookingRow, method: PaymentMethod) {
+  private async upsertSimulated(b: BookingRow, method: CheckoutPaymentMethod) {
     const [pending] = await this.pendingSimulated(this.db, b.id);
     if (pending) {
       await this.db.update(payments).set({ method, updatedAt: new Date() }).where(eq(payments.id, pending.id));
@@ -345,8 +412,8 @@ export class PaymentsService {
     }
   }
 
-  /** Marks the payment row succeeded (creating it if the intent was made elsewhere). */
-  private async recordSucceeded(tx: DbOrTx, b: BookingRow, info: PaymentSuccess, paidAt: Date) {
+  /** Marks the payment row succeeded (creating it if the intent was made elsewhere); null if it already was. */
+  private async recordSucceeded(tx: DbOrTx, b: BookingRow, info: PaymentSuccess, paidAt: Date): Promise<string | null> {
     const values = {
       status: 'succeeded' as const,
       last4: info.last4 ?? null,
@@ -356,7 +423,7 @@ export class PaymentsService {
       ...(info.method ? { method: info.method } : {}),
     };
     if (info.provider === 'stripe' && info.paymentIntentId) {
-      await tx
+      const [row] = await tx
         .insert(payments)
         .values({
           bookingId: b.id,
@@ -370,18 +437,40 @@ export class PaymentsService {
           target: payments.stripePaymentIntentId,
           set: values,
           setWhere: sql`${payments.status} in ('pending', 'failed', 'cancelled')`,
-        });
-      return;
+        })
+        .returning({ id: payments.id });
+      return row?.id ?? null;
     }
     const [pending] = await this.pendingSimulated(tx, b.id);
     if (pending) {
       await tx.update(payments).set(values).where(eq(payments.id, pending.id));
-    } else {
-      await tx.insert(payments).values({ bookingId: b.id, provider: 'simulated', currency: 'THB', method: info.method ?? 'card', ...values });
+      return pending.id;
     }
+    const [row] = await tx
+      .insert(payments)
+      .values({ bookingId: b.id, provider: 'simulated', currency: 'THB', method: info.method ?? 'card', ...values })
+      .returning({ id: payments.id });
+    return row?.id ?? null;
   }
 
-  private async chargeDetails(stripe: Stripe, pi: Stripe.PaymentIntent): Promise<{ last4: string | null; method: PaymentMethod | null }> {
+  /** Sets the payment's refunded amount and status from the charge, Stripe's own record. */
+  private async syncRefunds(charge: Stripe.Charge) {
+    const piId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+    if (!piId) return;
+    const status = charge.refunded ? 'refunded' : charge.amount_refunded > 0 ? 'partially_refunded' : 'succeeded';
+    await this.db
+      .update(payments)
+      .set({
+        refundedAmount: charge.amount_refunded,
+        // Our own refund already set the date; this moves it only when Stripe's amount is new.
+        refundedAt: sql`case when ${payments.refundedAmount} = ${charge.amount_refunded} then ${payments.refundedAt} when ${charge.amount_refunded} = 0 then null else now() end`,
+        status,
+        updatedAt: new Date(),
+      })
+      .where(eq(payments.stripePaymentIntentId, piId));
+  }
+
+  private async chargeDetails(stripe: Stripe, pi: Stripe.PaymentIntent): Promise<ChargeDetails> {
     let charge: Stripe.Charge | null = null;
     try {
       charge =
@@ -391,6 +480,20 @@ export class PaymentsService {
     }
     const d = charge?.payment_method_details;
     const method: PaymentMethod | null = d?.type === 'promptpay' ? 'promptpay' : d?.type === 'card' ? 'card' : null;
-    return { last4: d?.card?.last4 ?? null, method };
+    const pm = typeof charge?.payment_method === 'string' ? charge.payment_method : null;
+    return { last4: d?.card?.last4 ?? null, method, brand: d?.card?.brand ?? null, paymentMethodId: pm };
   }
+}
+
+interface ChargeDetails {
+  last4: string | null;
+  method: PaymentMethod | null;
+  brand: string | null;
+  paymentMethodId: string | null;
+}
+
+/** The card a monthly stay's payment saved for autopay (setup_future_usage), else null. */
+function savedCard(pi: Stripe.PaymentIntent, d: ChargeDetails): SavedCard | null {
+  if (pi.setup_future_usage !== 'off_session' || d.method !== 'card' || !d.paymentMethodId || !d.last4) return null;
+  return { pm: d.paymentMethodId, brand: d.brand ?? '', last4: d.last4 };
 }

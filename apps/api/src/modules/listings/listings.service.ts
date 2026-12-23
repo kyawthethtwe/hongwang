@@ -30,6 +30,7 @@ import {
   type HostListingStats,
   type ListingRow,
 } from './listing.mappers';
+import { hostReplyTime } from './reply-time';
 import { buildListingPatch } from './listing-patch';
 
 const invalidTransition = (message: string) => new AppException(409, ERROR_CODES.invalidTransition, message);
@@ -58,7 +59,7 @@ export class ListingsService {
       with: { photos: true, host: true },
     });
     if (!row || !this.abilities.for(viewer).can('read', sub('Listing', row))) throw notFound('Listing');
-    return toListingDetail(row, row.photos, row.host);
+    return toListingDetail(row, row.photos, row.host, await hostReplyTime(this.db, row.hostId));
   }
 
   async availability(id: string, q: AvailabilityQuery, viewer: AuthUser | undefined, now = new Date()): Promise<AvailabilityDto> {
@@ -212,6 +213,17 @@ export class ListingsService {
       .where(and(eq(listings.id, id), eq(listings.status, 'draft')));
   }
 
+  /**
+   * Account deletion (UsersService.deleteAccount calls this inside its transaction): pauses and
+   * soft-deletes every listing of the host, so none can be found or booked again.
+   */
+  async removeAllForHost(hostId: string, tx: DbOrTx, now = new Date()): Promise<void> {
+    await tx
+      .update(listings)
+      .set({ status: 'paused', deletedAt: now })
+      .where(and(eq(listings.hostId, hostId), isNull(listings.deletedAt)));
+  }
+
   // ---------------------------------------------------------------- helpers
 
   /** Loads a non-deleted listing and checks CASL `update` (owner or admin). 404 / 403. */
@@ -257,7 +269,7 @@ export class ListingsService {
       this.db.execute<{ listingId: string; upcoming: number; pending: number }>(sql`
         SELECT b.listing_id AS "listingId",
           (count(*) FILTER (WHERE b.status IN ('payment_hold', 'confirmed') AND b.check_in >= ${today}::date))::int AS upcoming,
-          (count(*) FILTER (WHERE b.status = 'requested'))::int AS pending
+          (count(*) FILTER (WHERE b.status = 'requested' AND b.offer_sent_at IS NULL))::int AS pending
         FROM bookings b
         WHERE b.host_id = ${hostId}
         GROUP BY b.listing_id`),
@@ -284,7 +296,8 @@ export class ListingsService {
     return out;
   }
 
-  private async sendPublishedEmail(l: ListingRow) {
+  /** To the host when a listing goes live; never throws. */
+  async sendPublishedEmail(l: ListingRow) {
     try {
       const [host] = await this.db
         .select({ email: users.email, firstName: users.firstName })
