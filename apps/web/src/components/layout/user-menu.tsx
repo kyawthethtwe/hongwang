@@ -40,7 +40,7 @@ export function UserMenu({ mode }: { mode: 'guest' | 'host' }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label="Account menu" className="cursor-pointer rounded-full">
+        <button type="button" aria-label="Account menu" className="inline-flex cursor-pointer rounded-full">
           <Avatar name={name} src={user.avatarUrl} />
         </button>
       </DropdownMenuTrigger>
